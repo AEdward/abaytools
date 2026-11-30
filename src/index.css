@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Design tokens. Keep --primary in sync with brand.ts colors. */
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b7280;
+  --border: #e5e7eb;
+  --primary: #1f6feb;
+  --primary-foreground: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1115;
+    --foreground: #e6e6e6;
+    --muted: #1c1f26;
+    --muted-foreground: #9aa0aa;
+    --border: #2a2e37;
+  }
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+}
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
