@@ -150,6 +150,28 @@
       "target": "Enter a size between 0.5 and 100000 MB."
     }
   },
+  "docs": {
+    "options": "Document options",
+    "format": "Convert to",
+    "formatNames": {
+      "docx": "Word (DOCX)",
+      "odt": "OpenDocument (ODT)",
+      "md": "Markdown",
+      "html": "Web page (HTML)",
+      "epub": "E-book (EPUB)",
+      "rtf": "Rich Text (RTF)",
+      "txt": "Plain text",
+      "pdf": "PDF"
+    },
+    "loFound": "LibreOffice found: PDF output and Excel/PowerPoint files are available.",
+    "loMissing": "LibreOffice is not installed. PDF output and Excel/PowerPoint files need it.",
+    "loGet": "Get LibreOffice (free)",
+    "loChoose": "Choose soffice…",
+    "loReset": "Use automatic",
+    "loInvalid": "Pick the soffice program from your LibreOffice folder.",
+    "officeOnlyPdf": "Excel, PowerPoint and .doc files can only be converted to PDF.",
+    "sameFormat": "Files already in the chosen format will be skipped with an error."
+  },
   "tools": {
     "video": {
       "name": "Video Converter",

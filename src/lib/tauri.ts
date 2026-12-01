@@ -50,6 +50,11 @@ export const api = {
   expandInputs: (paths: string[], recursive: boolean) => invoke<string[]>("expand_inputs", { paths, recursive }),
   defaultOutputDir: () => invoke<string>("default_output_dir"),
   probeMedia: (path: string) => invoke<MediaInfo>("probe_media", { path }),
+  detectLibreoffice: (custom: string | null) => invoke<string | null>("detect_libreoffice", { custom }),
+  pickSoffice: async (): Promise<string | null> => {
+    const r = await open({ directory: false, multiple: false });
+    return typeof r === "string" ? r : null;
+  },
   estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {

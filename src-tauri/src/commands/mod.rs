@@ -1,6 +1,7 @@
 //! `#[tauri::command]` functions. Grouped by area; tool-specific ones come later.
 
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
+use crate::engines::docs::{self, DocOptions};
 use crate::engines::ffmpeg::{MediaInfo, VideoOptions};
 use crate::engines::image::ImageOptions;
 use crate::engines::video;
@@ -32,6 +33,10 @@ pub fn enqueue_jobs(
         }
         ToolId::Compress => {
             CompressOptions::from_json(&options)?;
+            false
+        }
+        ToolId::Docs => {
+            DocOptions::from_json(&options)?;
             false
         }
         _ => false,
@@ -81,4 +86,10 @@ pub async fn probe_media(path: PathBuf) -> AppResult<MediaInfo> {
 pub async fn estimate_compress(path: PathBuf, options: serde_json::Value) -> AppResult<CompressPlan> {
     fs_utils::validate_input(&path)?;
     compress::estimate(&path, &CompressOptions::from_json(&options)?).await
+}
+
+/// Document Converter: where LibreOffice is (custom soffice path first), or null if not installed.
+#[tauri::command]
+pub fn detect_libreoffice(custom: Option<PathBuf>) -> Option<PathBuf> {
+    docs::detect_libreoffice(custom.as_deref())
 }

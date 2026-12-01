@@ -3,6 +3,7 @@
 
 use super::{JobCtx, Runner, ToolId};
 use crate::engines::compress::{self, CompressOptions};
+use crate::engines::docs::{self, DocOptions};
 use crate::engines::ffmpeg::VideoOptions;
 use crate::engines::image::{convert_job, ImageOptions};
 use crate::engines::video;
@@ -62,13 +63,25 @@ pub fn compress_runner() -> Runner {
     })
 }
 
+/// Document Converter: Pandoc / LibreOffice in their own processes.
+pub fn docs_runner() -> Runner {
+    Arc::new(|ctx: JobCtx| {
+        Box::pin(async move {
+            let opts = DocOptions::from_json(&ctx.job.options)?;
+            let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
+            docs::convert(input, &ctx.job.output_dir, &opts, &|p| ctx.progress(p)).await
+        })
+    })
+}
+
 pub fn runner_for(tool: ToolId) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
         ToolId::Video => video_runner(),
         ToolId::Compress => compress_runner(),
-        // Replaced by real engines in phases 5-8.
-        ToolId::Docs | ToolId::Pdf | ToolId::Recorder => {
+        ToolId::Docs => docs_runner(),
+        // Replaced by real engines in phases 6-8.
+        ToolId::Pdf | ToolId::Recorder => {
             demo_runner(Duration::from_millis(250))
         }
     }

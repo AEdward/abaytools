@@ -50,3 +50,20 @@ Decisions not covered by DEVELOPER_SPEC.md.
 
   WhatsApp and email have hard limits, so they get target sizes; the others are quality-based.
 - **2026-12-01: The size estimate before starting comes from the backend** (`estimate_compress`, the same `plan()` the job uses). "% saved" afterwards compares the ffprobe sizes of input and output.
+
+## Phase 5 — Document Converter
+
+- **2026-12-01: Pandoc 3.14, pinned with SHA-256 for Windows and both macOS architectures** (official jgm/pandoc releases, which are not pruned). Pandoc is GPL. It runs as a separate process and is never linked, which is the same arrangement the spec chose.
+- **2026-12-01: Routing:**
+  - Between text formats (DOCX, ODT, MD, HTML, EPUB, RTF, TXT), Pandoc converts directly.
+  - To PDF: files LibreOffice opens (DOCX, DOC, ODT, RTF, TXT, HTML and the Excel/PowerPoint/OpenDocument formats) go straight to LibreOffice. Markdown and EPUB go Pandoc → DOCX → LibreOffice.
+  - Excel, PowerPoint and .doc files can only become PDFs.
+  - Converting a file to its own format is refused.
+  - Plain text is read as Markdown, because Pandoc has no plain-text reader.
+- **2026-12-01: No webview-print PDF fallback.** Without LibreOffice, PDF output is blocked in the UI and refused by the backend, with a clear message and a "Get LibreOffice" link (the spec's "dialog offering to install LibreOffice" option). Webview printing needs a print dialog, cannot run as a batch job, and gives poor fidelity.
+- **2026-12-01: LibreOffice detection:**
+  - The custom path from Settings is checked first, then the standard install folders (Program Files on Windows, /Applications on macOS).
+  - The custom path must point to a program named `soffice`, checked in both the UI and the backend. Because the path comes from the webview, this stops it being used to run an arbitrary program.
+  - Each run uses a private throwaway LibreOffice profile (`-env:UserInstallation`), so conversion works even while the user has LibreOffice open.
+- **2026-12-01: Pandoc and LibreOffice runs have a 10-minute limit** (spec §4.3), and the process is killed when it is reached. HTML output embeds its images (`--embed-resources`). Images are dropped when converting to Markdown or TXT, so no extra media folders are written next to the output.
+- **2026-12-01: The Settings screen does not exist yet,** so the LibreOffice path is chosen from the Document Converter itself and stored in the persisted settings store. It moves to Settings in phase 9 (polish).

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type Job } from "@/lib/tauri";
 import { useJobs, isFinished } from "@/store/jobs";
 import { useSettings } from "@/store/settings";
@@ -28,6 +28,7 @@ export function ToolWorkspace({
   canStart = true,
   fileDetail,
   jobDetail,
+  onFilesChange,
   children,
 }: {
   tool: ToolId;
@@ -36,11 +37,14 @@ export function ToolWorkspace({
   canStart?: boolean;
   fileDetail?: (path: string) => React.ReactNode;
   jobDetail?: (job: Job) => React.ReactNode;
+  /** Lets a tool react to the selected files (e.g. block options that cannot work for them). */
+  onFilesChange?: (files: string[]) => void;
   children?: React.ReactNode;
 }) {
   const [files, setFiles] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [skipped, setSkipped] = useState(0);
+  useEffect(() => onFilesChange?.(files), [files, onFilesChange]);
   const recursive = useSettings((s) => s.recursiveFolders);
   const outputDir = useOutputDir();
   const allJobs = useJobs((s) => s.jobs);

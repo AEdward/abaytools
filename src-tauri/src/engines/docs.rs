@@ -1,0 +1,255 @@
+//! Document Converter. Pandoc (bundled sidecar) converts between text formats; an installed
+//! LibreOffice (detected, never bundled) makes PDFs and reads Office files. Markdown and EPUB
+//! to PDF go Pandoc -> DOCX -> LibreOffice.
+
+use super::sidecar::{self, ENGINE_TIMEOUT};
+use crate::error::{AppError, AppResult};
+use crate::fs_utils::{stem_of, TempOutput};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DocFormat {
+    Docx,
+    Odt,
+    Md,
+    Html,
+    Epub,
+    Rtf,
+    Txt,
+    Pdf,
+}
+
+impl DocFormat {
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Docx => "docx",
+            Self::Odt => "odt",
+            Self::Md => "md",
+            Self::Html => "html",
+            Self::Epub => "epub",
+            Self::Rtf => "rtf",
+            Self::Txt => "txt",
+            Self::Pdf => "pdf",
+        }
+    }
+    /// Pandoc writer name (not used for PDF).
+    fn writer(self) -> &'static str {
+        match self {
+            Self::Md => "markdown",
+            Self::Txt => "plain",
+            other => other.ext(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocOptions {
+    pub format: DocFormat,
+    /// User-chosen soffice executable (Settings). Falls back to the standard install paths.
+    #[serde(default)]
+    pub libreoffice_path: Option<PathBuf>,
+}
+
+impl DocOptions {
+    pub fn from_json(v: &serde_json::Value) -> AppResult<Self> {
+        let o: Self = serde_json::from_value(v.clone()).map_err(|e| AppError::InvalidOptions(e.to_string()))?;
+        if let Some(p) = &o.libreoffice_path
+            && !is_soffice_name(p)
+        {
+            return Err(AppError::InvalidOptions("the LibreOffice path must point to soffice".into()));
+        }
+        Ok(o)
+    }
+}
+
+/// Input extension -> Pandoc reader. Plain text is read as Markdown (Pandoc has no plain reader).
+pub fn pandoc_reader(ext: &str) -> Option<&'static str> {
+    Some(match ext {
+        "docx" => "docx",
+        "odt" => "odt",
+        "md" | "markdown" | "txt" => "markdown",
+        "html" | "htm" => "html",
+        "epub" => "epub",
+        "rtf" => "rtf",
+        _ => return None,
+    })
+}
+
+/// Inputs LibreOffice opens directly when making a PDF.
+const OFFICE_INPUTS: &[&str] = &["doc", "docx", "odt", "rtf", "txt", "html", "htm", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
+
+
+pub const NEEDS_LIBREOFFICE: &str = "PDF output needs LibreOffice, which is not installed. Install it free from libreoffice.org, or set its location in Settings.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Route {
+    Pandoc { from: &'static str },
+    Office,
+    /// Markdown/EPUB -> DOCX with Pandoc, then DOCX -> PDF with LibreOffice.
+    PandocThenOffice { from: &'static str },
+}
+
+pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResult<Route> {
+    let ext = input_ext.to_ascii_lowercase();
+    let same = ext == out.ext() || (out == DocFormat::Md && ext == "markdown") || (out == DocFormat::Html && ext == "htm");
+    if same {
+        return Err(AppError::Unsupported(format!("this file is already {}", out.ext().to_uppercase())));
+    }
+    if out == DocFormat::Pdf {
+        if !has_libreoffice {
+            return Err(AppError::Unsupported(NEEDS_LIBREOFFICE.into()));
+        }
+        if OFFICE_INPUTS.contains(&ext.as_str()) {
+            return Ok(Route::Office);
+        }
+        return pandoc_reader(&ext)
+            .map(|from| Route::PandocThenOffice { from })
+            .ok_or_else(|| AppError::Unsupported(format!(".{ext} files are not supported")));
+    }
+    match pandoc_reader(&ext) {
+        Some(from) => Ok(Route::Pandoc { from }),
+        None if OFFICE_INPUTS.contains(&ext.as_str()) => Err(AppError::Unsupported("Excel, PowerPoint and .doc files can only be converted to PDF".into())),
+        None => Err(AppError::Unsupported(format!(".{ext} files are not supported"))),
+    }
+}
+
+pub fn pandoc_args(input: &Path, output: &Path, from: &str, to: DocFormat) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-f".into(), from.into(), "-t".into(), to.writer().into()];
+    // Full documents, not fragments; HTML carries its images inside so it stands alone.
+    a.push("--standalone".into());
+    if to == DocFormat::Html {
+        a.push("--embed-resources".into());
+    }
+    if let Some(dir) = input.parent() {
+        a.push(format!("--resource-path={}", dir.to_string_lossy()));
+    }
+    a.extend(["-o".into(), output.to_string_lossy().into_owned(), input.to_string_lossy().into_owned()]);
+    a
+}
+
+/// `file:///C:/Users/me/x%20y`: LibreOffice wants its profile location as a URL.
+pub fn file_url(p: &Path) -> String {
+    let s = p.to_string_lossy().replace('\\', "/");
+    let mut out = String::from(if s.starts_with('/') { "file://" } else { "file:///" });
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// A private profile per run lets this work even while the user has LibreOffice open.
+pub fn soffice_args(input: &Path, out_dir: &Path, profile: &Path) -> Vec<String> {
+    vec![
+        format!("-env:UserInstallation={}", file_url(profile)),
+        "--headless".into(),
+        "--norestore".into(),
+        "--nolockcheck".into(),
+        "--nodefault".into(),
+        "--convert-to".into(),
+        "pdf".into(),
+        "--outdir".into(),
+        out_dir.to_string_lossy().into_owned(),
+        input.to_string_lossy().into_owned(),
+    ]
+}
+
+fn is_soffice_name(p: &Path) -> bool {
+    p.file_stem().is_some_and(|s| s.to_string_lossy().eq_ignore_ascii_case("soffice"))
+}
+
+fn standard_libreoffice_paths() -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if cfg!(windows) {
+        for var in ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"] {
+            if let Some(dir) = std::env::var_os(var) {
+                v.push(PathBuf::from(dir).join("LibreOffice").join("program").join("soffice.exe"));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        v.push("/Applications/LibreOffice.app/Contents/MacOS/soffice".into());
+        if let Some(home) = dirs::home_dir() {
+            v.push(home.join("Applications/LibreOffice.app/Contents/MacOS/soffice"));
+        }
+    } else {
+        v.extend(["/usr/bin/soffice".into(), "/usr/local/bin/soffice".into(), "/opt/libreoffice/program/soffice".into()]);
+    }
+    v
+}
+
+/// The custom path if it is a real soffice, else the first standard install found.
+pub fn detect_libreoffice(custom: Option<&Path>) -> Option<PathBuf> {
+    custom
+        .filter(|p| is_soffice_name(p) && p.is_file())
+        .map(Path::to_path_buf)
+        .or_else(|| standard_libreoffice_paths().into_iter().find(|p| p.is_file()))
+}
+
+/// Scratch folder in the system temp dir, removed on drop.
+struct WorkDir(PathBuf);
+
+impl WorkDir {
+    fn new() -> AppResult<Self> {
+        let p = std::env::temp_dir().join(format!("abay-docs-{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir_all(&p)?;
+        Ok(Self(p))
+    }
+}
+
+impl Drop for WorkDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+async fn run_pandoc(input: &Path, output: &Path, from: &str, to: DocFormat) -> AppResult<()> {
+    let cmd = sidecar::command("pandoc", &pandoc_args(input, output, from, to))?;
+    sidecar::run_with_timeout(cmd, "Pandoc", ENGINE_TIMEOUT).await.map(|_| ())
+}
+
+async fn office_to_pdf(soffice: &Path, input: &Path, dest: &Path, work: &WorkDir) -> AppResult<()> {
+    let out_dir = work.0.join("out");
+    let cmd = sidecar::command_at(soffice, &soffice_args(input, &out_dir, &work.0.join("profile")));
+    sidecar::run_with_timeout(cmd, "LibreOffice", ENGINE_TIMEOUT).await?;
+    let produced = out_dir.join(format!("{}.pdf", stem_of(input)));
+    if !produced.is_file() {
+        return Err(AppError::Other("LibreOffice did not produce a PDF. The file may be damaged or password-protected.".into()));
+    }
+    // Copy, not rename: the temp dir may be on another drive than the output folder.
+    fs::copy(&produced, dest)?;
+    Ok(())
+}
+
+pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
+    let ext = input.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let soffice = detect_libreoffice(opts.libreoffice_path.as_deref());
+    let route = route(&ext, opts.format, soffice.is_some())?;
+    let stem = stem_of(input);
+    let tmp = TempOutput::new(output_dir, &stem);
+    progress(0.1);
+    match route {
+        Route::Pandoc { from } => run_pandoc(input, tmp.path(), from, opts.format).await?,
+        Route::Office => {
+            let work = WorkDir::new()?;
+            office_to_pdf(soffice.as_deref().expect("route checked"), input, tmp.path(), &work).await?;
+        }
+        Route::PandocThenOffice { from } => {
+            let work = WorkDir::new()?;
+            let docx = work.0.join(format!("{stem}.docx"));
+            run_pandoc(input, &docx, from, DocFormat::Docx).await?;
+            progress(0.5);
+            office_to_pdf(soffice.as_deref().expect("route checked"), &docx, tmp.path(), &work).await?;
+        }
+    }
+    progress(1.0);
+    Ok(vec![tmp.persist(output_dir, &stem, opts.format.ext())?])
+}
+
+#[cfg(test)]
+mod tests;

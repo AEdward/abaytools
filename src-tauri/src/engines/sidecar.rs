@@ -6,6 +6,7 @@ use crate::error::{AppError, AppResult};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
@@ -40,11 +41,16 @@ pub fn sidecar_path(name: &str) -> AppResult<PathBuf> {
 
 /// A sidecar command with no console window, no stdin, piped output, killed when dropped.
 pub fn command(name: &str, args: &[String]) -> AppResult<Command> {
-    let mut cmd = Command::new(sidecar_path(name)?);
+    Ok(command_at(&sidecar_path(name)?, args))
+}
+
+/// Same as [`command`] for a program we do not bundle (e.g. an installed LibreOffice).
+pub fn command_at(program: &std::path::Path, args: &[String]) -> Command {
+    let mut cmd = Command::new(program);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    Ok(cmd)
+    cmd
 }
 
 /// Keeps the last `n` lines of a stream: enough for an error message, bounded memory.
@@ -68,6 +74,23 @@ pub async fn run_capture(name: &str, args: &[String]) -> AppResult<Vec<u8>> {
         Ok(out.stdout)
     } else {
         Err(AppError::Other(error_text(name, &String::from_utf8_lossy(&out.stderr).lines().map(String::from).collect::<Vec<_>>())))
+    }
+}
+
+/// Default limit for non-ffmpeg engines (spec §4.3).
+pub const ENGINE_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Runs a prepared command to completion with a time limit; the child is killed on timeout.
+/// `label` names the engine in error messages.
+pub async fn run_with_timeout(mut cmd: Command, label: &str, limit: Duration) -> AppResult<Vec<u8>> {
+    let out = tokio::time::timeout(limit, cmd.output())
+        .await
+        .map_err(|_| AppError::Other(format!("{label} took longer than {} minutes and was stopped", limit.as_secs() / 60)))??;
+    if out.status.success() {
+        Ok(out.stdout)
+    } else {
+        let err: Vec<String> = String::from_utf8_lossy(&out.stderr).lines().map(String::from).collect();
+        Err(AppError::Other(error_text(label, &err)))
     }
 }
 

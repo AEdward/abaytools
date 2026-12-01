@@ -39,6 +39,7 @@ pub fn run() {
             commands::default_output_dir,
             commands::probe_media,
             commands::estimate_compress,
+            commands::detect_libreoffice,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
