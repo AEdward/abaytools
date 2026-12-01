@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Engine binaries (fetched by scripts/fetch-binaries.mjs)
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep

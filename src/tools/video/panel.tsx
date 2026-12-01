@@ -1,0 +1,167 @@
+import { useState } from "react";
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+import {
+  AUDIO_FORMATS,
+  AUDIO_KBPS,
+  RESOLUTIONS,
+  VIDEO_FORMATS,
+  isAudioFormat,
+  parseTime,
+  usesAudioBitrate,
+  videoOptionsError,
+  type Level,
+  type OutFormat,
+  type VideoOptions,
+} from "./options";
+
+const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+
+/** Free-text time field ("1:30"); keeps what the user typed, reports parsed seconds. */
+function TimeInput({ label, onChange }: { label: string; onChange: (secs: number | undefined) => void }) {
+  const [text, setText] = useState("");
+  const invalid = Number.isNaN(parseTime(text));
+  return (
+    <label className="flex items-center gap-1.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <input
+        value={text}
+        placeholder="0:00"
+        aria-invalid={invalid}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(parseTime(e.target.value));
+        }}
+        className={cn(field, "w-24 tabular-nums", invalid && "border-red-600")}
+      />
+    </label>
+  );
+}
+
+export function VideoOptionsPanel({ value, onChange }: { value: VideoOptions; onChange: (o: VideoOptions) => void }) {
+  const set = (patch: Partial<VideoOptions>) => onChange({ ...value, ...patch });
+  const audioOnly = isAudioFormat(value.format);
+  const error = videoOptionsError(value);
+
+  return (
+    <section aria-label={t("video.options")} className="flex flex-col gap-3 rounded-xl border border-border p-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{t("video.format")}</span>
+          <select value={value.format} onChange={(e) => set({ format: e.target.value as OutFormat })} className={field}>
+            <optgroup label={t("video.videoFormats")}>
+              {VIDEO_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {t(`video.formatNames.${f}`)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={t("video.audioFormats")}>
+              {AUDIO_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {t(`video.formatNames.${f}`)}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+        {audioOnly && <span className="text-xs text-muted-foreground">{t("video.extractNote")}</span>}
+      </div>
+
+      {!audioOnly && (
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t("video.resolution")}</span>
+            <select value={value.resolution} onChange={(e) => set({ resolution: e.target.value as VideoOptions["resolution"] })} className={field}>
+              {RESOLUTIONS.map((r) => (
+                <option key={r} value={r}>
+                  {r === "keep" ? t("video.keep") : `${r}p`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t("video.fps")}</span>
+            <select value={value.fps ?? ""} onChange={(e) => set({ fps: e.target.value ? Number(e.target.value) : undefined })} className={field}>
+              <option value="">{t("video.keep")}</option>
+              {[60, 30, 25, 24, 15, 10].map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </label>
+          {value.format !== "gif" && (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">{t("video.quality")}</span>
+              <select
+                value={value.quality.mode === "quality" ? value.quality.level : "bitrate"}
+                onChange={(e) =>
+                  set({
+                    quality: e.target.value === "bitrate" ? { mode: "bitrate", kbps: 4000 } : { mode: "quality", level: e.target.value as Level },
+                  })
+                }
+                className={field}
+              >
+                {(["high", "medium", "low"] as Level[]).map((l) => (
+                  <option key={l} value={l}>
+                    {t(`video.levels.${l}`)}
+                  </option>
+                ))}
+                <option value="bitrate">{t("video.levels.bitrate")}</option>
+              </select>
+            </label>
+          )}
+          {value.format !== "gif" && value.quality.mode === "bitrate" && (
+            <label className="flex items-center gap-1.5 text-sm">
+              <input
+                type="number"
+                min={100}
+                max={100000}
+                aria-label={t("video.levels.bitrate")}
+                value={value.quality.kbps}
+                onChange={(e) => set({ quality: { mode: "bitrate", kbps: Number(e.target.value) } })}
+                className={cn(field, "w-24")}
+              />
+              <span className="text-muted-foreground">kbps</span>
+            </label>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-4">
+        {usesAudioBitrate(value.format) && !value.removeAudio && (
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">{t("video.audioBitrate")}</span>
+            <select value={value.audioKbps} onChange={(e) => set({ audioKbps: Number(e.target.value) })} className={field}>
+              {AUDIO_KBPS.map((k) => (
+                <option key={k} value={k}>
+                  {k} kbps
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!audioOnly && value.format !== "gif" && (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={value.removeAudio} onChange={(e) => set({ removeAudio: e.target.checked })} className="accent-primary" />
+            {t("video.removeAudio")}
+          </label>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="text-sm text-muted-foreground">{t("video.trim")}</span>
+        <TimeInput label={t("video.start")} onChange={(start) => set({ trim: { ...value.trim, start } })} />
+        <TimeInput label={t("video.end")} onChange={(end) => set({ trim: { ...value.trim, end } })} />
+        <span className="text-xs text-muted-foreground">{t("video.trimHint")}</span>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {t(error)}
+        </p>
+      )}
+    </section>
+  );
+}

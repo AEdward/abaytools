@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fetch-binaries": "node scripts/fetch-binaries.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

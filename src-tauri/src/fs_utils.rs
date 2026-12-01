@@ -28,31 +28,71 @@ pub fn stem_of(p: &Path) -> String {
     p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "output".into())
 }
 
-/// Writes `bytes` to a hidden temp file in `dir`, then moves it to a free `<stem>.<ext>` name.
-/// The final name is reserved with `create_new`, so parallel jobs never collide.
-/// If `cancelled()` is true after writing, the temp file is removed and nothing is left behind.
-pub fn write_output(dir: &Path, stem: &str, ext: &str, bytes: &[u8], cancelled: impl Fn() -> bool) -> AppResult<PathBuf> {
-    let tmp = dir.join(format!(".{stem}.{}.part", uuid::Uuid::new_v4().simple()));
-    fs::write(&tmp, bytes)?;
-    let cleanup = |e: AppError| {
-        let _ = fs::remove_file(&tmp);
-        e
-    };
-    if cancelled() {
-        return Err(cleanup(AppError::Cancelled));
+/// A hidden temp file in the output folder (`.<stem>.<uuid>.part`). Deleted on drop unless
+/// `persist` moved it to its final name, so cancelled or failed work leaves nothing behind.
+pub struct TempOutput {
+    path: PathBuf,
+    kept: bool,
+}
+
+impl TempOutput {
+    pub fn new(dir: &Path, stem: &str) -> Self {
+        Self { path: dir.join(format!(".{stem}.{}.part", uuid::Uuid::new_v4().simple())), kept: false }
     }
-    loop {
-        let target = unique_output_path(dir, stem, ext);
-        match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
-            Ok(_) => {
-                // std::fs::rename replaces the empty placeholder on every platform.
-                fs::rename(&tmp, &target).map_err(|e| cleanup(e.into()))?;
-                return Ok(target);
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Moves the temp file to a free `<stem>.<ext>` name in `dir`. The final name is reserved
+    /// with `create_new`, so parallel jobs never collide and nothing existing is overwritten.
+    pub fn persist(mut self, dir: &Path, stem: &str, ext: &str) -> AppResult<PathBuf> {
+        loop {
+            let target = unique_output_path(dir, stem, ext);
+            match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+                Ok(_) => {
+                    // std::fs::rename replaces the empty placeholder on every platform.
+                    if let Err(e) = fs::rename(&self.path, &target) {
+                        let _ = fs::remove_file(&target);
+                        return Err(e.into());
+                    }
+                    self.kept = true;
+                    return Ok(target);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
             }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(cleanup(e.into())),
         }
     }
+}
+
+impl Drop for TempOutput {
+    fn drop(&mut self) {
+        if self.kept || fs::remove_file(&self.path).is_ok() || !self.path.exists() {
+            return;
+        }
+        // A just-killed engine process may still hold the file on Windows: retry briefly off-thread.
+        let path = self.path.clone();
+        std::thread::spawn(move || {
+            for _ in 0..20 {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                if fs::remove_file(&path).is_ok() || !path.exists() {
+                    return;
+                }
+            }
+        });
+    }
+}
+
+/// Writes `bytes` to a temp file in `dir`, then moves it to a free `<stem>.<ext>` name.
+/// If `cancelled()` is true after writing, the temp file is removed and nothing is left behind.
+pub fn write_output(dir: &Path, stem: &str, ext: &str, bytes: &[u8], cancelled: impl Fn() -> bool) -> AppResult<PathBuf> {
+    let tmp = TempOutput::new(dir, stem);
+    fs::write(tmp.path(), bytes)?;
+    if cancelled() {
+        return Err(AppError::Cancelled);
+    }
+    tmp.persist(dir, stem, ext)
 }
 
 /// Inputs must exist and be regular files.

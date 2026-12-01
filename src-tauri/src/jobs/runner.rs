@@ -2,7 +2,9 @@
 //! tools without one yet use the demo runner.
 
 use super::{JobCtx, Runner, ToolId};
+use crate::engines::ffmpeg::VideoOptions;
 use crate::engines::image::{convert_job, ImageOptions};
+use crate::engines::video;
 use crate::error::AppError;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,11 +39,23 @@ pub fn image_runner() -> Runner {
     })
 }
 
+/// Video Converter: async; ffmpeg does the work in its own process.
+pub fn video_runner() -> Runner {
+    Arc::new(|ctx: JobCtx| {
+        Box::pin(async move {
+            let opts = VideoOptions::from_json(&ctx.job.options)?;
+            let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
+            video::convert(input, &ctx.job.output_dir, &opts, &|p| ctx.progress(p)).await
+        })
+    })
+}
+
 pub fn runner_for(tool: ToolId) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
-        // Replaced by real engines in phases 3-8.
-        ToolId::Video | ToolId::Docs | ToolId::Pdf | ToolId::Compress | ToolId::Recorder => {
+        ToolId::Video => video_runner(),
+        // Replaced by real engines in phases 4-8.
+        ToolId::Docs | ToolId::Pdf | ToolId::Compress | ToolId::Recorder => {
             demo_runner(Duration::from_millis(250))
         }
     }

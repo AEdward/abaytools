@@ -37,6 +37,7 @@ pub fn run() {
             commands::list_jobs,
             commands::expand_inputs,
             commands::default_output_dir,
+            commands::probe_media,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

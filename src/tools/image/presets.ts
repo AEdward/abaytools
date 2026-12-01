@@ -22,8 +22,8 @@ export const IMAGE_FORMATS: ImageFormat[] = ["jpg", "png", "webp", "avif", "bmp"
 export const LOSSY: ReadonlySet<ImageFormat> = new Set(["jpg", "webp", "avif", "pdf"]);
 /** Formats without transparency: transparent areas get the background color. */
 export const NO_ALPHA: ReadonlySet<ImageFormat> = new Set(["jpg", "bmp", "pdf"]);
-/** Input types accepted now. AVIF and HEIC input come with the video engine (phase 3). */
-export const IMAGE_INPUT_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "ico"];
+/** Input types. AVIF and HEIC/HEIF are decoded by the ffmpeg sidecar. */
+export const IMAGE_INPUT_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "ico", "avif", "heic", "heif"];
 
 export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   format: "webp",

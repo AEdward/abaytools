@@ -1,4 +1,5 @@
-//! Engines: pure option/argument builders plus the code that does the work.
-
+pub mod ffmpeg;
 pub mod image;
 pub mod pdf_write;
+pub mod sidecar;
+pub mod video;

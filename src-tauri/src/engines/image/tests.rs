@@ -139,3 +139,16 @@ fn cancelled_and_damaged_inputs() {
     std::fs::write(&junk, b"not an image").unwrap();
     assert!(matches!(convert_job(&[junk], d.path(), &o, &|_| {}, &|| false), Err(AppError::Unsupported(_))));
 }
+
+/// AVIF input goes through the ffmpeg sidecar. Make one with our own encoder, then read it back.
+#[cfg(feature = "integration")]
+#[test]
+fn avif_input_via_ffmpeg() {
+    let d = tempfile::tempdir().unwrap();
+    let src = sample_png(d.path(), "src.png", 40, 20);
+    let avif = convert_job(&[src], d.path(), &opts(json!({ "format": "avif" })), &|_| {}, &|| false).unwrap();
+    let outs = convert_job(&avif, d.path(), &opts(json!({ "format": "png" })), &|_| {}, &|| false).unwrap();
+    let back = image::open(&outs[0]).unwrap();
+    assert_eq!((back.width(), back.height()), (40, 20));
+    assert_eq!(outs[0], d.path().join("src (1).png"), "never overwrites the original PNG");
+}

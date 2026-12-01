@@ -3,7 +3,18 @@ import { t } from "@/i18n";
 
 export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
-export function FileList({ files, onRemove, onClear }: { files: string[]; onRemove: (path: string) => void; onClear: () => void }) {
+export function FileList({
+  files,
+  onRemove,
+  onClear,
+  detail,
+}: {
+  files: string[];
+  onRemove: (path: string) => void;
+  onClear: () => void;
+  /** Extra per-file info shown next to the name (e.g. media info). */
+  detail?: (path: string) => React.ReactNode;
+}) {
   if (files.length === 0) return null;
   return (
     <section aria-label={t("files.title")} className="rounded-xl border border-border">
@@ -19,6 +30,8 @@ export function FileList({ files, onRemove, onClear }: { files: string[]; onRemo
             <span className="truncate" title={f}>
               {baseName(f)}
             </span>
+            <span className="ml-auto" />
+            {detail?.(f)}
             <button
               type="button"
               aria-label={`${t("files.remove")} ${baseName(f)}`}

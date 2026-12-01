@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_VIDEO_OPTIONS, formatTime, parseTime, toBackend, videoOptionsError } from "./options";
+
+describe("parseTime", () => {
+  it("reads seconds, m:ss and h:mm:ss", () => {
+    expect(parseTime("")).toBeUndefined();
+    expect(parseTime("90")).toBe(90);
+    expect(parseTime("1:30.5")).toBe(90.5);
+    expect(parseTime("01:02:03")).toBe(3723);
+  });
+  it("rejects junk", () => {
+    expect(parseTime("abc")).toBeNaN();
+    expect(parseTime("1:2:3:4")).toBeNaN();
+    expect(parseTime("-5")).toBeNaN();
+  });
+  it("round-trips with formatTime", () => {
+    expect(formatTime(3723)).toBe("1:02:03");
+    expect(formatTime(65)).toBe("1:05");
+    expect(parseTime(formatTime(125))).toBe(125);
+  });
+});
+
+describe("videoOptionsError", () => {
+  const o = DEFAULT_VIDEO_OPTIONS;
+  it("accepts defaults", () => expect(videoOptionsError(o)).toBeNull());
+  it("flags bad trims, fps and bitrate", () => {
+    expect(videoOptionsError({ ...o, trim: { start: 10, end: 5 } })).toBe("video.errors.trimOrder");
+    expect(videoOptionsError({ ...o, trim: { start: NaN } })).toBe("video.errors.time");
+    expect(videoOptionsError({ ...o, fps: 500 })).toBe("video.errors.fps");
+    expect(videoOptionsError({ ...o, quality: { mode: "bitrate", kbps: 10 } })).toBe("video.errors.bitrate");
+  });
+});
+
+describe("toBackend", () => {
+  it("drops video-only settings for audio formats", () => {
+    const r = toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", removeAudio: true, resolution: "720", fps: 24 });
+    expect(r).toMatchObject({ removeAudio: false, resolution: "keep", fps: undefined });
+  });
+});

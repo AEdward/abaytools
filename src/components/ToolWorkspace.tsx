@@ -26,12 +26,14 @@ export function ToolWorkspace({
   options = {},
   accept,
   canStart = true,
+  fileDetail,
   children,
 }: {
   tool: ToolId;
   options?: unknown;
   accept?: string[];
   canStart?: boolean;
+  fileDetail?: (path: string) => React.ReactNode;
   children?: React.ReactNode;
 }) {
   const [files, setFiles] = useState<string[]>([]);
@@ -69,7 +71,7 @@ export function ToolWorkspace({
           {t("files.skipped").replace("{n}", String(skipped))}
         </p>
       )}
-      <FileList files={files} onRemove={(f) => setFiles((p) => p.filter((x) => x !== f))} onClear={() => setFiles([])} />
+      <FileList files={files} onRemove={(f) => setFiles((p) => p.filter((x) => x !== f))} onClear={() => setFiles([])} detail={fileDetail} />
       {children}
       <OutputFolderPicker />
       {error && (

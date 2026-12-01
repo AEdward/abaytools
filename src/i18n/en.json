@@ -1,7 +1,16 @@
 {
-  "app": { "free": "Free", "settings": "Settings", "getAllTools": "Get all tools" },
-  "placeholder": { "demo": "Preview: this tool runs a demo job that only shows progress. Real conversion comes in a later update." },
-  "dropzone": { "hint": "Drop files or folders here", "browse": "Browse files" },
+  "app": {
+    "free": "Free",
+    "settings": "Settings",
+    "getAllTools": "Get all tools"
+  },
+  "placeholder": {
+    "demo": "Preview: this tool runs a demo job that only shows progress. Real conversion comes in a later update."
+  },
+  "dropzone": {
+    "hint": "Drop files or folders here",
+    "browse": "Browse files"
+  },
   "files": {
     "title": "Files",
     "count": "{n} files",
@@ -9,8 +18,13 @@
     "remove": "Remove",
     "skipped": "{n} files were skipped because this tool can't open them."
   },
-  "output": { "label": "Save to:", "change": "Change" },
-  "actions": { "start": "Start" },
+  "output": {
+    "label": "Save to:",
+    "change": "Change"
+  },
+  "actions": {
+    "start": "Start"
+  },
   "jobs": {
     "title": "Jobs",
     "queued": "Waiting",
@@ -26,27 +40,105 @@
   "image": {
     "options": "Image options",
     "presets": "Presets:",
-    "presetNames": { "web": "Web (WebP 80)", "email": "Email (JPG, max 1600px)", "print": "Print (TIFF)" },
+    "presetNames": {
+      "web": "Web (WebP 80)",
+      "email": "Email (JPG, max 1600px)",
+      "print": "Print (TIFF)"
+    },
     "format": "Convert to",
     "quality": "Quality",
     "background": "Background",
     "resize": "Resize",
-    "resizeModes": { "none": "Keep size", "percent": "By percent", "max": "Max width/height", "exact": "Exact size" },
+    "resizeModes": {
+      "none": "Keep size",
+      "percent": "By percent",
+      "max": "Max width/height",
+      "exact": "Exact size"
+    },
     "width": "W",
     "height": "H",
     "fit": "Fit",
-    "fitModes": { "contain": "Fit inside", "cover": "Fill and crop", "stretch": "Stretch" },
+    "fitModes": {
+      "contain": "Fit inside",
+      "cover": "Fill and crop",
+      "stretch": "Stretch"
+    },
     "pdfMode": "PDF",
-    "pdfModes": { "perImage": "One PDF per image", "combined": "All images in one PDF" },
+    "pdfModes": {
+      "perImage": "One PDF per image",
+      "combined": "All images in one PDF"
+    },
     "autoOrient": "Rotate using camera orientation",
     "metadataNote": "Photo metadata (EXIF, GPS) is removed."
   },
+  "video": {
+    "options": "Video options",
+    "format": "Convert to",
+    "videoFormats": "Video",
+    "audioFormats": "Audio only",
+    "formatNames": {
+      "mp4": "MP4 (H.264)",
+      "mkv": "MKV",
+      "mov": "MOV",
+      "webm": "WebM (VP9)",
+      "avi": "AVI",
+      "gif": "GIF (animated)",
+      "mp3": "MP3",
+      "m4a": "M4A (AAC)",
+      "wav": "WAV",
+      "flac": "FLAC",
+      "ogg": "OGG (Vorbis)",
+      "opus": "Opus"
+    },
+    "extractNote": "Only the audio track is saved.",
+    "resolution": "Resolution",
+    "keep": "Keep",
+    "fps": "Frame rate",
+    "quality": "Quality",
+    "levels": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Small file",
+      "bitrate": "Custom bitrate"
+    },
+    "audioBitrate": "Audio",
+    "removeAudio": "Remove audio",
+    "trim": "Trim:",
+    "start": "From",
+    "end": "To",
+    "trimHint": "Leave empty to keep the whole file. Use 1:30 or 90.",
+    "unreadable": "Not a media file",
+    "errors": {
+      "time": "Enter times like 1:30 or 90.",
+      "trimOrder": "The end time must be after the start time.",
+      "fps": "Frame rate must be between 1 and 120.",
+      "bitrate": "Bitrate must be between 100 and 100000 kbps."
+    }
+  },
   "tools": {
-    "video": { "name": "Video Converter", "summary": "Convert video and audio between formats, extract audio" },
-    "image": { "name": "Image Converter", "summary": "Convert, resize and compress images in batch" },
-    "docs": { "name": "Document Converter", "summary": "DOCX, ODT, MD, HTML, EPUB, TXT and PDF" },
-    "pdf": { "name": "PDF Toolkit", "summary": "Merge, split, compress, rotate, OCR, protect" },
-    "compress": { "name": "Video Compressor", "summary": "Shrink videos to a target size or quality" },
-    "recorder": { "name": "Screen Recorder", "summary": "Record your screen, then trim and export" }
+    "video": {
+      "name": "Video Converter",
+      "summary": "Convert video and audio between formats, extract audio"
+    },
+    "image": {
+      "name": "Image Converter",
+      "summary": "Convert, resize and compress images in batch"
+    },
+    "docs": {
+      "name": "Document Converter",
+      "summary": "DOCX, ODT, MD, HTML, EPUB, TXT and PDF"
+    },
+    "pdf": {
+      "name": "PDF Toolkit",
+      "summary": "Merge, split, compress, rotate, OCR, protect"
+    },
+    "compress": {
+      "name": "Video Compressor",
+      "summary": "Shrink videos to a target size or quality"
+    },
+    "recorder": {
+      "name": "Screen Recorder",
+      "summary": "Record your screen, then trim and export"
+    }
   }
 }

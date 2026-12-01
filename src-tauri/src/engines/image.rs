@@ -227,8 +227,34 @@ fn apply_resize(img: DynamicImage, op: ResizeOp) -> DynamicImage {
     }
 }
 
+/// Inputs the image crate cannot decode; the ffmpeg sidecar turns them into PNG first.
+pub const FFMPEG_DECODED: &[&str] = &["avif", "heic", "heif"];
+
+fn needs_ffmpeg(path: &Path) -> bool {
+    path.extension().is_some_and(|e| FFMPEG_DECODED.contains(&e.to_string_lossy().to_lowercase().as_str()))
+}
+
+/// Blocking: called from the image job's worker thread, never the UI thread.
+fn decode_with_ffmpeg(path: &Path, auto_orient: bool) -> AppResult<DynamicImage> {
+    let mut cmd = std::process::Command::new(super::sidecar::sidecar_path("ffmpeg")?);
+    cmd.args(super::ffmpeg::still_decode_args(path, auto_orient)).stdin(std::process::Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
+    let out = cmd.output()?;
+    if !out.status.success() || out.stdout.is_empty() {
+        return Err(AppError::Unsupported(format!("could not read {}", path.display())));
+    }
+    image::load_from_memory_with_format(&out.stdout, ImageFormat::Png).map_err(|e| AppError::Unsupported(e.to_string()))
+}
+
 /// Decode, auto-orient from EXIF, resize. GIF yields its first frame.
 pub fn load_and_transform(path: &Path, opts: &ImageOptions) -> AppResult<DynamicImage> {
+    if needs_ffmpeg(path) {
+        // ffmpeg applies the stored rotation itself (unless told not to).
+        let img = decode_with_ffmpeg(path, opts.auto_orient)?;
+        let op = plan_resize(&opts.resize, img.width(), img.height(), opts.format);
+        return Ok(apply_resize(img, op));
+    }
     let unsupported = |e: image::ImageError| AppError::Unsupported(e.to_string());
     let reader = ImageReader::open(path)?.with_guessed_format()?;
     let mut decoder = reader.into_decoder().map_err(unsupported)?;

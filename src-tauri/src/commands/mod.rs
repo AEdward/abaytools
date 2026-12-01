@@ -1,6 +1,8 @@
 //! `#[tauri::command]` functions. Grouped by area; tool-specific ones come later.
 
+use crate::engines::ffmpeg::{MediaInfo, VideoOptions};
 use crate::engines::image::ImageOptions;
+use crate::engines::video;
 use crate::error::AppResult;
 use crate::fs_utils;
 use crate::jobs::{runner::runner_for, Job, JobQueue, ToolId};
@@ -23,6 +25,10 @@ pub fn enqueue_jobs(
     // Validate tool options up front so bad options fail the request, not every job.
     let combine = match tool {
         ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
+        ToolId::Video => {
+            VideoOptions::from_json(&options)?;
+            false
+        }
         _ => false,
     };
     let runner = runner_for(tool);
@@ -56,4 +62,11 @@ pub fn expand_inputs(paths: Vec<PathBuf>, recursive: bool) -> Vec<PathBuf> {
 #[tauri::command]
 pub fn default_output_dir() -> PathBuf {
     fs_utils::default_output_dir()
+}
+
+/// Media info (duration, resolution, codecs, size) for the Video Converter file list.
+#[tauri::command]
+pub async fn probe_media(path: PathBuf) -> AppResult<MediaInfo> {
+    fs_utils::validate_input(&path)?;
+    video::probe(&path).await
 }

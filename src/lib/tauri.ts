@@ -19,6 +19,14 @@ export interface Job {
   status: JobStatus;
 }
 
+export interface MediaInfo {
+  duration?: number;
+  size?: number;
+  container: string;
+  video?: { codec: string; width: number; height: number; fps?: number };
+  audio?: { codec: string; channels: number; sampleRate: number };
+}
+
 export const inTauri = () => isTauri();
 
 export const api = {
@@ -29,6 +37,7 @@ export const api = {
   listJobs: () => invoke<Job[]>("list_jobs"),
   expandInputs: (paths: string[], recursive: boolean) => invoke<string[]>("expand_inputs", { paths, recursive }),
   defaultOutputDir: () => invoke<string>("default_output_dir"),
+  probeMedia: (path: string) => invoke<MediaInfo>("probe_media", { path }),
 
   pickFiles: async (): Promise<string[]> => {
     const r = await open({ multiple: true, directory: false });
