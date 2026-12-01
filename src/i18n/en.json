@@ -1,6 +1,21 @@
 {
   "app": { "free": "Free", "settings": "Settings", "getAllTools": "Get all tools" },
-  "placeholder": { "comingSoon": "This tool is coming soon." },
+  "placeholder": { "demo": "Preview: this tool runs a demo job that only shows progress. Real conversion comes in a later update." },
+  "dropzone": { "hint": "Drop files or folders here", "browse": "Browse files" },
+  "files": { "title": "Files", "count": "{n} files", "clear": "Clear all", "remove": "Remove" },
+  "output": { "label": "Save to:", "change": "Change" },
+  "actions": { "start": "Start" },
+  "jobs": {
+    "title": "Jobs",
+    "queued": "Waiting",
+    "done": "Done",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "cancel": "Cancel",
+    "cancelAll": "Cancel all",
+    "clearFinished": "Clear finished",
+    "details": "Details"
+  },
   "tools": {
     "video": { "name": "Video Converter", "summary": "Convert video and audio between formats, extract audio" },
     "image": { "name": "Image Converter", "summary": "Convert, resize and compress images in batch" },

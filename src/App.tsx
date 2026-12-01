@@ -3,10 +3,12 @@ import { Settings } from "lucide-react";
 import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config/flavor";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { useJobEventsBridge } from "@/store/useJobEventsBridge";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
 export default function App() {
+  useJobEventsBridge();
   return (
     <HashRouter>
       <div className="flex h-screen flex-col bg-background text-foreground">

@@ -1,0 +1,61 @@
+import { X } from "lucide-react";
+import type { Job } from "@/lib/tauri";
+import { api } from "@/lib/tauri";
+import { isFinished } from "@/store/jobs";
+import { baseName } from "./FileList";
+import { t } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+export function ProgressBar({ value }: { value: number }) {
+  return (
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${value * 100}%` }} />
+    </div>
+  );
+}
+
+function statusText(job: Job): string {
+  const s = job.status;
+  switch (s.state) {
+    case "running":
+      return `${Math.round(s.progress * 100)}%`;
+    case "failed":
+      return t("jobs.failed");
+    default:
+      return t(`jobs.${s.state}`);
+  }
+}
+
+export function JobRow({ job }: { job: Job }) {
+  const s = job.status;
+  const progress = s.state === "running" ? s.progress : s.state === "done" ? 1 : 0;
+  return (
+    <li className="flex flex-col gap-1.5 px-3 py-2 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate" title={job.inputs[0]}>
+          {baseName(job.inputs[0] ?? "")}
+        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className={cn("text-xs", s.state === "failed" ? "text-red-600" : "text-muted-foreground")}>{statusText(job)}</span>
+          {!isFinished(s) && (
+            <button
+              type="button"
+              aria-label={t("jobs.cancel")}
+              onClick={() => api.cancelJob(job.id)}
+              className="rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+      <ProgressBar value={progress} />
+      {s.state === "failed" && (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer">{t("jobs.details")}</summary>
+          <pre className="whitespace-pre-wrap">{s.error}</pre>
+        </details>
+      )}
+    </li>
+  );
+}

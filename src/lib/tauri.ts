@@ -1,0 +1,57 @@
+// Typed wrappers around invoke() and events. All backend calls go through here.
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { ToolId } from "@/tools/registry";
+
+export type JobStatus =
+  | { state: "queued" }
+  | { state: "running"; progress: number }
+  | { state: "done"; outputs: string[] }
+  | { state: "failed"; error: string }
+  | { state: "cancelled" };
+
+export interface Job {
+  id: string;
+  tool: ToolId;
+  inputs: string[];
+  outputDir: string;
+  status: JobStatus;
+}
+
+export const inTauri = () => isTauri();
+
+export const api = {
+  enqueueJobs: (tool: ToolId, inputs: string[], options: unknown, outputDir: string) =>
+    invoke<string[]>("enqueue_jobs", { tool, inputs, options, outputDir }),
+  cancelJob: (id: string) => invoke<boolean>("cancel_job", { id }),
+  cancelAll: () => invoke<void>("cancel_all"),
+  listJobs: () => invoke<Job[]>("list_jobs"),
+  expandInputs: (paths: string[], recursive: boolean) => invoke<string[]>("expand_inputs", { paths, recursive }),
+  defaultOutputDir: () => invoke<string>("default_output_dir"),
+
+  pickFiles: async (): Promise<string[]> => {
+    const r = await open({ multiple: true, directory: false });
+    return r ? (Array.isArray(r) ? r : [r]) : [];
+  },
+  pickFolder: async (): Promise<string | null> => {
+    const r = await open({ directory: true, multiple: false });
+    return typeof r === "string" ? r : null;
+  },
+};
+
+export async function onJobEvents(handlers: {
+  progress: (id: string, progress: number) => void;
+  status: (id: string, status: JobStatus) => void;
+}): Promise<UnlistenFn> {
+  const un1 = await listen<{ id: string; progress: number }>("job://progress", (e) =>
+    handlers.progress(e.payload.id, e.payload.progress),
+  );
+  const un2 = await listen<{ id: string; status: JobStatus }>("job://status", (e) =>
+    handlers.status(e.payload.id, e.payload.status),
+  );
+  return () => {
+    un1();
+    un2();
+  };
+}

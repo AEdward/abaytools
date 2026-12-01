@@ -1,10 +1,42 @@
-//! Abay Tools backend. Commands, job queue, engines and licensing are added phase by phase
-//! (see docs/DEVELOPER_SPEC.md §11).
+//! Abay Tools backend. See docs/DEVELOPER_SPEC.md.
+
+mod commands;
+mod error;
+mod fs_utils;
+mod jobs;
+
+use jobs::{Emit, JobEvent, JobQueue};
+use std::sync::Arc;
+use tauri::{Emitter, Manager};
+
+/// Free mode runs one job at a time (spec §7.3). Raised for paid licenses in phase 7.
+const FREE_MAX_PARALLEL: usize = 1;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let emit: Emit = Arc::new(move |event| {
+                let name = match event {
+                    JobEvent::Progress { .. } => "job://progress",
+                    JobEvent::Status { .. } => "job://status",
+                };
+                let _ = handle.emit(name, event);
+            });
+            app.manage(JobQueue::new(FREE_MAX_PARALLEL, emit));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::enqueue_jobs,
+            commands::cancel_job,
+            commands::cancel_all,
+            commands::list_jobs,
+            commands::expand_inputs,
+            commands::default_output_dir,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
