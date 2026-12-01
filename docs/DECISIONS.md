@@ -15,3 +15,10 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **2026-12-01: Parallel jobs fixed at 1 (free) until phase 7** wires `LicenseState`. Never hard-coded as paid.
 - **2026-12-01: UI settings persist in localStorage** (zustand `persist`): output folder, recursive folders. The backend default output folder is used when none is chosen.
 - **2026-12-01: Until each tool's engine lands, every tool runs the demo runner** (`jobs/runner.rs::runner_for`). The screen shows a "Preview" note so this isn't mistaken for real conversion.
+- **2026-12-01: AVIF and HEIC *input* deferred to phase 3.** Decoding them needs native libraries (dav1d/libheif). The ffmpeg sidecar from phase 3 will decode them. AVIF *output* works now (pure-Rust `ravif`).
+- **2026-12-01: Image outputs never carry metadata.** The `image` crate doesn't write EXIF/GPS, so "strip metadata" is always on and the UI says so. A "keep metadata" option can come later if customers ask.
+- **2026-12-01: Lossy WebP via the `webp` crate** (libwebp). The `image` crate only writes lossless WebP.
+- **2026-12-01: Image → PDF uses a small built-in writer** (`engines/pdf_write.rs`): one JPEG per page, page sized to the image at 96 dpi. "All images in one PDF" makes one job over all inputs.
+- **2026-12-01: Outputs are written to a hidden `.part` file, then moved** to a name reserved with `create_new`. Parallel jobs can't pick the same name, and a cancelled job leaves nothing behind.
+- **2026-12-01: Dependencies are optimized in dev builds** (`[profile.dev.package."*"] opt-level = 3`). Without this, image and AV1 encoding is too slow to test with `tauri dev`.
+- **2026-12-01: ICO output is capped at 256×256** (format limit). Larger images are scaled down to fit.

@@ -1,5 +1,6 @@
 //! `#[tauri::command]` functions. Grouped by area; tool-specific ones come later.
 
+use crate::engines::image::ImageOptions;
 use crate::error::AppResult;
 use crate::fs_utils;
 use crate::jobs::{runner::runner_for, Job, JobQueue, ToolId};
@@ -19,7 +20,17 @@ pub fn enqueue_jobs(
         fs_utils::validate_input(input)?;
     }
     fs_utils::ensure_output_dir(&output_dir)?;
-    Ok(queue.enqueue(tool, inputs, output_dir, options, runner_for(tool)))
+    // Validate tool options up front so bad options fail the request, not every job.
+    let combine = match tool {
+        ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
+        _ => false,
+    };
+    let runner = runner_for(tool);
+    Ok(if combine && !inputs.is_empty() {
+        vec![queue.enqueue_one(tool, inputs, output_dir, options, runner)]
+    } else {
+        queue.enqueue(tool, inputs, output_dir, options, runner)
+    })
 }
 
 #[tauri::command]

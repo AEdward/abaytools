@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 /// `<dir>/<stem>.<ext>`, or `<stem> (1).<ext>`, `(2)`, ... if taken.
 /// Because the result never exists yet, a source file can never be overwritten.
-#[allow(dead_code)] // used by real engines from phase 2
 pub fn unique_output_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let name = |suffix: String| {
         if ext.is_empty() {
@@ -22,6 +21,38 @@ pub fn unique_output_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
         n += 1;
     }
     candidate
+}
+
+/// File stem of a path as text ("photo" for ".../photo.jpg").
+pub fn stem_of(p: &Path) -> String {
+    p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "output".into())
+}
+
+/// Writes `bytes` to a hidden temp file in `dir`, then moves it to a free `<stem>.<ext>` name.
+/// The final name is reserved with `create_new`, so parallel jobs never collide.
+/// If `cancelled()` is true after writing, the temp file is removed and nothing is left behind.
+pub fn write_output(dir: &Path, stem: &str, ext: &str, bytes: &[u8], cancelled: impl Fn() -> bool) -> AppResult<PathBuf> {
+    let tmp = dir.join(format!(".{stem}.{}.part", uuid::Uuid::new_v4().simple()));
+    fs::write(&tmp, bytes)?;
+    let cleanup = |e: AppError| {
+        let _ = fs::remove_file(&tmp);
+        e
+    };
+    if cancelled() {
+        return Err(cleanup(AppError::Cancelled));
+    }
+    loop {
+        let target = unique_output_path(dir, stem, ext);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            Ok(_) => {
+                // std::fs::rename replaces the empty placeholder on every platform.
+                fs::rename(&tmp, &target).map_err(|e| cleanup(e.into()))?;
+                return Ok(target);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(cleanup(e.into())),
+        }
+    }
 }
 
 /// Inputs must exist and be regular files.
@@ -99,6 +130,24 @@ mod tests {
         let src = d.path().join("clip.mp4");
         fs::write(&src, b"x").unwrap();
         assert_ne!(unique_output_path(d.path(), "clip", "mp4"), src);
+    }
+
+    #[test]
+    fn write_output_picks_free_name_and_leaves_no_temp() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("a.png"), b"source").unwrap();
+        let out = write_output(d.path(), "a", "png", b"new", || false).unwrap();
+        assert_eq!(out, d.path().join("a (1).png"));
+        assert_eq!(fs::read(d.path().join("a.png")).unwrap(), b"source", "source untouched");
+        assert_eq!(fs::read(&out).unwrap(), b"new");
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 2, "no .part file left");
+    }
+
+    #[test]
+    fn write_output_cancelled_leaves_nothing() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(matches!(write_output(d.path(), "a", "png", b"x", || true), Err(AppError::Cancelled)));
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 0);
     }
 
     #[test]

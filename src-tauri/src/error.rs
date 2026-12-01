@@ -9,9 +9,14 @@ pub enum AppError {
     NotAFile(PathBuf),
     #[error("Not a folder: {0}")]
     NotADir(PathBuf),
+    #[error("Invalid options: {0}")]
+    InvalidOptions(String),
+    #[error("Unsupported or damaged file: {0}")]
+    Unsupported(String),
+    #[error("Cancelled")]
+    Cancelled,
     #[error(transparent)]
     Io(#[from] std::io::Error),
-    #[allow(dead_code)] // engines report free-form errors from phase 2
     #[error("{0}")]
     Other(String),
 }

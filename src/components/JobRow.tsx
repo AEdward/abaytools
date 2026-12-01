@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { Job } from "@/lib/tauri";
 import { api } from "@/lib/tauri";
 import { isFinished } from "@/store/jobs";
@@ -50,6 +51,16 @@ export function JobRow({ job }: { job: Job }) {
         </div>
       </div>
       <ProgressBar value={progress} />
+      {s.state === "done" && s.outputs.length > 0 && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="truncate" title={s.outputs.join("\n")}>
+            → {s.outputs.map(baseName).join(", ")}
+          </span>
+          <button type="button" onClick={() => revealItemInDir(s.outputs[0])} className="shrink-0 text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
+            {t("jobs.showInFolder")}
+          </button>
+        </div>
+      )}
       {s.state === "failed" && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t("jobs.details")}</summary>

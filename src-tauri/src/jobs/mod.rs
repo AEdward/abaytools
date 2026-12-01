@@ -84,6 +84,8 @@ impl Inner {
 }
 
 /// What a runner gets: its job, a cancel token and a progress reporter.
+/// Cloneable so blocking (CPU-heavy) work can report progress from another thread.
+#[derive(Clone)]
 pub struct JobCtx {
     pub job: Job,
     pub cancel: CancellationToken,
@@ -127,22 +129,25 @@ impl JobQueue {
     ) -> Vec<Uuid> {
         inputs
             .into_iter()
-            .map(|input| {
-                let job = Job {
-                    id: Uuid::new_v4(),
-                    tool,
-                    inputs: vec![input],
-                    output_dir: output_dir.clone(),
-                    options: options.clone(),
-                    status: JobStatus::Queued,
-                };
-                let id = job.id;
-                let token = CancellationToken::new();
-                self.inner.jobs.lock().unwrap().insert(id, (job.clone(), token.clone()));
-                tauri::async_runtime::spawn(run_job(self.inner.clone(), job, token, runner.clone()));
-                id
-            })
+            .map(|input| self.enqueue_one(tool, vec![input], output_dir.clone(), options.clone(), runner.clone()))
             .collect()
+    }
+
+    /// A single job over several inputs (e.g. images combined into one PDF).
+    pub fn enqueue_one(
+        &self,
+        tool: ToolId,
+        inputs: Vec<PathBuf>,
+        output_dir: PathBuf,
+        options: serde_json::Value,
+        runner: Runner,
+    ) -> Uuid {
+        let job = Job { id: Uuid::new_v4(), tool, inputs, output_dir, options, status: JobStatus::Queued };
+        let id = job.id;
+        let token = CancellationToken::new();
+        self.inner.jobs.lock().unwrap().insert(id, (job.clone(), token.clone()));
+        tauri::async_runtime::spawn(run_job(self.inner.clone(), job, token, runner));
+        id
     }
 
     /// Returns false if the job is unknown or already finished.

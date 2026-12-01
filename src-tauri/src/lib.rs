@@ -1,6 +1,7 @@
 //! Abay Tools backend. See docs/DEVELOPER_SPEC.md.
 
 mod commands;
+mod engines;
 mod error;
 mod fs_utils;
 mod jobs;
