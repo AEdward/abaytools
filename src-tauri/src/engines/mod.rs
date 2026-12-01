@@ -1,3 +1,4 @@
+pub mod compress;
 pub mod ffmpeg;
 pub mod image;
 pub mod pdf_write;

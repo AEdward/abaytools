@@ -288,7 +288,7 @@ impl H264Encoder {
             &[]
         }
     }
-    fn pix_fmt(self) -> &'static str {
+    pub fn pix_fmt(self) -> &'static str {
         match self {
             Self::Qsv | Self::Amf | Self::MediaFoundation => "nv12",
             _ => "yuv420p",
@@ -424,6 +424,10 @@ fn video_args(opts: &VideoOptions, env: &EncodeEnv) -> Vec<String> {
             };
             let enc = env.h264;
             a.extend(strs(&["-c:v", enc.codec(), "-pix_fmt", enc.pix_fmt()]));
+            if enc == H264Encoder::OpenH264 {
+                // Default rc_mode is quality-driven and largely ignores -b:v.
+                a.extend(strs(&["-rc_mode", "bitrate"]));
+            }
             if enc == H264Encoder::Nvenc {
                 a.extend(strs(&["-preset", "p5"]));
             }

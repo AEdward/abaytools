@@ -1,20 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, inTauri, type MediaInfo } from "@/lib/tauri";
 import { t } from "@/i18n";
+import { formatSize } from "@/lib/format";
 import { formatTime } from "./options";
 
 const cache = new Map<string, Promise<MediaInfo>>();
-
-function formatSize(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB"];
-  let v = bytes;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
 
 /** One-line ffprobe summary: "1:23 · 1920×1080 h264 30fps · aac · 12.3 MB". */
 export function describeMedia(m: MediaInfo): string {

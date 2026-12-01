@@ -6,7 +6,7 @@ describe("describeMedia", () => {
     expect(
       describeMedia({
         duration: 83,
-        size: 12.3 * 1024 * 1024,
+        size: 12_300_000,
         container: "mov,mp4",
         video: { codec: "h264", width: 1920, height: 1080, fps: 29.97 },
         audio: { codec: "aac", channels: 2, sampleRate: 48000 },

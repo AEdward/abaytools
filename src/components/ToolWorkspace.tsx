@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "@/lib/tauri";
+import { api, type Job } from "@/lib/tauri";
 import { useJobs, isFinished } from "@/store/jobs";
 import { useSettings } from "@/store/settings";
 import type { ToolId } from "@/tools/registry";
@@ -27,6 +27,7 @@ export function ToolWorkspace({
   accept,
   canStart = true,
   fileDetail,
+  jobDetail,
   children,
 }: {
   tool: ToolId;
@@ -34,6 +35,7 @@ export function ToolWorkspace({
   accept?: string[];
   canStart?: boolean;
   fileDetail?: (path: string) => React.ReactNode;
+  jobDetail?: (job: Job) => React.ReactNode;
   children?: React.ReactNode;
 }) {
   const [files, setFiles] = useState<string[]>([]);
@@ -104,7 +106,7 @@ export function ToolWorkspace({
           </header>
           <ul className="divide-y divide-border">
             {jobs.map((j) => (
-              <JobRow key={j.id} job={j} />
+              <JobRow key={j.id} job={j} detail={jobDetail} />
             ))}
           </ul>
         </section>

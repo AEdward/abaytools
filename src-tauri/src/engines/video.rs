@@ -34,7 +34,7 @@ pub async fn h264_encoder() -> H264Encoder {
 }
 
 /// Runs ffmpeg, streaming progress. Dropping this future kills ffmpeg (`kill_on_drop`).
-async fn run_ffmpeg(args: &[String], duration: Option<f64>, progress: &(dyn Fn(f32) + Sync)) -> AppResult<()> {
+pub async fn run_ffmpeg(args: &[String], duration: Option<f64>, progress: &(dyn Fn(f32) + Sync)) -> AppResult<()> {
     let mut child = sidecar::command("ffmpeg", args)?.spawn()?;
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");

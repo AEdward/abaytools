@@ -1,5 +1,6 @@
 //! `#[tauri::command]` functions. Grouped by area; tool-specific ones come later.
 
+use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::ffmpeg::{MediaInfo, VideoOptions};
 use crate::engines::image::ImageOptions;
 use crate::engines::video;
@@ -27,6 +28,10 @@ pub fn enqueue_jobs(
         ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
         ToolId::Video => {
             VideoOptions::from_json(&options)?;
+            false
+        }
+        ToolId::Compress => {
+            CompressOptions::from_json(&options)?;
             false
         }
         _ => false,
@@ -69,4 +74,11 @@ pub fn default_output_dir() -> PathBuf {
 pub async fn probe_media(path: PathBuf) -> AppResult<MediaInfo> {
     fs_utils::validate_input(&path)?;
     video::probe(&path).await
+}
+
+/// Video Compressor: output size and resolution estimate for one file, before starting.
+#[tauri::command]
+pub async fn estimate_compress(path: PathBuf, options: serde_json::Value) -> AppResult<CompressPlan> {
+    fs_utils::validate_input(&path)?;
+    compress::estimate(&path, &CompressOptions::from_json(&options)?).await
 }

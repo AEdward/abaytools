@@ -27,6 +27,18 @@ export interface MediaInfo {
   audio?: { codec: string; channels: number; sampleRate: number };
 }
 
+/** Video Compressor estimate (Rust `CompressPlan`). */
+export interface CompressPlan {
+  width: number;
+  height: number;
+  fps?: number;
+  videoKbps: number;
+  audioKbps: number;
+  estBytes: number;
+  sourceBytes?: number;
+  downscaled: boolean;
+}
+
 export const inTauri = () => isTauri();
 
 export const api = {
@@ -38,6 +50,7 @@ export const api = {
   expandInputs: (paths: string[], recursive: boolean) => invoke<string[]>("expand_inputs", { paths, recursive }),
   defaultOutputDir: () => invoke<string>("default_output_dir"),
   probeMedia: (path: string) => invoke<MediaInfo>("probe_media", { path }),
+  estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {
     const r = await open({ multiple: true, directory: false });

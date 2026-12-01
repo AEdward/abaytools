@@ -60,7 +60,7 @@ fn mp4_to_mp3_extracts_audio() {
 fn mkv_to_mp4_uses_h264_aac_and_faststart() {
     let i = info(Some((1920, 1080, 30.0)), true, 60.0);
     let a = args(&opts(json!({ "format": "mp4" })), &i, H264Encoder::OpenH264);
-    assert!(has(&a, &["-c:v", "libopenh264", "-pix_fmt", "yuv420p"]));
+    assert!(has(&a, &["-c:v", "libopenh264", "-pix_fmt", "yuv420p", "-rc_mode", "bitrate"]));
     assert!(has(&a, &["-b:v", &format!("{}k", h264_kbps(Level::Medium, (1920, 1080), 30.0))]));
     assert!(has(&a, &["-map", "0:v:0", "-map", "0:a:0"]));
     assert!(has(&a, &["-c:a", "aac", "-b:a", "192k"]));

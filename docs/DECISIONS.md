@@ -34,3 +34,19 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **2026-12-01: Video input has no extension filter** ("anything ffprobe reads"). Files ffprobe can't read fail as their own job with "not a media file". The file list shows ffprobe info (duration, size, codecs, fps) per file, probed lazily once per path.
 - **2026-12-01: AVIF/HEIC/HEIF photo input is decoded by the ffmpeg sidecar** to PNG in memory (first picture; ffmpeg applies rotation unless "Rotate using camera orientation" is off). This replaces the phase 2 deferral above.
 - **2026-12-01: Integration tests (`cargo test --features integration`) generate their own tiny clips with ffmpeg's `lavfi`** instead of committing fixture files.
+
+## Phase 4 — Video Compressor
+
+- **2026-12-01: Target size uses "encode, measure, correct" instead of classic two-pass.** OpenH264 (our LGPL H.264 encoder) has no two-pass stats mode. The first encode uses `bitrate = target × 96% × 8 / duration − audio`, with `-maxrate 1.5×` and `-bufsize 2×`. OpenH264 runs with `-rc_mode bitrate` (its default mode largely ignores `-b:v`; this also applies to the Video Converter). If the file lands outside 90–100% of the target, the bitrate is scaled by the miss and the file re-encoded (at most 3 encodes). The last encode may skip frames (`-allow_skip_frames`) so heavy-grain footage still fits. Target mode always uses OpenH264, because hardware rate control is too loose to hit a size. Quality mode uses the best working encoder.
+- **2026-12-01: Too-small targets lower the resolution** (1080 → 720 → 540 → 480 → 360) when the budget falls below 0.04 bits per pixel, and audio drops toward 48 kbps first. If even 80 kbps of video does not fit, the job is refused with the minimum workable size. A generous target never spends more than the "high" quality bitrate.
+- **2026-12-01: Output is always MP4 (H.264/AAC), named `<name> (compressed).mp4`,** so a compressed MP4 is never confused with its source in the same folder.
+- **2026-12-01: Sizes use decimal MB (1 MB = 1,000,000 bytes)** everywhere in the UI, matching how upload limits are stated.
+- **2026-12-01: Platform presets:**
+  - WhatsApp: 15 MB, 720p, 30 fps.
+  - Email: 24 MB, 720p, 30 fps.
+  - Telegram: balanced, 1080p cap.
+  - YouTube: high quality.
+  - Instagram: balanced, 1080p, 30 fps.
+
+  WhatsApp and email have hard limits, so they get target sizes; the others are quality-based.
+- **2026-12-01: The size estimate before starting comes from the backend** (`estimate_compress`, the same `plan()` the job uses). "% saved" afterwards compares the ffprobe sizes of input and output.

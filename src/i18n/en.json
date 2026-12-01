@@ -115,6 +115,41 @@
       "bitrate": "Bitrate must be between 100 and 100000 kbps."
     }
   },
+  "compress": {
+    "options": "Compression options",
+    "platforms": "For:",
+    "platformNames": {
+      "telegram": "Telegram",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "youtube": "YouTube",
+      "instagram": "Instagram"
+    },
+    "mode": "Compress by",
+    "modes": {
+      "target": "Target size",
+      "quality": "Quality"
+    },
+    "size": "Size",
+    "custom": "Custom",
+    "levels": {
+      "high": "High",
+      "medium": "Balanced",
+      "low": "Small"
+    },
+    "maxResolution": "Max resolution",
+    "maxFps": "Max frame rate",
+    "keep": "Keep",
+    "audio": "Audio",
+    "estimate": "≈ {size}",
+    "downscaled": "lowered to {h}p to fit",
+    "result": "{size} · {pct}% smaller",
+    "larger": "{size} · {pct}% larger",
+    "outputNote": "Saved as MP4 (H.264), named \"<name> (compressed).mp4\".",
+    "errors": {
+      "target": "Enter a size between 0.5 and 100000 MB."
+    }
+  },
   "tools": {
     "video": {
       "name": "Video Converter",

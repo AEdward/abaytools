@@ -27,7 +27,8 @@ function statusText(job: Job): string {
   }
 }
 
-export function JobRow({ job }: { job: Job }) {
+/** `detail` adds tool-specific info to a finished job (e.g. "% saved"). */
+export function JobRow({ job, detail }: { job: Job; detail?: (job: Job) => React.ReactNode }) {
   const s = job.status;
   const progress = s.state === "running" ? s.progress : s.state === "done" ? 1 : 0;
   return (
@@ -59,6 +60,7 @@ export function JobRow({ job }: { job: Job }) {
           <button type="button" onClick={() => revealItemInDir(s.outputs[0])} className="shrink-0 text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
             {t("jobs.showInFolder")}
           </button>
+          {detail?.(job)}
         </div>
       )}
       {s.state === "failed" && (
