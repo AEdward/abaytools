@@ -67,3 +67,23 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - Each run uses a private throwaway LibreOffice profile (`-env:UserInstallation`), so conversion works even while the user has LibreOffice open.
 - **2026-12-01: Pandoc and LibreOffice runs have a 10-minute limit** (spec §4.3), and the process is killed when it is reached. HTML output embeds its images (`--embed-resources`). Images are dropped when converting to Markdown or TXT, so no extra media folders are written next to the output.
 - **2026-12-01: The Settings screen does not exist yet,** so the LibreOffice path is chosen from the Document Converter itself and stored in the persisted settings store. It moves to Settings in phase 9 (polish).
+
+## Phase 6a — PDF Toolkit (sub-tools 1–7)
+
+- **2026-12-01: Phase 6 is split.**
+  - 6a: merge, split, compress, rotate/reorder/delete, PDF→images, images→PDF, protect/unlock.
+  - 6b: OCR. Tesseract has no portable Windows download (only an NSIS installer), so bundling it needs its own extraction step.
+- **2026-12-01: qpdf 12.4.2 and PDFium chromium/8125, pinned with SHA-256 for Windows and both macOS architectures.**
+  - Both have permissive licenses (Apache-2.0, BSD).
+  - PDFium 8125 matches the API that pdfium-render 0.9.6 targets (`pdfium_latest` = 8125).
+  - Both need their own libraries, so they ship as folders (`binaries/qpdf/`, `binaries/pdfium/`) through Tauri `bundle.resources` instead of `externalBin`.
+  - `fetch-binaries` gained `dir` entries and download retries. The sidecar lookup checks `<root>/<name>/<name>`, and the resource folder is registered at startup.
+- **2026-12-01: PDFium is bound once per process and used under a global mutex.** pdfium-render keeps its bindings global and refuses a second bind; PDFium itself is not thread-safe. Rendering runs on the blocking pool, and progress comes back over a channel.
+- **2026-12-01: Passwords go to qpdf in an `@argfile` in a private temp folder** (deleted right after), never on the command line where other processes could read them. Protect uses AES-256 with the same user and owner password. "Wrong password" and "not a PDF" from qpdf become plain messages.
+- **2026-12-01: qpdf runs with `--warning-exit-0`.** qpdf exits 3 for warnings on slightly malformed but usable PDFs, which are common, and the output is still good.
+- **2026-12-01: Compress is quality-only:** qpdf `--optimize-images` at JPEG quality 80/65/45, plus recompressed streams and object streams. It does not reduce image DPI; that would need a PDF image rewriter and is parked. If the result is not smaller, the job row says "already compact".
+- **2026-12-01: Output names:**
+  - `<name> (merged)`, `(pages 1-3)`, `(compressed)`, `(edited)`, `(protected)`, `(unlocked)`.
+  - Page images are `<name> p01.png`, …
+  - Images→PDF reuses the image engine's combined-PDF writer.
+- **2026-12-01: The page editor renders 140 px JPEG thumbnails** for up to 500 pages, and works on one PDF at a time. Rotations are relative to the page's current rotation. Deleted pages stay visible (faded) so they can be restored. Reordering uses arrow buttons instead of drag-and-drop: they are keyboard-accessible and are also used for ordering files in Merge and Images→PDF.

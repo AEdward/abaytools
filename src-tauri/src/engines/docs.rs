@@ -4,7 +4,7 @@
 
 use super::sidecar::{self, ENGINE_TIMEOUT};
 use crate::error::{AppError, AppResult};
-use crate::fs_utils::{stem_of, TempOutput};
+use crate::fs_utils::{stem_of, TempOutput, WorkDir};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -191,31 +191,14 @@ pub fn detect_libreoffice(custom: Option<&Path>) -> Option<PathBuf> {
         .or_else(|| standard_libreoffice_paths().into_iter().find(|p| p.is_file()))
 }
 
-/// Scratch folder in the system temp dir, removed on drop.
-struct WorkDir(PathBuf);
-
-impl WorkDir {
-    fn new() -> AppResult<Self> {
-        let p = std::env::temp_dir().join(format!("abay-docs-{}", uuid::Uuid::new_v4().simple()));
-        fs::create_dir_all(&p)?;
-        Ok(Self(p))
-    }
-}
-
-impl Drop for WorkDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 async fn run_pandoc(input: &Path, output: &Path, from: &str, to: DocFormat) -> AppResult<()> {
     let cmd = sidecar::command("pandoc", &pandoc_args(input, output, from, to))?;
     sidecar::run_with_timeout(cmd, "Pandoc", ENGINE_TIMEOUT).await.map(|_| ())
 }
 
 async fn office_to_pdf(soffice: &Path, input: &Path, dest: &Path, work: &WorkDir) -> AppResult<()> {
-    let out_dir = work.0.join("out");
-    let cmd = sidecar::command_at(soffice, &soffice_args(input, &out_dir, &work.0.join("profile")));
+    let out_dir = work.path().join("out");
+    let cmd = sidecar::command_at(soffice, &soffice_args(input, &out_dir, &work.path().join("profile")));
     sidecar::run_with_timeout(cmd, "LibreOffice", ENGINE_TIMEOUT).await?;
     let produced = out_dir.join(format!("{}.pdf", stem_of(input)));
     if !produced.is_file() {
@@ -241,7 +224,7 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progres
         }
         Route::PandocThenOffice { from } => {
             let work = WorkDir::new()?;
-            let docx = work.0.join(format!("{stem}.docx"));
+            let docx = work.path().join(format!("{stem}.docx"));
             run_pandoc(input, &docx, from, DocFormat::Docx).await?;
             progress(0.5);
             office_to_pdf(soffice.as_deref().expect("route checked"), &docx, tmp.path(), &work).await?;

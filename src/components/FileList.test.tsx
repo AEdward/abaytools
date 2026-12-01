@@ -19,6 +19,15 @@ describe("FileList", () => {
     expect(onClear).toHaveBeenCalled();
   });
 
+  it("move buttons report index changes and stop at the ends", () => {
+    const onMove = vi.fn();
+    render(<FileList files={["/a.pdf", "/b.pdf"]} onRemove={() => {}} onClear={() => {}} onMove={onMove} />);
+    expect(screen.getByLabelText("Move up a.pdf")).toBeDisabled();
+    expect(screen.getByLabelText("Move down b.pdf")).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Move down a.pdf"));
+    expect(onMove).toHaveBeenCalledWith(0, 1);
+  });
+
   it("baseName handles both separators", () => {
     expect(baseName("C:\\a\\b.png")).toBe("b.png");
     expect(baseName("/x/y.mp4")).toBe("y.mp4");

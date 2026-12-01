@@ -17,6 +17,15 @@ export function filterByExt(paths: string[], accept?: string[]): { kept: string[
   return { kept, skipped: paths.length - kept.length };
 }
 
+/** Copy of `list` with the item at `from` moved to `to`. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
 /**
  * Shared shell every tool uses: drop files -> list -> options -> start -> live job rows.
  * Tools pass their own options panel, option values and accepted file extensions.
@@ -29,6 +38,7 @@ export function ToolWorkspace({
   fileDetail,
   jobDetail,
   onFilesChange,
+  reorderable = false,
   children,
 }: {
   tool: ToolId;
@@ -39,6 +49,8 @@ export function ToolWorkspace({
   jobDetail?: (job: Job) => React.ReactNode;
   /** Lets a tool react to the selected files (e.g. block options that cannot work for them). */
   onFilesChange?: (files: string[]) => void;
+  /** Show move up/down on files: the order is the output order (merge, images to PDF). */
+  reorderable?: boolean;
   children?: React.ReactNode;
 }) {
   const [files, setFiles] = useState<string[]>([]);
@@ -77,7 +89,9 @@ export function ToolWorkspace({
           {t("files.skipped").replace("{n}", String(skipped))}
         </p>
       )}
-      <FileList files={files} onRemove={(f) => setFiles((p) => p.filter((x) => x !== f))} onClear={() => setFiles([])} detail={fileDetail} />
+      <FileList files={files} onRemove={(f) => setFiles((p) => p.filter((x) => x !== f))} onClear={() => setFiles([])} detail={fileDetail}
+        onMove={reorderable ? (from, to) => setFiles((p) => moveItem(p, from, to)) : undefined}
+      />
       {children}
       <OutputFolderPicker />
       {error && (

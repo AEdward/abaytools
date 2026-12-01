@@ -19,6 +19,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().resource_dir() {
+                engines::sidecar::set_resource_dir(dir);
+            }
             let handle = app.handle().clone();
             let emit: Emit = Arc::new(move |event| {
                 let name = match event {
@@ -40,6 +43,8 @@ pub fn run() {
             commands::probe_media,
             commands::estimate_compress,
             commands::detect_libreoffice,
+            commands::pdf_thumbnails,
+            commands::file_size,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

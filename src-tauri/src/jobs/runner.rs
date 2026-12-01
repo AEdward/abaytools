@@ -4,6 +4,8 @@
 use super::{JobCtx, Runner, ToolId};
 use crate::engines::compress::{self, CompressOptions};
 use crate::engines::docs::{self, DocOptions};
+use crate::engines::pdf;
+use crate::engines::qpdf::PdfOptions;
 use crate::engines::ffmpeg::VideoOptions;
 use crate::engines::image::{convert_job, ImageOptions};
 use crate::engines::video;
@@ -74,14 +76,26 @@ pub fn docs_runner() -> Runner {
     })
 }
 
+/// PDF Toolkit: qpdf in its own process, PDFium/image work on the blocking pool.
+pub fn pdf_runner() -> Runner {
+    Arc::new(|ctx: JobCtx| {
+        Box::pin(async move {
+            let opts = PdfOptions::from_json(&ctx.job.options)?;
+            let cancel = ctx.cancel.clone();
+            pdf::run(&ctx.job.inputs, &ctx.job.output_dir, &opts, &|p| ctx.progress(p), move || cancel.is_cancelled()).await
+        })
+    })
+}
+
 pub fn runner_for(tool: ToolId) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
         ToolId::Video => video_runner(),
         ToolId::Compress => compress_runner(),
         ToolId::Docs => docs_runner(),
-        // Replaced by real engines in phases 6-8.
-        ToolId::Pdf | ToolId::Recorder => {
+        ToolId::Pdf => pdf_runner(),
+        // Replaced by real engines in phase 8.
+        ToolId::Recorder => {
             demo_runner(Duration::from_millis(250))
         }
     }

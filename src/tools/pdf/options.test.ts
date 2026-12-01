@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { defaultOptions, pdfBlocker } from "./options";
+import { initialPages, rotatePage, toEdits, toggleDeleted } from "./pages";
+import { moveItem } from "@/components/ToolWorkspace";
+
+describe("pdfBlocker", () => {
+  it("split needs a valid N or ranges", () => {
+    expect(pdfBlocker(defaultOptions("split"), ["a.pdf"])).toBeNull();
+    expect(pdfBlocker({ op: "split", mode: { kind: "everyN", n: 0 } }, [])).toBe("pdf.pagesPerFile");
+    expect(pdfBlocker({ op: "split", mode: { kind: "ranges", ranges: " " } }, [])).toBe("pdf.rangesHint");
+  });
+  it("protect needs matching passwords; unlock needs one", () => {
+    expect(pdfBlocker({ op: "protect", password: "" }, [])).toBe("pdf.password");
+    expect(pdfBlocker({ op: "protect", password: "a" }, [], "b")).toBe("pdf.mismatch");
+    expect(pdfBlocker({ op: "protect", password: "a" }, [], "a")).toBeNull();
+    expect(pdfBlocker({ op: "unlock", password: "" }, [])).toBe("pdf.password");
+  });
+  it("page editor takes exactly one PDF with pages kept", () => {
+    expect(pdfBlocker({ op: "pages", pages: [] }, ["a.pdf"])).toBe("pdf.pickOne");
+    expect(pdfBlocker({ op: "pages", pages: [{ page: 1, rotate: 0 }] }, ["a.pdf", "b.pdf"])).toBe("pdf.onlyOne");
+    expect(pdfBlocker({ op: "pages", pages: [{ page: 1, rotate: 0 }] }, ["a.pdf"])).toBeNull();
+  });
+});
+
+describe("page editor state", () => {
+  it("rotates both ways, deletes, reorders, and exports kept pages in order", () => {
+    let p = initialPages(3);
+    p = rotatePage(p, 0, -90);
+    expect(p[0].rotate).toBe(270);
+    p = rotatePage(rotatePage(p, 0, 90), 0, 90);
+    expect(p[0].rotate).toBe(90);
+    p = toggleDeleted(p, 1);
+    p = moveItem(p, 2, 0);
+    expect(toEdits(p)).toEqual([
+      { page: 3, rotate: 0 },
+      { page: 1, rotate: 90 },
+    ]);
+    expect(toEdits(toggleDeleted(p, 2))).toHaveLength(3);
+  });
+});

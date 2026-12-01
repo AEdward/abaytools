@@ -84,6 +84,27 @@ impl Drop for TempOutput {
     }
 }
 
+/// Scratch folder in the system temp dir, removed (with its contents) on drop.
+pub struct WorkDir(PathBuf);
+
+impl WorkDir {
+    pub fn new() -> AppResult<Self> {
+        let p = std::env::temp_dir().join(format!("abay-work-{}", uuid::Uuid::new_v4().simple()));
+        fs::create_dir_all(&p)?;
+        Ok(Self(p))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for WorkDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Writes `bytes` to a temp file in `dir`, then moves it to a free `<stem>.<ext>` name.
 /// If `cancelled()` is true after writing, the temp file is removed and nothing is left behind.
 pub fn write_output(dir: &Path, stem: &str, ext: &str, bytes: &[u8], cancelled: impl Fn() -> bool) -> AppResult<PathBuf> {

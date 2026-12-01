@@ -37,6 +37,10 @@
       "binaries/ffmpeg",
       "binaries/ffprobe",
       "binaries/pandoc"
-    ]
+    ],
+    "resources": {
+      "binaries/qpdf/": "qpdf/",
+      "binaries/pdfium/": "pdfium/"
+    }
   }
 }

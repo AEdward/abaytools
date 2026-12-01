@@ -13,30 +13,52 @@ use tokio::process::Command;
 /// Rust target triple of this build, set by build.rs. Sidecars are named `<name>-<triple>`.
 const TARGET_TRIPLE: &str = env!("ABAY_TARGET_TRIPLE");
 
-/// Finds a sidecar binary. Order:
-/// 1. `ABAY_BIN_DIR` (tests, custom installs), as `<name>-<triple>` or `<name>`;
-/// 2. next to the app executable (where Tauri places bundled sidecars, without the triple);
-/// 3. `src-tauri/binaries/` in debug builds (fresh checkouts after `npm run fetch-binaries`).
-pub fn sidecar_path(name: &str) -> AppResult<PathBuf> {
-    let exe = std::env::consts::EXE_SUFFIX;
-    let with_triple = format!("{name}-{TARGET_TRIPLE}{exe}");
-    let plain = format!("{name}{exe}");
-    let mut candidates = Vec::new();
+/// The app's resource folder, set once at startup (engines bundled as folders live there).
+static RESOURCE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+pub fn set_resource_dir(dir: PathBuf) {
+    let _ = RESOURCE_DIR.set(dir);
+}
+
+/// Folders that may hold engines, most specific first:
+/// `ABAY_BIN_DIR` (tests, custom installs), the app resource folder, the folder of the app
+/// executable (where Tauri puts `externalBin` sidecars), and `src-tauri/binaries/` in debug builds.
+fn engine_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
     if let Some(dir) = std::env::var_os("ABAY_BIN_DIR") {
-        let dir = PathBuf::from(dir);
-        candidates.push(dir.join(&with_triple));
-        candidates.push(dir.join(&plain));
+        roots.push(PathBuf::from(dir));
+    }
+    if let Some(dir) = RESOURCE_DIR.get() {
+        roots.push(dir.clone());
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)) {
-        candidates.push(dir.join(&plain));
+        roots.push(dir);
     }
     if cfg!(debug_assertions) {
-        candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries").join(&with_triple));
+        roots.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("binaries"));
     }
-    candidates
-        .into_iter()
+    roots
+}
+
+fn missing(name: &str) -> AppError {
+    AppError::Other(format!("The {name} engine is missing. Reinstall the app (developers: run `npm run fetch-binaries`)."))
+}
+
+/// Finds an engine executable. Single-file sidecars are `<name>-<triple>` (dev) or `<name>`
+/// (bundled); engines that need their own libraries live in a folder: `<name>/<name>`.
+pub fn sidecar_path(name: &str) -> AppResult<PathBuf> {
+    let exe = std::env::consts::EXE_SUFFIX;
+    let names = [format!("{name}-{TARGET_TRIPLE}{exe}"), format!("{name}{exe}"), format!("{name}/{name}{exe}")];
+    engine_roots()
+        .iter()
+        .flat_map(|root| names.iter().map(move |n| root.join(n)))
         .find(|p| p.is_file())
-        .ok_or_else(|| AppError::Other(format!("The {name} engine is missing. Reinstall the app (developers: run `npm run fetch-binaries`).")))
+        .ok_or_else(|| missing(name))
+}
+
+/// Finds a file inside an engine folder (e.g. `pdfium/pdfium.dll`).
+pub fn engine_file(dir: &str, file: &str) -> AppResult<PathBuf> {
+    engine_roots().into_iter().map(|r| r.join(dir).join(file)).find(|p| p.is_file()).ok_or_else(|| missing(dir))
 }
 
 /// A sidecar command with no console window, no stdin, piped output, killed when dropped.

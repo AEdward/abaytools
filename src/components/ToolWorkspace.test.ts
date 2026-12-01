@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterByExt } from "./ToolWorkspace";
+import { filterByExt, moveItem } from "./ToolWorkspace";
 
 describe("filterByExt", () => {
   it("keeps accepted extensions case-insensitively and counts the rest", () => {
@@ -9,5 +9,13 @@ describe("filterByExt", () => {
   });
   it("keeps everything when no filter is given", () => {
     expect(filterByExt(["/a.txt"]).kept).toEqual(["/a.txt"]);
+  });
+});
+
+describe("moveItem", () => {
+  it("moves within bounds and ignores out-of-range moves", () => {
+    expect(moveItem(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
+    expect(moveItem(["a", "b"], 1, 0)).toEqual(["b", "a"]);
+    expect(moveItem(["a", "b"], 1, 2)).toEqual(["a", "b"]);
   });
 });

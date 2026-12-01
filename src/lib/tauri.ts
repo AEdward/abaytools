@@ -55,6 +55,8 @@ export const api = {
     const r = await open({ directory: false, multiple: false });
     return typeof r === "string" ? r : null;
   },
+  pdfThumbnails: (path: string, width: number) => invoke<string[]>("pdf_thumbnails", { path, width }),
+  fileSize: (path: string) => invoke<number>("file_size", { path }),
   estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {

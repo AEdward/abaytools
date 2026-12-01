@@ -2,6 +2,8 @@
 
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::docs::{self, DocOptions};
+use crate::engines::pdf;
+use crate::engines::qpdf::PdfOptions;
 use crate::engines::ffmpeg::{MediaInfo, VideoOptions};
 use crate::engines::image::ImageOptions;
 use crate::engines::video;
@@ -39,6 +41,7 @@ pub fn enqueue_jobs(
             DocOptions::from_json(&options)?;
             false
         }
+        ToolId::Pdf => PdfOptions::from_json(&options)?.combines_inputs(),
         _ => false,
     };
     let runner = runner_for(tool);
@@ -92,4 +95,21 @@ pub async fn estimate_compress(path: PathBuf, options: serde_json::Value) -> App
 #[tauri::command]
 pub fn detect_libreoffice(custom: Option<PathBuf>) -> Option<PathBuf> {
     docs::detect_libreoffice(custom.as_deref())
+}
+
+/// PDF page editor: a JPEG data URL per page (up to 500 pages), rendered off the UI thread.
+#[tauri::command]
+pub async fn pdf_thumbnails(path: PathBuf, width: u16) -> AppResult<Vec<String>> {
+    fs_utils::validate_input(&path)?;
+    let width = width.clamp(40, 400);
+    tauri::async_runtime::spawn_blocking(move || pdf::thumbnails(&path, width, 500))
+        .await
+        .map_err(|e| crate::error::AppError::Other(format!("worker crashed: {e}")))?
+}
+
+/// Size of a file in bytes, for "% saved" after compressing.
+#[tauri::command]
+pub fn file_size(path: PathBuf) -> AppResult<u64> {
+    fs_utils::validate_input(&path)?;
+    Ok(std::fs::metadata(&path)?.len())
 }

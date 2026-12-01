@@ -16,7 +16,9 @@
     "count": "{n} files",
     "clear": "Clear all",
     "remove": "Remove",
-    "skipped": "{n} files were skipped because this tool can't open them."
+    "skipped": "{n} files were skipped because this tool can't open them.",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "output": {
     "label": "Save to:",
@@ -171,6 +173,83 @@
     "loInvalid": "Pick the soffice program from your LibreOffice folder.",
     "officeOnlyPdf": "Excel, PowerPoint and .doc files can only be converted to PDF.",
     "sameFormat": "Files already in the chosen format will be skipped with an error."
+  },
+  "pdf": {
+    "choose": "What do you want to do?",
+    "back": "All PDF tools",
+    "ops": {
+      "merge": {
+        "name": "Merge",
+        "desc": "Combine PDFs into one, in the order you set"
+      },
+      "split": {
+        "name": "Split",
+        "desc": "Every page, every few pages, or page ranges"
+      },
+      "compress": {
+        "name": "Compress",
+        "desc": "Shrink images inside the PDF"
+      },
+      "pages": {
+        "name": "Rotate & reorder",
+        "desc": "Turn, move or delete pages"
+      },
+      "toImages": {
+        "name": "PDF to images",
+        "desc": "Each page as PNG or JPG"
+      },
+      "fromImages": {
+        "name": "Images to PDF",
+        "desc": "One page per image, in your order"
+      },
+      "protect": {
+        "name": "Protect",
+        "desc": "Add a password"
+      },
+      "unlock": {
+        "name": "Unlock",
+        "desc": "Remove a password you know"
+      },
+      "ocr": {
+        "name": "OCR",
+        "desc": "Make scans searchable (English, Amharic). Coming next."
+      }
+    },
+    "splitMode": "Split into",
+    "splitModes": {
+      "every": "One file per page",
+      "everyN": "Every N pages",
+      "ranges": "Page ranges"
+    },
+    "pagesPerFile": "Pages per file",
+    "rangesHint": "e.g. 1-3, 5, 8-z (z = last page)",
+    "level": "Compression",
+    "levels": {
+      "high": "Light (best quality)",
+      "medium": "Balanced",
+      "low": "Strong (smallest)"
+    },
+    "imageFormat": "Format",
+    "dpi": "Resolution (DPI)",
+    "password": "Password",
+    "confirm": "Repeat password",
+    "mismatch": "The passwords do not match.",
+    "protectNote": "Keep the password safe: it cannot be recovered.",
+    "orderNote": "Files are combined top to bottom. Use the arrows to change the order.",
+    "pickOne": "Add one PDF to edit its pages.",
+    "onlyOne": "The page editor works on one PDF at a time. Remove the others.",
+    "loading": "Loading pages…",
+    "rotateLeft": "Rotate left",
+    "rotateRight": "Rotate right",
+    "remove": "Delete page",
+    "restore": "Restore page",
+    "moveLeft": "Move earlier",
+    "moveRight": "Move later",
+    "page": "Page {n}",
+    "keptPages": "{kept} of {total} pages kept",
+    "reset": "Reset",
+    "saved": "{size} · {pct}% smaller",
+    "notSmaller": "{size} · already compact"
   },
   "tools": {
     "video": {

@@ -1,5 +1,223 @@
-import { ToolPlaceholder } from "@/components/ToolPlaceholder";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, FileImage, FileStack, Images, Lock, LockOpen, Minimize2, RotateCw, ScanText, Scissors } from "lucide-react";
+import { ToolWorkspace } from "@/components/ToolWorkspace";
+import { api, inTauri, type Job } from "@/lib/tauri";
+import { formatSize, percentSaved } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
+import { OPS, defaultOptions, pdfBlocker, type Level, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
+import { PageEditor } from "./PageEditor";
 
-export default function Tool() {
-  return <ToolPlaceholder id="pdf" />;
+const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const ICONS: Record<OpId | "ocr", typeof FileStack> = {
+  merge: FileStack,
+  split: Scissors,
+  compress: Minimize2,
+  pages: RotateCw,
+  toImages: Images,
+  fromImages: FileImage,
+  protect: Lock,
+  unlock: LockOpen,
+  ocr: ScanText,
+};
+
+function Cards({ onPick }: { onPick: (op: OpId) => void }) {
+  return (
+    <section aria-label={t("pdf.choose")} className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+      {[...OPS.map((o) => o.id), "ocr" as const].map((id) => {
+        const Icon = ICONS[id];
+        const soon = id === "ocr";
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={soon}
+            onClick={() => !soon && onPick(id)}
+            className="flex items-start gap-3 rounded-xl border border-border p-4 text-left hover:border-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
+            <span>
+              <span className="block font-medium">{t(`pdf.ops.${id}.name`)}</span>
+              <span className="block text-sm text-muted-foreground">{t(`pdf.ops.${id}.desc`)}</span>
+            </span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+/** "1.2 MB · 40% smaller" after compressing. */
+function SavedLine({ job }: { job: Job }) {
+  const [text, setText] = useState<string | null>(null);
+  const out = job.status.state === "done" ? job.status.outputs[0] : undefined;
+  useEffect(() => {
+    if (!out || !inTauri()) return;
+    let live = true;
+    Promise.all([api.fileSize(job.inputs[0]), api.fileSize(out)])
+      .then(([before, after]) => {
+        if (!live) return;
+        const pct = percentSaved(before, after);
+        setText(t(pct > 0 ? "pdf.saved" : "pdf.notSmaller").replace("{size}", formatSize(after)).replace("{pct}", String(pct)));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [out, job.inputs]);
+  return text ? <span className="ml-auto shrink-0 font-medium text-foreground">{text}</span> : null;
+}
+
+function OpPanel({ o, set, files, confirm, setConfirm }: { o: PdfOptions; set: (o: PdfOptions) => void; files: string[]; confirm: string; setConfirm: (s: string) => void }) {
+  const onPages = useCallback((pages: PageEdit[]) => set({ op: "pages", pages }), [set]);
+  switch (o.op) {
+    case "merge":
+    case "fromImages":
+      return <p className="text-sm text-muted-foreground">{t("pdf.orderNote")}</p>;
+    case "split": {
+      const mode = o.mode;
+      const setMode = (m: SplitMode) => set({ op: "split", mode: m });
+      return (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.splitMode")}</span>
+            <select
+              value={mode.kind}
+              onChange={(e) => {
+                const k = e.target.value as SplitMode["kind"];
+                setMode(k === "everyN" ? { kind: k, n: 2 } : k === "ranges" ? { kind: k, ranges: "" } : { kind: "every" });
+              }}
+              className={field}
+            >
+              {(["every", "everyN", "ranges"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t(`pdf.splitModes.${k}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {mode.kind === "everyN" && (
+            <label className="flex items-center gap-2">
+              <span className="text-muted-foreground">{t("pdf.pagesPerFile")}</span>
+              <input type="number" min={1} value={mode.n} onChange={(e) => setMode({ kind: "everyN", n: Math.floor(Number(e.target.value)) })} className={cn(field, "w-20")} />
+            </label>
+          )}
+          {mode.kind === "ranges" && (
+            <input
+              aria-label={t("pdf.splitModes.ranges")}
+              placeholder={t("pdf.rangesHint")}
+              value={mode.ranges}
+              onChange={(e) => setMode({ kind: "ranges", ranges: e.target.value })}
+              className={cn(field, "w-64")}
+            />
+          )}
+        </div>
+      );
+    }
+    case "compress":
+      return (
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">{t("pdf.level")}</span>
+          <select value={o.level} onChange={(e) => set({ op: "compress", level: e.target.value as Level })} className={field}>
+            {(["high", "medium", "low"] as Level[]).map((l) => (
+              <option key={l} value={l}>
+                {t(`pdf.levels.${l}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      );
+    case "pages":
+      if (files.length !== 1) return <p className="text-sm text-muted-foreground">{t(files.length ? "pdf.onlyOne" : "pdf.pickOne")}</p>;
+      return <PageEditor key={files[0]} file={files[0]} onChange={onPages} />;
+    case "toImages":
+      return (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.imageFormat")}</span>
+            <select value={o.format} onChange={(e) => set({ ...o, format: e.target.value as "png" | "jpg" })} className={field}>
+              <option value="png">PNG</option>
+              <option value="jpg">JPG</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.dpi")}</span>
+            <select value={o.dpi} onChange={(e) => set({ ...o, dpi: Number(e.target.value) })} className={field}>
+              {[72, 150, 300, 600].map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      );
+    case "protect":
+    case "unlock":
+      return (
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.password")}</span>
+            <input type="password" autoComplete="new-password" value={o.password} onChange={(e) => set({ op: o.op, password: e.target.value })} className={cn(field, "w-48")} />
+          </label>
+          {o.op === "protect" && (
+            <>
+              <label className="flex items-center gap-2">
+                <span className="text-muted-foreground">{t("pdf.confirm")}</span>
+                <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={cn(field, "w-48")} />
+              </label>
+              <span className="text-xs text-muted-foreground">{t("pdf.protectNote")}</span>
+            </>
+          )}
+        </div>
+      );
+  }
+}
+
+function OpWorkspace({ op, onBack }: { op: OpId; onBack: () => void }) {
+  const [options, setOptions] = useState<PdfOptions>(() => defaultOptions(op));
+  const [files, setFiles] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState("");
+  const info = OPS.find((o) => o.id === op)!;
+  const blocker = pdfBlocker(options, files, confirm);
+  const visibleBlocker = blocker === "pdf.mismatch" && confirm !== "" ? blocker : null;
+  return (
+    <>
+      <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary">
+        <ArrowLeft className="size-4" /> {t("pdf.back")}
+      </button>
+      <h2 className="text-lg font-medium">{t(`pdf.ops.${op}.name`)}</h2>
+      <ToolWorkspace
+        tool="pdf"
+        options={options}
+        accept={info.accept}
+        reorderable={info.ordered}
+        canStart={blocker === null}
+        onFilesChange={setFiles}
+        jobDetail={op === "compress" ? (j) => <SavedLine job={j} /> : undefined}
+      >
+        <section aria-label={t(`pdf.ops.${op}.name`)} className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <OpPanel o={options} set={setOptions} files={files} confirm={confirm} setConfirm={setConfirm} />
+          {visibleBlocker && (
+            <p role="alert" className="text-sm text-red-600">
+              {t(visibleBlocker)}
+            </p>
+          )}
+        </section>
+      </ToolWorkspace>
+    </>
+  );
+}
+
+export default function PdfTool() {
+  const [op, setOp] = useState<OpId | null>(null);
+  return (
+    <div className="flex flex-col gap-4 p-8">
+      <header>
+        <h1 className="text-2xl font-semibold">{t("tools.pdf.name")}</h1>
+        <p className="text-sm text-muted-foreground">{t("tools.pdf.summary")}</p>
+      </header>
+      {op ? <OpWorkspace key={op} op={op} onBack={() => setOp(null)} /> : <Cards onPick={setOp} />}
+    </div>
+  );
 }
