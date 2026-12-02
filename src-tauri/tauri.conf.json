@@ -40,7 +40,8 @@
     ],
     "resources": {
       "binaries/qpdf/": "qpdf/",
-      "binaries/pdfium/": "pdfium/"
+      "binaries/pdfium/": "pdfium/",
+      "binaries/tesseract/": "tesseract/"
     }
   }
 }

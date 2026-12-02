@@ -2,6 +2,7 @@ pub mod compress;
 pub mod docs;
 pub mod ffmpeg;
 pub mod image;
+pub mod ocr;
 pub mod pdf;
 pub mod pdf_write;
 pub mod qpdf;

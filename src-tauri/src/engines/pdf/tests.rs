@@ -113,3 +113,49 @@ async fn not_a_pdf() {
     let e = go(&[junk], d.path(), json!({ "op": "split", "mode": { "kind": "every" } })).await.unwrap_err();
     assert!(matches!(e, AppError::Unsupported(_)), "{e}");
 }
+
+/// A white image with an English line (Arial) and an Amharic line (Ebrima, which has Ge'ez).
+/// Drawn by ffmpeg so no fixture files or fonts need to be committed.
+async fn text_image(dir: &Path) -> PathBuf {
+    let fonts = PathBuf::from(std::env::var("WINDIR").unwrap_or(r"C:\Windows".into())).join("Fonts");
+    // ffmpeg filter syntax: forward slashes, and ':' escaped.
+    let esc = |p: PathBuf| p.to_string_lossy().replace('\\', "/").replace(':', r"\:");
+    std::fs::write(dir.join("en.txt"), "Hello Abay Tools").unwrap();
+    std::fs::write(dir.join("am.txt"), "ሰላም ኢትዮጵያ").unwrap();
+    let graph = format!(
+        "drawtext=fontfile='{}':textfile='{}':fontsize=72:fontcolor=black:x=60:y=80,drawtext=fontfile='{}':textfile='{}':fontsize=72:fontcolor=black:x=60:y=240",
+        esc(fonts.join("arial.ttf")),
+        esc(dir.join("en.txt")),
+        esc(fonts.join("ebrima.ttf")),
+        esc(dir.join("am.txt")),
+    );
+    let out = dir.join("scan.png");
+    let args: Vec<String> = ["-hide_banner", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=white:s=1400x400", "-frames:v", "1", "-vf"]
+        .iter()
+        .map(|s| s.to_string())
+        .chain([graph, out.to_string_lossy().into_owned()])
+        .collect();
+    sidecar::run_capture("ffmpeg", &args).await.unwrap();
+    out
+}
+
+/// Spec done-condition: Amharic OCR produces searchable text. Image and PDF input both work.
+#[tokio::test]
+async fn ocr_english_and_amharic() {
+    let d = tempfile::tempdir().unwrap();
+    let scan = text_image(d.path()).await;
+    let outs = go(std::slice::from_ref(&scan), d.path(), json!({ "op": "ocr", "languages": ["eng", "amh"], "alsoText": true })).await.unwrap();
+    assert_eq!(outs[0], d.path().join("scan (searchable).pdf"));
+    let text = std::fs::read_to_string(&outs[1]).unwrap();
+    assert!(text.contains("Hello") && text.contains("Abay"), "English missing: {text}");
+    assert!(text.contains("ሰላም"), "Amharic missing: {text}");
+
+    // From a scanned PDF: the text layer is searchable in the output PDF.
+    let pdf = go(std::slice::from_ref(&scan), d.path(), json!({ "op": "fromImages" })).await.unwrap();
+    let ocred = go(&pdf, d.path(), json!({ "op": "ocr", "languages": ["eng", "amh"] })).await.unwrap();
+    let _g = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium().unwrap().load_pdf_from_file(&ocred[0], None).unwrap();
+    let page_text = doc.pages().get(0).unwrap().text().unwrap().all();
+    assert!(page_text.contains("Hello"), "no text layer: {page_text}");
+    assert!(page_text.contains("ሰላም"), "no Amharic in text layer: {page_text}");
+}

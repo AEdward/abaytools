@@ -38,3 +38,11 @@ describe("page editor state", () => {
     expect(toEdits(toggleDeleted(p, 2))).toHaveLength(3);
   });
 });
+
+describe("ocr options", () => {
+  it("defaults to English + Amharic and needs a language", () => {
+    expect(defaultOptions("ocr")).toEqual({ op: "ocr", languages: ["eng", "amh"], alsoText: false });
+    expect(pdfBlocker({ op: "ocr", languages: [], alsoText: false }, ["a.pdf"])).toBe("pdf.ocrNoLang");
+    expect(pdfBlocker(defaultOptions("ocr"), ["scan.jpg"])).toBeNull();
+  });
+});

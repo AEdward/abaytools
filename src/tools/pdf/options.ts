@@ -1,6 +1,7 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr";
+export type OcrLang = "eng" | "amh";
 export type Level = "high" | "medium" | "low";
 export type SplitMode = { kind: "every" } | { kind: "everyN"; n: number } | { kind: "ranges"; ranges: string };
 export interface PageEdit {
@@ -16,7 +17,8 @@ export type PdfOptions =
   | { op: "toImages"; format: "png" | "jpg"; dpi: number }
   | { op: "fromImages" }
   | { op: "protect"; password: string }
-  | { op: "unlock"; password: string };
+  | { op: "unlock"; password: string }
+  | { op: "ocr"; languages: OcrLang[]; alsoText: boolean };
 
 export const PDF_EXTS = ["pdf"];
 export const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif"];
@@ -37,6 +39,7 @@ export const OPS: OpInfo[] = [
   { id: "fromImages", accept: IMAGE_EXTS, ordered: true },
   { id: "protect", accept: PDF_EXTS },
   { id: "unlock", accept: PDF_EXTS },
+  { id: "ocr", accept: [...PDF_EXTS, ...IMAGE_EXTS] },
 ];
 
 export function defaultOptions(op: OpId): PdfOptions {
@@ -52,6 +55,8 @@ export function defaultOptions(op: OpId): PdfOptions {
     case "protect":
     case "unlock":
       return { op, password: "" };
+    case "ocr":
+      return { op, languages: ["eng", "amh"], alsoText: false };
     default:
       return { op };
   }
@@ -77,6 +82,8 @@ export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string
       return null;
     case "unlock":
       return o.password === "" ? "pdf.password" : null;
+    case "ocr":
+      return o.languages.length === 0 ? "pdf.ocrNoLang" : null;
     default:
       return null;
   }

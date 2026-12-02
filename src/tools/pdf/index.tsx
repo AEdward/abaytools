@@ -5,11 +5,11 @@ import { api, inTauri, type Job } from "@/lib/tauri";
 import { formatSize, percentSaved } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { OPS, defaultOptions, pdfBlocker, type Level, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
+import { OPS, defaultOptions, pdfBlocker, type Level, type OcrLang, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
 import { PageEditor } from "./PageEditor";
 
 const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
-const ICONS: Record<OpId | "ocr", typeof FileStack> = {
+const ICONS: Record<OpId, typeof FileStack> = {
   merge: FileStack,
   split: Scissors,
   compress: Minimize2,
@@ -24,16 +24,14 @@ const ICONS: Record<OpId | "ocr", typeof FileStack> = {
 function Cards({ onPick }: { onPick: (op: OpId) => void }) {
   return (
     <section aria-label={t("pdf.choose")} className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-      {[...OPS.map((o) => o.id), "ocr" as const].map((id) => {
+      {OPS.map(({ id }) => {
         const Icon = ICONS[id];
-        const soon = id === "ocr";
         return (
           <button
             key={id}
             type="button"
-            disabled={soon}
-            onClick={() => !soon && onPick(id)}
-            className="flex items-start gap-3 rounded-xl border border-border p-4 text-left hover:border-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-primary"
+            onClick={() => onPick(id)}
+            className="flex items-start gap-3 rounded-xl border border-border p-4 text-left hover:border-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
           >
             <Icon className="mt-0.5 size-5 shrink-0 text-primary" />
             <span>
@@ -152,6 +150,33 @@ function OpPanel({ o, set, files, confirm, setConfirm }: { o: PdfOptions; set: (
           </label>
         </div>
       );
+    case "ocr": {
+      const toggle = (l: OcrLang) =>
+        set({ ...o, languages: o.languages.includes(l) ? o.languages.filter((x) => x !== l) : [...o.languages, l] });
+      return (
+        <div className="flex flex-col gap-2 text-sm">
+          <div role="group" aria-label={t("pdf.ocrLanguages")} className="flex flex-wrap items-center gap-4">
+            <span className="text-muted-foreground">{t("pdf.ocrLanguages")}</span>
+            {(["eng", "amh"] as OcrLang[]).map((l) => (
+              <label key={l} className="flex items-center gap-2">
+                <input type="checkbox" checked={o.languages.includes(l)} onChange={() => toggle(l)} className="accent-primary" />
+                {t(`pdf.ocrLang.${l}`)}
+              </label>
+            ))}
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={o.alsoText} onChange={(e) => set({ ...o, alsoText: e.target.checked })} className="accent-primary" />
+              {t("pdf.ocrAlsoText")}
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("pdf.ocrNote")}</p>
+          {o.languages.length === 0 && (
+            <p role="alert" className="text-red-600">
+              {t("pdf.ocrNoLang")}
+            </p>
+          )}
+        </div>
+      );
+    }
     case "protect":
     case "unlock":
       return (

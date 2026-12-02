@@ -1,6 +1,7 @@
 //! PDF Toolkit runner: qpdf (sidecar) for structure changes, PDFium (bundled library) for
 //! rendering pages, the image engine for Images → PDF.
 
+use super::ocr;
 use super::qpdf::{self, ImageFormat, PdfOptions};
 use super::sidecar::{self, ENGINE_TIMEOUT};
 use crate::engines::image::{self as img_engine, ImageOptions};
@@ -85,6 +86,76 @@ fn to_images(input: &Path, out_dir: &Path, format: ImageFormat, dpi: u32, progre
     Ok(outs)
 }
 
+/// Renders every page to `dir/p0001.jpg`... at `dpi` for OCR. Blocking.
+fn render_pages(input: &Path, dir: &Path, dpi: u32, progress: &dyn Fn(f32), cancelled: &dyn Fn() -> bool) -> AppResult<Vec<PathBuf>> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let count = doc.pages().len() as usize;
+    let cfg = PdfRenderConfig::new().scale_page_by_factor(dpi as f32 / 72.0);
+    let mut out = Vec::with_capacity(count);
+    for (i, page) in doc.pages().iter().enumerate() {
+        if cancelled() {
+            return Err(AppError::Cancelled);
+        }
+        let image = page.render_with_config(&cfg).and_then(|b| b.as_image()).map_err(|e| AppError::Other(e.to_string()))?;
+        let path = dir.join(format!("p{:04}.jpg", i + 1));
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&path)?);
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, 85).encode_image(&image.to_rgb8()).map_err(|e| AppError::Other(e.to_string()))?;
+        out.push(path);
+        progress((i + 1) as f32 / count as f32);
+    }
+    Ok(out)
+}
+
+/// OCR: PDF pages (or one image) -> Tesseract per page -> qpdf joins -> "<name> (searchable).pdf".
+async fn ocr(input: &Path, out_dir: &Path, langs: &[ocr::OcrLang], also_text: bool, progress: &(dyn Fn(f32) + Sync), cancelled: impl Fn() -> bool + Send + Sync + 'static) -> AppResult<Vec<PathBuf>> {
+    let tessdata = ocr::tessdata_dir(langs)?;
+    let stem = stem_of(input);
+    let work = WorkDir::new()?;
+    let is_pdf = input.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    let images = if is_pdf {
+        let (src, dir) = (input.to_path_buf(), work.path().to_path_buf());
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<f32>();
+        let job = tauri::async_runtime::spawn_blocking(move || {
+            render_pages(&src, &dir, ocr::OCR_DPI, &|p| {
+                let _ = tx.send(p);
+            }, &cancelled)
+        });
+        let mut job = std::pin::pin!(job);
+        loop {
+            tokio::select! {
+                Some(p) = rx.recv() => progress(0.15 * p),
+                res = &mut job => break res.map_err(|e| AppError::Other(format!("worker crashed: {e}")))??,
+            }
+        }
+    } else {
+        vec![input.to_path_buf()]
+    };
+    let mut pdfs = Vec::with_capacity(images.len());
+    let mut text = String::new();
+    for (i, img) in images.iter().enumerate() {
+        let base = work.path().join(format!("o{:04}", i + 1));
+        ocr::ocr_image(img, &base, langs, &tessdata, also_text).await?;
+        pdfs.push(base.with_extension("pdf"));
+        if also_text {
+            text.push_str(&std::fs::read_to_string(base.with_extension("txt")).unwrap_or_default());
+        }
+        progress(0.15 + 0.8 * (i + 1) as f32 / images.len() as f32);
+    }
+    let name = format!("{stem} (searchable)");
+    let mut outs = if pdfs.len() == 1 {
+        let tmp = TempOutput::new(out_dir, &name);
+        std::fs::copy(&pdfs[0], tmp.path())?;
+        vec![tmp.persist(out_dir, &name, "pdf")?]
+    } else {
+        vec![one(out_dir, &name, |t| qpdf::merge_args(&pdfs, t)).await?]
+    };
+    if also_text {
+        outs.push(write_output(out_dir, &format!("{stem} (text)"), "txt", text.as_bytes(), || false)?);
+    }
+    Ok(outs)
+}
+
 async fn run_qpdf(args: &[String]) -> AppResult<Vec<u8>> {
     let cmd = sidecar::command("qpdf", args)?;
     sidecar::run_with_timeout(cmd, "qpdf", ENGINE_TIMEOUT).await.map_err(|e| match qpdf::friendly_error(&e.to_string()) {
@@ -150,6 +221,7 @@ pub async fn run(
             run_qpdf_argfile(&args).await?;
             vec![tmp.persist(out_dir, &name, "pdf")?]
         }
+        PdfOptions::Ocr { languages, also_text } => return ocr(first, out_dir, languages, *also_text, progress, cancelled).await.inspect(|_| progress(1.0)),
         PdfOptions::ToImages { format, dpi } => {
             let (input, dir, format, dpi) = (first.clone(), out_dir.to_path_buf(), *format, *dpi);
             // Rendering is blocking; progress comes back over a channel.

@@ -87,3 +87,21 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - Page images are `<name> p01.png`, …
   - Images→PDF reuses the image engine's combined-PDF writer.
 - **2026-12-01: The page editor renders 140 px JPEG thumbnails** for up to 500 pages, and works on one PDF at a time. Rotations are relative to the page's current rotation. Deleted pages stay visible (faded) so they can be restored. Reordering uses arrow buttons instead of drag-and-drop: they are keyboard-accessible and are also used for ordering files in Merge and Images→PDF.
+
+## Phase 6b — OCR
+
+- **2026-12-02: Tesseract 5.4.0 (UB Mannheim Windows build, the standard one), unpacked from its NSIS installer with 7-Zip; the installer is never run.**
+  - `fetch-binaries` downloads 7-Zip 26.06 (`7zr.exe` plus the full 7-Zip archive, both checked against their published SHA-256), caches it in `binaries/.tools`, and extracts the Tesseract installer.
+  - Only `tesseract.exe`, its DLLs, `tessdata/pdf.ttf` and the `pdf`/`txt` output configs are kept (about 160 MB); the training tools are dropped.
+  - UB Mannheim publishes no checksum, so its SHA-256 was recorded on first download (2026-12-02) and is pinned from then on.
+  - The user approved this download-and-unpack step explicitly.
+  - Pruning unused DLLs (cairo/pango are only needed by the training tools) is parked until it can be verified.
+  - macOS Tesseract is not pinned yet.
+- **2026-12-02: Language data: `eng` and `amh` from tessdata_best, pinned to commit e12c65a with SHA-256** (15.4 MB and 8.4 MB). "best" rather than "fast" because Amharic accuracy matters more than speed here.
+- **2026-12-02: OCR pipeline:**
+  - PDF pages are rendered with PDFium at 300 dpi as JPEG q85 (JPEG keeps the searchable PDF small: Tesseract embeds JPEG as-is).
+  - Each page goes through Tesseract's `pdf` renderer (image + invisible text layer), and qpdf joins the pages. Images are OCRed directly.
+  - Running page by page gives real progress and lets cancel stop between pages.
+  - Output is `<name> (searchable).pdf`, plus `<name> (text).txt` when "Also save the text" is ticked.
+  - Languages default to English + Amharic; at least one is required.
+- **2026-12-02: The OCR integration test draws its own text** (English in Arial, Amharic in Ebrima, Windows fonts) with ffmpeg `drawtext`, then checks both the `.txt` output and the text layer read back from the PDF by PDFium. It needs Windows fonts and the integration feature.

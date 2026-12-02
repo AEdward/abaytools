@@ -52,6 +52,13 @@ pub enum PdfOptions {
     FromImages,
     Protect { password: String },
     Unlock { password: String },
+    /// Scans (PDF or images) to a searchable PDF, optionally also plain text.
+    #[serde(rename_all = "camelCase")]
+    Ocr {
+        languages: Vec<crate::engines::ocr::OcrLang>,
+        #[serde(default)]
+        also_text: bool,
+    },
 }
 
 impl PdfOptions {
@@ -65,6 +72,7 @@ impl PdfOptions {
             Self::Pages { pages } if pages.iter().any(|p| p.page == 0 || p.rotate % 90 != 0 || p.rotate >= 360) => return bad("invalid page edit"),
             Self::ToImages { dpi, .. } if !(36..=600).contains(dpi) => return bad("DPI must be between 36 and 600"),
             Self::Protect { password } if password.is_empty() => return bad("enter a password"),
+            Self::Ocr { languages, .. } if languages.is_empty() => return bad("choose at least one OCR language"),
             Self::Protect { password } | Self::Unlock { password } if password.contains(['\n', '\r']) => return bad("passwords cannot contain line breaks"),
             _ => {}
         }

@@ -85,6 +85,51 @@
       "sha256": "4939bd935ac83ddc09a3a4f038bc43a19cea1660316a3667f26cb07a070e139d",
       "dir": "pdfium",
       "from": "lib"
+    },
+    {
+      "id": "tesseract-5.4.0-win64",
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe",
+      "sha256": "c885fff6998e0608ba4bb8ab51436e1c6775c2bafc2559a19b423e18678b60c9",
+      "_sha256_note": "UB Mannheim publishes no checksum; recorded on first download 2026-12-02.",
+      "extract": "7z",
+      "dir": "tesseract",
+      "from": "",
+      "include": [
+        "^tesseract\\.exe$",
+        "\\.dll$"
+      ],
+      "extra": {
+        "tessdata/pdf.ttf": "tessdata/pdf.ttf",
+        "tessdata/configs/pdf": "tessdata/configs/pdf",
+        "tessdata/configs/txt": "tessdata/configs/txt"
+      }
+    },
+    {
+      "id": "tessdata-best-eng",
+      "triple": "x86_64-pc-windows-msvc",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/eng.traineddata",
+      "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+      "dest": "tesseract/tessdata/eng.traineddata"
+    },
+    {
+      "id": "tessdata-best-amh",
+      "triple": "x86_64-pc-windows-msvc",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/amh.traineddata",
+      "sha256": "e29d8041115f924c8fb0ad11c42034fa0f5d76cd974903b56816e06e73767974",
+      "dest": "tesseract/tessdata/amh.traineddata"
     }
-  ]
+  ],
+  "tools": {
+    "7zr": {
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe",
+      "sha256": "e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc"
+    },
+    "7z": {
+      "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+      "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec"
+    }
+  }
 }

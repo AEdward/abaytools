@@ -71,6 +71,33 @@ async function download(url, dest) {
   }
 }
 
+/** Downloads `url` to `dest` and checks its SHA-256. */
+async function fetchVerified(url, dest, sha, id) {
+  console.log(`${id}: downloading ${url}`);
+  await download(url, dest);
+  const got = await sha256(dest);
+  if (got !== sha) throw new Error(`SHA-256 mismatch for ${id}: expected ${sha}, got ${got}`);
+}
+
+/**
+ * 7-Zip (Windows only), for archives tar cannot open (e.g. the NSIS installer Tesseract ships in;
+ * the installer itself is never run, only unpacked). Cached in binaries/.tools.
+ */
+async function sevenZip() {
+  const dir = join(outDir, ".tools");
+  const exe7z = join(dir, "7z", "7z.exe");
+  if (existsSync(exe7z)) return exe7z;
+  mkdirSync(dir, { recursive: true });
+  const t = manifest.tools;
+  const zr = join(dir, "7zr.exe");
+  const full = join(dir, "7z-setup.exe");
+  await fetchVerified(t["7zr"].url, zr, t["7zr"].sha256, "7zr");
+  await fetchVerified(t["7z"].url, full, t["7z"].sha256, "7z");
+  // The full 7-Zip installer is a 7z archive; the small 7zr unpacks it (no install).
+  execFileSync(zr, ["x", "-y", `-o${join(dir, "7z")}`, full], { stdio: "ignore" });
+  return exe7z;
+}
+
 const archives = manifest.archives.filter((a) => a.triple === triple);
 if (archives.length === 0) {
   console.error(`No pinned binaries for ${triple} yet. See scripts/binaries.json.`);
@@ -80,6 +107,22 @@ mkdirSync(outDir, { recursive: true });
 
 for (const a of archives) {
   const stamp = join(outDir, `.${a.id}.sha256`);
+  if (a.kind === "file") {
+    // A single data file (e.g. OCR language data) placed at `dest`.
+    const dest = join(outDir, a.dest);
+    if (!force && existsSync(dest) && existsSync(stamp) && readFileSync(stamp, "utf8").trim() === a.sha256) {
+      console.log(`${a.id}: up to date`);
+      continue;
+    }
+    mkdirSync(dirname(dest), { recursive: true });
+    await fetchVerified(a.url, dest + ".part", a.sha256, a.id);
+    rmSync(dest, { force: true });
+    copyFileSync(dest + ".part", dest);
+    rmSync(dest + ".part");
+    writeFileSync(stamp, a.sha256 + "\n");
+    console.log(`  -> ${dest}`);
+    continue;
+  }
   // Either single sidecar files (`files`, named <name>-<triple>) or a whole folder (`dir` + `from`)
   // for engines that need their DLLs/dylibs next to them.
   const targets = a.dir ? [join(outDir, a.dir)] : Object.keys(a.files).map((name) => join(outDir, `${name}-${triple}${exe}`));
@@ -89,24 +132,34 @@ for (const a of archives) {
   }
   const work = mkdtempSync(join(tmpdir(), "abay-bin-"));
   try {
-    const archive = join(work, "archive" + (a.url.endsWith(".zip") ? ".zip" : a.url.endsWith(".tgz") ? ".tgz" : ".tar.xz"));
-    console.log(`${a.id}: downloading ${a.url}`);
-    await download(a.url, archive);
-    const got = await sha256(archive);
-    if (got !== a.sha256) throw new Error(`SHA-256 mismatch for ${a.id}: expected ${a.sha256}, got ${got}`);
+    const archive = join(work, "archive" + (a.url.endsWith(".zip") ? ".zip" : a.url.endsWith(".tgz") ? ".tgz" : a.url.endsWith(".exe") ? ".exe" : ".tar.xz"));
+    await fetchVerified(a.url, archive, a.sha256, a.id);
     const unpacked = join(work, "x");
     mkdirSync(unpacked);
     // bsdtar (Windows 10+, macOS) reads both zip and tar.xz. Arguments as an array, no shell.
-    execFileSync(tarPath(), ["-xf", archive, "-C", unpacked], { stdio: "inherit" });
+    if (a.extract === "7z") {
+      execFileSync(await sevenZip(), ["x", "-y", `-o${unpacked}`, archive], { stdio: "ignore" });
+    } else {
+      execFileSync(tarPath(), ["-xf", archive, "-C", unpacked], { stdio: "inherit" });
+    }
     if (a.dir) {
       const src = findFile(unpacked, a.from);
       if (!src || !statSync(src).isDirectory()) throw new Error(`${a.from}/ not found in ${a.id}`);
       const dest = join(outDir, a.dir);
       rmSync(dest, { recursive: true, force: true });
       mkdirSync(dest, { recursive: true });
+      // `include`: optional filename patterns to keep (e.g. the program and its DLLs, not training tools).
+      const keep = (name) => !a.include || a.include.some((re) => new RegExp(re, "i").test(name));
       for (const name of readdirSync(src)) {
         const p = join(src, name);
-        if (statSync(p).isFile()) copyFileSync(p, join(dest, name));
+        if (statSync(p).isFile() && keep(name)) copyFileSync(p, join(dest, name));
+      }
+      // `extra`: individual files from elsewhere in the archive, source -> destination inside the folder.
+      for (const [from, to] of Object.entries(a.extra ?? {})) {
+        const p = join(src, from);
+        if (!existsSync(p)) throw new Error(`${from} not found in ${a.id}`);
+        mkdirSync(dirname(join(dest, to)), { recursive: true });
+        copyFileSync(p, join(dest, to));
       }
       console.log(`  -> ${dest}${sep}`);
     }

@@ -212,7 +212,7 @@
       },
       "ocr": {
         "name": "OCR",
-        "desc": "Make scans searchable (English, Amharic). Coming next."
+        "desc": "Make scans searchable (English, Amharic)"
       }
     },
     "splitMode": "Split into",
@@ -249,7 +249,15 @@
     "keptPages": "{kept} of {total} pages kept",
     "reset": "Reset",
     "saved": "{size} · {pct}% smaller",
-    "notSmaller": "{size} · already compact"
+    "notSmaller": "{size} · already compact",
+    "ocrLanguages": "Languages:",
+    "ocrLang": {
+      "eng": "English",
+      "amh": "Amharic (አማርኛ)"
+    },
+    "ocrAlsoText": "Also save the text (.txt)",
+    "ocrNote": "Works on scanned PDFs and photos of documents. Pages are read at 300 DPI, so large files take a while.",
+    "ocrNoLang": "Choose at least one language."
   },
   "tools": {
     "video": {
