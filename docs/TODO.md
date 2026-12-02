@@ -1,0 +1,131 @@
+# Abay Tools: TODO
+
+What is left to build, in order. Done phases (0–8) are in git history and `DECISIONS.md`.
+Items marked **(decide)** need an answer from the owner first.
+
+---
+
+## Phase 9: Screenshot & quick capture (background mode)
+
+Works without opening the app: Abay Tools runs in the system tray and listens for global shortcuts.
+
+### Background / tray
+- [ ] Tray icon with menu: Screenshot (region / full / window), Screenshot → text, Start recording, Open Abay Tools, Settings, Quit.
+- [ ] Start with Windows (tauri autostart plugin): checkbox in first-run and Settings, on by default, easy to turn off.
+- [ ] Closing the window keeps the app in the tray (first time: a notice explains this). Quit from the tray exits fully.
+- [ ] In the background the main window is destroyed, not just hidden (target about 20–40 MB RAM); reopen it on demand.
+- [ ] Single instance: launching again focuses the running app instead of starting a second one.
+
+### Global shortcuts
+- [ ] Defaults **(decide)**: A = PrtScn / Shift+PrtScn / Alt+PrtScn, or B = Ctrl+Shift+X style with PrtScn optional.
+  - Region screenshot · full screen · active window · screenshot → text (OCR) · start/stop recording · pause/resume recording.
+- [ ] Windows 11 takes PrtScn for the Snipping Tool by default: detect it, show a one-time guide with a button that opens the right Windows setting.
+- [ ] Conflict detection: if a shortcut is taken by another app, say so and let the user pick another.
+- [ ] All shortcuts can be changed in Settings.
+
+### Region overlay (shared with the recorder)
+- [ ] Transparent full-screen overlay across all monitors: drag to select a region, Esc cancels.
+- [ ] Shows the size in pixels and a magnifier near the cursor for precise edges.
+- [ ] Click a window to select that window.
+- [ ] The recorder uses the same overlay for "Part of the screen" (replaces typing x/y/width/height).
+
+### Screenshot
+- [ ] Capture region / full screen (each monitor or all) / active window. Native capture in Rust, without starting ffmpeg, so it is instant.
+- [ ] Save as PNG (default) or JPG to a "Screenshots" folder (setting), named `Screenshot <date time>.png`.
+- [ ] Always copy to the clipboard (paste straight into Telegram, Word, …).
+- [ ] Delayed capture: 3 / 5 / 10 s timer (for menus and pop-ups).
+- [ ] Corner preview after capture: Copy · Save as · Edit · Delete; disappears after a few seconds.
+
+### Annotate editor
+- [ ] Arrow, rectangle, ellipse, line, free pen, highlighter, text, numbered steps.
+- [ ] Blur and pixelate (hide phone numbers, names, passwords).
+- [ ] Crop, undo/redo, colours and stroke width.
+- [ ] Save / Save as / Copy.
+
+### Screenshot → text (OCR)
+- [ ] Shortcut → drag over any text on screen → recognised text copied to the clipboard.
+- [ ] English + Amharic (bundled Tesseract); language choice remembered.
+- [ ] Notification shows the first words and "Copied".
+
+### Small extras
+- [ ] Colour picker: click anywhere, copy the colour as HEX/RGB.
+- [ ] Screen → GIF: short recording saved straight as an animated GIF.
+
+### Quick recording (from the shortcut)
+- [ ] Shortcut → choose region / screen / window with the overlay → countdown → record, with no main window.
+- [ ] Small floating bar: timer, pause, stop (always on top, never itself recorded).
+- [ ] After stop: corner preview with Open in editor · Show in folder.
+
+### Licensing (free vs paid)
+- [ ] Free: shortcuts, screenshots, delayed capture, colour picker, basic annotate (arrow, box, text).
+- [ ] Paid: screenshot → text (OCR), blur/pixelate and full annotate, recordings over 5 minutes, no watermark. **(decide the exact split)**
+- [ ] Enforce in Rust like the other limits.
+
+### Privacy
+- [ ] Nothing is uploaded, ever. Say so in Settings and on the website.
+
+### Out of scope for now
+- Scrolling (long page) screenshots: hard to make reliable across apps; revisit later.
+
+---
+
+## Phase 10: Build flavors (was phase 9 in the spec)
+- [ ] `scripts/build-flavor.mjs <flavor>`: generated `tauri.<flavor>.conf.json` (name, identifier, icon, only the engines that flavor needs).
+- [ ] Standalone apps: Video Converter, Image Converter, Document Converter, PDF Toolkit, Video Compressor, Screen Recorder, and **Abay Screenshot** (new).
+- [ ] Each flavor bundles only its engines (e.g. PDF Toolkit: qpdf + PDFium + Tesseract, no ffmpeg).
+- [ ] Single-tool flavor: "Get all tools → Abay Tools" menu item.
+- [ ] Done when: the `compress` and `pdf` builds produce correctly named, smaller installers.
+
+---
+
+## Polish phase
+- [ ] **Settings screen**: output folder, theme (light/dark/system), language, parallel jobs, LibreOffice path, hardware encoding toggle, shortcuts, start with Windows, license section (moves the license dialog and the LibreOffice picker here).
+- [ ] **Amharic interface** (`src/i18n/am.json`) with a language switch.
+- [ ] Auto-updater (Tauri updater, signed `latest.json`).
+- [ ] Signed installers: Windows Authenticode, macOS Developer ID + notarisation (no "unknown publisher" warnings).
+- [ ] GitHub Actions release workflow (spec §10).
+- [ ] Mirror pinned engine downloads to our own storage (BtbN ffmpeg autobuilds get deleted over time).
+- [ ] Trim the Tesseract bundle (drop DLLs only the training tools need; about 160 MB now).
+- [ ] Empty states, friendly errors everywhere (raw logs behind "Details").
+- [ ] Accessibility pass (keyboard, focus, contrast) and a frontend review.
+
+---
+
+## macOS
+- [ ] Pinned macOS builds of ffmpeg (LGPL) and Tesseract in `scripts/binaries.json`.
+- [ ] Screen recording with ScreenCaptureKit (video + system audio + mic).
+- [ ] Screen Recording and Microphone permission guide screens.
+- [ ] Screenshots, overlay and tray on macOS (menu-bar icon).
+
+---
+
+## Feature ideas (after the above)
+
+### Cheap wins (the engines already exist)
+- [ ] Merge videos (Video Converter).
+- [ ] GIF maker: video → GIF and GIF → video, with trim and size.
+- [ ] Burn subtitles (.srt) into video.
+- [ ] Audio cutter + volume normalise.
+- [ ] Batch watermark + batch rename (Image Converter).
+- [ ] PDF page numbers and headers/footers.
+- [ ] PDF compress by lowering image DPI (stronger than quality-only).
+- [ ] PDF Sign (place a drawn or uploaded signature) and Watermark: spec items 9–10.
+
+### Bigger features
+- [ ] **Automatic subtitles incl. Amharic** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.
+- [ ] Remove image background (small AI model, about 40 MB).
+- [ ] Amharic-aware documents: make sure PDFs from Amharic DOCX/MD use Ethiopic fonts (Nyala/Ebrima); optional Ethiopian-calendar dates.
+- [ ] PDF form filling and simple text edits.
+- [ ] Webcam overlay and text/title cards in the recorder (spec "later").
+
+### Not planned
+- YouTube/TikTok downloaders (legal risk, break often).
+- A full video editor (the simple editor covers most needs).
+
+---
+
+## Parked from earlier phases
+- [ ] Image Converter: keep-metadata option (EXIF/GPS currently always removed).
+- [ ] Recorder: cursor highlight ring (needs the overlay window from phase 9); faster `ddagrab` capture.
+- [ ] Document Converter: reuse one LibreOffice profile so PDF conversion takes seconds, not about 1 minute.
+- [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real Amharic scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
