@@ -182,6 +182,12 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] Longer plans cheaper per month (e.g. 3 months = pay 2.5, 1 year = pay 9-10). **(decide prices)**
 - [x] App: "Check my subscription" button, "subscription ended" state in the dialog + banner with Renew, 7-day reminder. *(built)*
 
+### Multiple products (future apps)
+- [ ] Database built as **products → plans → subscriptions** from day one (not hard-wired to one product); adding a product = adding a row.
+- [ ] Separate subscription per product: each has its own pricing page, plans, prices and license key (license `app` field, e.g. `allinone`, `invoice`); an app only accepts its own product's license.
+- [ ] One account holds many subscriptions; dashboard lists each product (Active until … / Buy / Renew); sign-in in any app returns that app's license.
+- [ ] **Later, once there are 2+ products:** a bundle subscription that unlocks every product, cheaper than buying them separately.
+
 ### Admin
 - [ ] Customers, subscriptions, payments, licenses, devices; manual extend/revoke; simple sales stats.
 
