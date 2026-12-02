@@ -189,7 +189,7 @@ Rules:
 
 - `scripts/build-flavor.mjs <flavor>` writes a generated `tauri.<flavor>.conf.json` (name, identifier `com.abaytools.<flavor>`, icon, sidecar list) and runs `tauri build --config`.
 - In a single-tool flavor, hide the sidebar and show the tool full-window; add a menu item "Get all tools → Abay Tools" linking to the website.
-- **One license works in every flavor.** A suite license unlocks everything; a single-tool license unlocks that tool in both the full Abay Tools app and its standalone app.
+- **One license works in every flavor.** The All-in-One subscription unlocks every tool, in the full app and in every standalone app (amended 2026-12-02: no single-tool licenses).
 
 ---
 
@@ -263,10 +263,12 @@ Editor (simple, not a full NLE):
 ### 7.1 License data (signed by server)
 ```json
 {
-  "license": "{\"key\":\"ABAY-8F3K-Q9XZ-2M7P\",\"plan\":\"suite\",\"products\":[\"*\"],\"expires_at\":\"2027-11-30T00:00:00Z\",\"device_id\":\"<hash>\",\"issued_at\":\"2026-11-30T10:00:00Z\",\"validate_after\":\"2026-12-07T10:00:00Z\"}",
+  "license": "{\"app\":\"allinone\",\"key\":\"ABAY-8F3K-Q9XZ-2M7P\",\"plan\":\"1y\",\"products\":[\"*\"],\"expires_at\":\"2027-11-30T00:00:00Z\",\"device_id\":\"<hash>\",\"issued_at\":\"2026-11-30T10:00:00Z\",\"validate_after\":\"2026-12-07T10:00:00Z\"}",
   "signature": "<base64 ed25519 signature of the license string>"
 }
 ```
+- `app` = which abaytools.com product the key is for (`allinone` for this app); other values are rejected.
+- **One subscription unlocks every tool** (amended 2026-12-02). Plans: `1m`, `3m`, `6m`, `1y`; `products` is always `["*"]`.
 - App embeds the **public key** only (`src-tauri/src/license/public_key.rs`).
 - Verify: signature valid, `device_id` matches this machine, not expired.
 
@@ -292,7 +294,7 @@ Editor (simple, not a full NLE):
 - `LicenseState::is_unlocked(tool_id)` → true if products contains `"*"` or `tool_id` and license valid.
 
 ### 7.4 Mock license server
-`mock-license-server/` (Node + Express, ~100 lines): generates an Ed25519 keypair on first run (writes public key for the app), accepts test keys `TEST-ALL`, `TEST-PDF`, `TEST-EXPIRED`, enforces 2 devices. Must match the endpoint shapes above exactly; the real Laravel server will implement the same contract.
+`mock-license-server/` (Node + Express, ~100 lines): generates an Ed25519 keypair on first run (writes public key for the app), accepts test keys `TEST-1M`, `TEST-3M`, `TEST-6M`, `TEST-1Y`, `TEST-EXPIRED`, `TEST-REVOKED`, enforces 2 devices. Must match the endpoint shapes above exactly; the real Laravel server will implement the same contract.
 
 ---
 

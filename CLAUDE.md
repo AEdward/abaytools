@@ -7,7 +7,7 @@ This repo is a cross-platform (Windows + macOS) desktop app: a suite of 6 media/
 ## Quick facts
 - Stack: **Tauri 2** (Rust backend) + **React 18 + TypeScript + Vite** frontend + **Tailwind CSS** + **shadcn/ui**.
 - Heavy work is done by bundled CLI engines run as **Tauri sidecars**: `ffmpeg`, `ffprobe`, `pandoc`, `qpdf`, `tesseract`. Images use the Rust `image` crate (+ `libvips` later if needed).
-- Product name: **"Abay Tools"** (standalone apps: "Abay Video Converter", "Abay PDF Toolkit", etc.). Keep it in ONE place (`src/config/brand.ts` and `tauri.conf.json`) so it can be renamed.
+- Product name: **"Abay All-in-One Tools"** (website abaytools.com hosts several products) (standalone apps: "Abay Video Converter", "Abay PDF Toolkit", etc.). Keep it in ONE place (`src/config/brand.ts` and `tauri.conf.json`) so it can be renamed.
 - One codebase builds the full Abay Tools or a single standalone tool (see "Build flavors" in the spec).
 
 ## Commands

@@ -174,3 +174,11 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - A real export (trim + cut + 2× + mute + watermark) on a generated clip.
 
   The spec's done check (record 2 minutes with mic and system audio, trim, cut, export) is manual.
+
+## Product & subscription (owner decisions)
+
+- **2026-12-02: abaytools.com is the company site for several products.** This app is **"Abay All-in-One Tools"** (`brand.ts` + `tauri.conf.json`). In-app links go to the product's pages: `/all-in-one`, `/all-in-one/pricing`, `/account/devices`.
+- **2026-12-02: One subscription unlocks every tool.** Plans: 1 month, 3 months, 6 months, 1 year (`1m`/`3m`/`6m`/`1y`). There are no single-tool licenses: the standalone apps (phase 10) are unlocked by the same subscription. `products` stays in the license (always `["*"]`) so the format can grow if bundles are ever sold.
+- **2026-12-02: Licenses carry `"app": "allinone"`;** the app rejects licenses for other Abay products (`LicenseError::WrongApp`). The real license server must check the product on activate and validate as well.
+- **2026-12-02: Renewals need no new key.** At startup, an expired stored license is re-validated. If the customer renewed on the website, the server answers with the new end date and paid features return automatically. With 7 days or fewer left, the license dialog shows a reminder with a Renew link.
+- **2026-12-02: Mock server keys are now** TEST-1M, TEST-3M, TEST-6M, TEST-1Y, TEST-EXPIRED, TEST-REVOKED (replacing TEST-ALL, TEST-PDF and TEST-LIFETIME). Lifetime licenses (no end date) are still understood by the app but not sold.

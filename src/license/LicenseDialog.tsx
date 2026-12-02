@@ -5,6 +5,7 @@ import { api } from "@/lib/tauri";
 import { brand } from "@/config/brand";
 import { t } from "@/i18n";
 import { useLicense } from "./store";
+import { daysLeft, planName } from "./limits";
 
 const btn = "rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 const link = "text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
@@ -68,14 +69,20 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
 
         {info?.active ? (
           <div className="flex flex-col gap-3 text-sm">
-            <p>{t("license.activeFor").replace("{plan}", info.plan ?? "")}</p>
+            <p>{t("license.activeFor").replace("{plan}", planName(info.plan))}</p>
+            {daysLeft(info.expiresAt) !== null && daysLeft(info.expiresAt)! <= 7 && (
+              <p role="status" className="rounded-md bg-amber-100 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                {t("license.expiresSoon").replace("{n}", String(daysLeft(info.expiresAt)))}{" "}
+                <button type="button" onClick={() => openUrl(brand.pricingUrl)} className={link}>
+                  {t("license.renew")}
+                </button>
+              </p>
+            )}
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground">
               <dt>{t("license.key")}</dt>
               <dd className="font-mono">{info.keyHint}</dd>
-              <dt>{t("license.tools")}</dt>
-              <dd>{info.products.includes("*") ? t("license.allTools") : info.products.map((p) => t(`tools.${p}.name`)).join(", ")}</dd>
               <dt>{t("license.expires")}</dt>
-              <dd>{info.expiresAt ? new Date(info.expiresAt).toLocaleDateString() : t("license.never")}</dd>
+              <dd>{info.expiresAt ? new Date(info.expiresAt).toLocaleDateString() : "—"}</dd>
             </dl>
             <div>
               <button type="button" disabled={busy} onClick={deactivate} className={`${btn} border border-border hover:bg-muted`}>
@@ -119,7 +126,7 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div role="alert" className="text-sm text-red-600">
             {error}
             {deviceLimit && (
-              <button type="button" onClick={() => openUrl(`${brand.websiteUrl}/account/devices`)} className={`${link} ml-1`}>
+              <button type="button" onClick={() => openUrl(brand.devicesUrl)} className={`${link} ml-1`}>
                 {t("license.manageDevices")}
               </button>
             )}

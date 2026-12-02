@@ -12,6 +12,6 @@ describe("flavor", () => {
   it("single flavor has one tool and a standalone name", () => {
     expect(toolsForFlavor("pdf").map((t) => t.id)).toEqual(["pdf"]);
     expect(appNameForFlavor("pdf")).toBe("Abay PDF Toolkit");
-    expect(appNameForFlavor("suite")).toBe("Abay Tools");
+    expect(appNameForFlavor("suite")).toBe("Abay All-in-One Tools");
   });
 });

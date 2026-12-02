@@ -22,7 +22,7 @@ fn sign(json: &str) -> SignedLicense {
 fn license(products: &str, expires: Option<&str>, validate_after: Option<&str>) -> SignedLicense {
     let q = |o: Option<&str>| o.map_or("null".to_string(), |s| format!("\"{s}\""));
     sign(&format!(
-        r#"{{"key":"ABAY-8F3K-Q9XZ-2M7P","plan":"suite","products":{products},"expires_at":{},"device_id":"{DEVICE}","issued_at":"2026-11-30T10:00:00Z","validate_after":{}}}"#,
+        r#"{{"app":"allinone","key":"ABAY-8F3K-Q9XZ-2M7P","plan":"1y","products":{products},"expires_at":{},"device_id":"{DEVICE}","issued_at":"2026-11-30T10:00:00Z","validate_after":{}}}"#,
         q(expires),
         q(validate_after)
     ))
@@ -33,7 +33,7 @@ const NOW: &str = "2026-12-02T12:00:00Z";
 #[test]
 fn valid_license_verifies() {
     let d = verify(&license(r#"["*"]"#, Some("2027-11-30T00:00:00Z"), Some("2026-12-07T10:00:00Z")), &pub_b64(), DEVICE, t(NOW)).unwrap();
-    assert_eq!(d.plan, "suite");
+    assert_eq!(d.plan, "1y");
     assert_eq!(d.expires_at, Some(t("2027-11-30T00:00:00Z")));
 }
 
@@ -49,6 +49,12 @@ fn tampering_wrong_device_and_expiry_are_rejected() {
     assert_eq!(verify(&license(r#"["*"]"#, Some("2026-12-01T00:00:00Z"), None), &pub_b64(), DEVICE, t(NOW)), Err(LicenseError::Expired));
     let junk = SignedLicense { license: "x".into(), signature: "not base64!".into() };
     assert_eq!(verify(&junk, &pub_b64(), DEVICE, t(NOW)), Err(LicenseError::BadSignature));
+}
+
+#[test]
+fn license_for_another_abay_product_is_rejected() {
+    let other = sign(r#"{"app":"otherapp","key":"X","plan":"1y","products":["*"],"expires_at":null,"device_id":"dev-123","issued_at":"2026-11-30T10:00:00Z","validate_after":null}"#);
+    assert_eq!(verify(&other, &pub_b64(), DEVICE, t(NOW)), Err(LicenseError::WrongApp));
 }
 
 #[test]
@@ -112,6 +118,7 @@ fn key_masking() {
 fn mock_server_signature_verifies_with_dev_key() {
     let s: SignedLicense = serde_json::from_str(include_str!("mock_signed_fixture.json")).unwrap();
     let d = verify(&s, public_key::DEV_PUBLIC_KEY, "fixture-device", t(NOW)).unwrap();
-    assert_eq!((d.plan.as_str(), d.products.as_slice()), ("pdf", ["pdf".to_string()].as_slice()));
+    assert_eq!((d.app.as_str(), d.plan.as_str(), d.products.as_slice()), ("allinone", "3m", ["*".to_string()].as_slice()));
+    assert!(ToolId::ALL.iter().all(|tool| unlocks(&d, *tool)), "one subscription unlocks every tool");
     assert_eq!(verify(&s, public_key::DEV_PUBLIC_KEY, "someone-else", t(NOW)), Err(LicenseError::WrongDevice));
 }

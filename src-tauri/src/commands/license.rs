@@ -67,15 +67,24 @@ pub async fn deactivate_license(app: AppHandle) -> AppResult<LicenseInfo> {
 pub fn start(app: &AppHandle) {
     let m = app.state::<LicenseManager>();
     let Some(signed) = store::load() else { return refresh(app) };
-    let Ok(data) = m.apply(&signed, Utc::now()) else { return refresh(app) };
+    let applied = m.apply(&signed, Utc::now());
     refresh(app);
-    if license::validation(&data, Utc::now()) == Validation::NotNeeded || api::check_base_url(api_base()).is_err() {
+    let key = match &applied {
+        Ok(data) if license::validation(data, Utc::now()) != Validation::NotNeeded => data.key.clone(),
+        // Expired: the customer may have renewed on the website; the server sends the new date.
+        Err(license::LicenseError::Expired) => match serde_json::from_str::<license::LicenseData>(&signed.license) {
+            Ok(d) => d.key,
+            Err(_) => return,
+        },
+        _ => return,
+    };
+    if api::check_base_url(api_base()).is_err() {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let m = app.state::<LicenseManager>();
-        match api::validate(api_base(), &data.key, m.device_id()).await {
+        match api::validate(api_base(), &key, m.device_id()).await {
             Ok(fresh) => {
                 if m.apply(&fresh, Utc::now()).is_ok() {
                     let _ = store::save(&fresh);

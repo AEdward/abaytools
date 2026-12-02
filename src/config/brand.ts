@@ -1,9 +1,11 @@
 // Single source of truth for naming, colors and URLs. Rename here (+ src-tauri/tauri.conf.json).
 export const brand = {
-  name: "Abay Tools",
+  name: "Abay All-in-One Tools",
   shortName: "Abay",
   websiteUrl: "https://abaytools.com",
-  pricingUrl: "https://abaytools.com/pricing",
+  productUrl: "https://abaytools.com/all-in-one",
+  pricingUrl: "https://abaytools.com/all-in-one/pricing",
+  devicesUrl: "https://abaytools.com/account/devices",
   licenseApiUrl: import.meta.env.DEV ? "http://localhost:8787" : "https://abaytools.com",
   colors: { primary: "#1f6feb", primaryForeground: "#ffffff" },
 } as const;

@@ -263,17 +263,14 @@
   "license": {
     "title": "License",
     "close": "Close",
-    "freeIntro": "You are using the free version. Enter your license key to unlock everything you bought.",
+    "freeIntro": "You are using the free version. One subscription (1, 3, 6 or 12 months) unlocks every tool. Enter your license key to activate it.",
     "enterKey": "License key",
     "activate": "Activate",
     "activating": "Activating…",
     "buy": "Buy a license",
-    "activeFor": "Your {plan} license is active on this computer.",
+    "activeFor": "Your {plan} subscription is active on this computer. It unlocks every tool.",
     "key": "Key",
-    "tools": "Tools",
-    "allTools": "All tools",
-    "expires": "Renews or expires",
-    "never": "Never (lifetime)",
+    "expires": "Valid until",
     "deactivate": "Deactivate this computer",
     "deactivateHint": "Frees this computer's slot so you can use the key on another one.",
     "manageDevices": "Manage devices on the website",
@@ -285,7 +282,15 @@
     "upgrade": "Upgrade",
     "tooManyFiles": "The free version converts up to {n} files at a time. Remove some files or upgrade.",
     "presetLocked": "Platform presets are part of the paid version",
-    "locked": "Locked"
+    "locked": "Locked",
+    "plans": {
+      "1m": "1-month",
+      "3m": "3-month",
+      "6m": "6-month",
+      "1y": "1-year"
+    },
+    "expiresSoon": "Your subscription ends in {n} days. Renew on the website to keep everything unlocked; the app picks up the renewal automatically.",
+    "renew": "Renew"
   },
   "recorder": {
     "unsupported": "Screen recording is not available on this system yet. You can still edit existing videos.",

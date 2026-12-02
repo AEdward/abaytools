@@ -25,9 +25,11 @@ pub struct SignedLicense {
 /// Field names match the server contract (snake_case JSON).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LicenseData {
+    /// Which Abay product this license is for. Must be [`APP_ID`].
+    pub app: String,
     pub key: String,
     pub plan: String,
-    /// `"*"` = every tool; otherwise tool ids ("pdf", "video", ...).
+    /// `"*"` = every tool (all current plans); tool ids are still understood.
     pub products: Vec<String>,
     /// None = lifetime license.
     pub expires_at: Option<DateTime<Utc>>,
@@ -37,8 +39,14 @@ pub struct LicenseData {
     pub validate_after: Option<DateTime<Utc>>,
 }
 
+/// This app's id in licenses. abaytools.com sells several products; a key for another one
+/// must not unlock this app.
+pub const APP_ID: &str = "allinone";
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LicenseError {
+    #[error("this license is for a different Abay product")]
+    WrongApp,
     #[error("the license data is damaged")]
     Malformed,
     #[error("the license signature is not valid")]
@@ -61,6 +69,9 @@ pub fn verify(s: &SignedLicense, public_key: &str, device_id: &str, now: DateTim
     let sig = Signature::from_slice(&sig_bytes).map_err(|_| LicenseError::BadSignature)?;
     key.verify_strict(s.license.as_bytes(), &sig).map_err(|_| LicenseError::BadSignature)?;
     let data: LicenseData = serde_json::from_str(&s.license).map_err(|_| LicenseError::Malformed)?;
+    if data.app != APP_ID {
+        return Err(LicenseError::WrongApp);
+    }
     if data.device_id != device_id {
         return Err(LicenseError::WrongDevice);
     }

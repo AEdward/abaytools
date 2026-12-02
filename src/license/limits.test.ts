@@ -16,3 +16,14 @@ describe("license limits (UI mirror)", () => {
     expect(isLimitError("File not found: x")).toBe(false);
   });
 });
+
+describe("subscription plans", () => {
+  it("names plans and counts days left", async () => {
+    const { planName, daysLeft } = await import("./limits");
+    expect(planName("3m")).toBe("3-month");
+    expect(planName("custom")).toBe("custom");
+    expect(daysLeft("2026-12-10T00:00:00Z", new Date("2026-12-03T00:00:00Z"))).toBe(7);
+    expect(daysLeft("2026-12-01T00:00:00Z", new Date("2026-12-03T00:00:00Z"))).toBe(0);
+    expect(daysLeft(null)).toBeNull();
+  });
+});
