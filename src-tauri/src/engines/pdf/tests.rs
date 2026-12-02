@@ -1,5 +1,6 @@
 //! Real qpdf + PDFium runs on PDFs we generate. `cargo test --features integration`.
 use super::*;
+use crate::license::Limits;
 use crate::engines::pdf_write::{write_pdf, PdfPage};
 use serde_json::json;
 
@@ -32,7 +33,7 @@ fn opts(v: serde_json::Value) -> PdfOptions {
 }
 
 async fn go(inputs: &[PathBuf], dir: &Path, v: serde_json::Value) -> AppResult<Vec<PathBuf>> {
-    run(inputs, dir, &opts(v), &|_| {}, || false).await
+    run(inputs, dir, &opts(v), &Limits::paid(), &|_| {}, || false).await
 }
 
 #[tokio::test]

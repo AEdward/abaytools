@@ -6,6 +6,7 @@ use super::qpdf::{self, ImageFormat, PdfOptions};
 use super::sidecar::{self, ENGINE_TIMEOUT};
 use crate::engines::image::{self as img_engine, ImageOptions};
 use crate::error::{AppError, AppResult};
+use crate::license::Limits;
 use crate::fs_utils::{stem_of, write_output, TempOutput, WorkDir};
 use base64::Engine as _;
 use pdfium_render::prelude::*;
@@ -108,11 +109,17 @@ fn render_pages(input: &Path, dir: &Path, dpi: u32, progress: &dyn Fn(f32), canc
 }
 
 /// OCR: PDF pages (or one image) -> Tesseract per page -> qpdf joins -> "<name> (searchable).pdf".
-async fn ocr(input: &Path, out_dir: &Path, langs: &[ocr::OcrLang], also_text: bool, progress: &(dyn Fn(f32) + Sync), cancelled: impl Fn() -> bool + Send + Sync + 'static) -> AppResult<Vec<PathBuf>> {
+async fn ocr(input: &Path, out_dir: &Path, langs: &[ocr::OcrLang], also_text: bool, max_pages: Option<u32>, progress: &(dyn Fn(f32) + Sync), cancelled: impl Fn() -> bool + Send + Sync + 'static) -> AppResult<Vec<PathBuf>> {
     let tessdata = ocr::tessdata_dir(langs)?;
     let stem = stem_of(input);
     let work = WorkDir::new()?;
     let is_pdf = input.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if let (true, Some(max)) = (is_pdf, max_pages) {
+        let n = page_count(input).await?;
+        if n > max {
+            return Err(AppError::Limit(format!("the free version reads up to {max} pages per run; this PDF has {n}")));
+        }
+    }
     let images = if is_pdf {
         let (src, dir) = (input.to_path_buf(), work.path().to_path_buf());
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<f32>();
@@ -188,6 +195,7 @@ pub async fn run(
     inputs: &[PathBuf],
     out_dir: &Path,
     opts: &PdfOptions,
+    limits: &Limits,
     progress: &(dyn Fn(f32) + Sync),
     cancelled: impl Fn() -> bool + Send + Sync + 'static,
 ) -> AppResult<Vec<PathBuf>> {
@@ -221,7 +229,7 @@ pub async fn run(
             run_qpdf_argfile(&args).await?;
             vec![tmp.persist(out_dir, &name, "pdf")?]
         }
-        PdfOptions::Ocr { languages, also_text } => return ocr(first, out_dir, languages, *also_text, progress, cancelled).await.inspect(|_| progress(1.0)),
+        PdfOptions::Ocr { languages, also_text } => return ocr(first, out_dir, languages, *also_text, limits.ocr_pages, progress, cancelled).await.inspect(|_| progress(1.0)),
         PdfOptions::ToImages { format, dpi } => {
             let (input, dir, format, dpi) = (first.clone(), out_dir.to_path_buf(), *format, *dpi);
             // Rendering is blocking; progress comes back over a channel.

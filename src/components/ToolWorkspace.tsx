@@ -8,6 +8,11 @@ import { FileList } from "./FileList";
 import { OutputFolderPicker, useOutputDir } from "./OutputFolderPicker";
 import { JobRow } from "./JobRow";
 import { t } from "@/i18n";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { brand } from "@/config/brand";
+import { UpgradeBanner } from "@/license/UpgradeBanner";
+import { useLimits } from "@/license/store";
+import { batchProblem, isLimitError } from "@/license/limits";
 
 /** Keeps paths whose extension is in `accept` (case-insensitive). No `accept` = keep all. */
 export function filterByExt(paths: string[], accept?: string[]): { kept: string[]; skipped: number } {
@@ -59,6 +64,8 @@ export function ToolWorkspace({
   useEffect(() => onFilesChange?.(files), [files, onFilesChange]);
   const recursive = useSettings((s) => s.recursiveFolders);
   const outputDir = useOutputDir();
+  const limits = useLimits(tool);
+  const overLimit = batchProblem(limits, files.length);
   const allJobs = useJobs((s) => s.jobs);
   const jobs = Object.values(allJobs).filter((j) => j.tool === tool);
   const active = jobs.some((j) => !isFinished(j.status));
@@ -70,7 +77,7 @@ export function ToolWorkspace({
   };
 
   const start = async () => {
-    if (!outputDir || files.length === 0 || !canStart) return;
+    if (!outputDir || files.length === 0 || !canStart || overLimit) return;
     setError(null);
     try {
       await api.enqueueJobs(tool, files, options, outputDir);
@@ -83,6 +90,7 @@ export function ToolWorkspace({
 
   return (
     <div className="flex flex-col gap-4">
+      <UpgradeBanner tool={tool} />
       <DropZone onPaths={addPaths} compact={files.length > 0} />
       {skipped > 0 && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -94,15 +102,28 @@ export function ToolWorkspace({
       />
       {children}
       <OutputFolderPicker />
+      {overLimit && (
+        <p role="alert" className="text-sm text-red-600">
+          {t(overLimit.key).replace("{n}", String(overLimit.n))}{" "}
+          <button type="button" onClick={() => openUrl(brand.pricingUrl)} className="font-medium text-primary hover:underline">
+            {t("license.upgrade")}
+          </button>
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
+          {isLimitError(error) && (
+            <button type="button" onClick={() => openUrl(brand.pricingUrl)} className="ml-1 font-medium text-primary hover:underline">
+              {t("license.upgrade")}
+            </button>
+          )}
         </p>
       )}
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={files.length === 0 || !outputDir || !canStart}
+          disabled={files.length === 0 || !outputDir || !canStart || !!overLimit}
           onClick={start}
           className="rounded-md bg-primary px-5 py-2 font-medium text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >

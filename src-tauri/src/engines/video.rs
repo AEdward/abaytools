@@ -4,6 +4,7 @@
 use super::ffmpeg::{self, EncodeEnv, H264Encoder, MediaInfo, VideoOptions};
 use super::sidecar;
 use crate::error::{AppError, AppResult};
+use crate::license::Limits;
 use crate::fs_utils::{stem_of, TempOutput};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -56,7 +57,7 @@ pub async fn run_ffmpeg(args: &[String], duration: Option<f64>, progress: &(dyn 
 }
 
 /// Converts one input. Hardware H.264 failures (driver quirks, odd sizes) retry once in software.
-pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
+pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, limits: &Limits, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
     let info = probe(input).await?;
     if opts.format.is_audio_only() && info.audio.is_none() {
         return Err(AppError::Unsupported("this file has no audio track".into()));
@@ -68,7 +69,8 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, progr
     let stem = stem_of(input);
     let tmp = TempOutput::new(output_dir, &stem);
 
-    let mut enc = if opts.format.uses_h264() { h264_encoder().await } else { H264Encoder::OpenH264 };
+    // Hardware encoding is a paid feature (spec §7.3).
+    let mut enc = if opts.format.uses_h264() && limits.hardware_encoding { h264_encoder().await } else { H264Encoder::OpenH264 };
     loop {
         let args = ffmpeg::build_convert_args(input, tmp.path(), opts, &EncodeEnv { h264: enc, info: &info });
         match run_ffmpeg(&args, duration, progress).await {

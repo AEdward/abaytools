@@ -4,18 +4,36 @@ import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useJobEventsBridge } from "@/store/useJobEventsBridge";
+import { useState } from "react";
+import { useLicense, useLicenseBridge } from "@/license/store";
+import { LicenseDialog } from "@/license/LicenseDialog";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
 export default function App() {
   useJobEventsBridge();
+  useLicenseBridge();
+  const [licenseOpen, setLicenseOpen] = useState(false);
+  const info = useLicense((s) => s.info);
+  const active = !!info?.active;
   return (
     <HashRouter>
       <div className="flex h-screen flex-col bg-background text-foreground">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
           <span className="font-semibold">{appNameForFlavor(FLAVOR)}</span>
           <div className="flex items-center gap-3">
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">{t("app.free")}</span>
+            <button
+              type="button"
+              onClick={() => setLicenseOpen(true)}
+              className={cn(
+                "rounded-full px-2.5 py-0.5 text-xs",
+                active ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70",
+                info?.problem && "ring-2 ring-amber-500",
+                focusRing,
+              )}
+            >
+              {active ? t("app.active").replace("{name}", appNameForFlavor(FLAVOR)) : t("app.free")}
+            </button>
             <button aria-label={t("app.settings")} className={cn("rounded-md p-1.5 hover:bg-muted", focusRing)}>
               <Settings className="size-4" />
             </button>
@@ -52,6 +70,7 @@ export default function App() {
           </main>
         </div>
       </div>
+      <LicenseDialog open={licenseOpen} onClose={() => setLicenseOpen(false)} />
     </HashRouter>
   );
 }

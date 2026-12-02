@@ -105,3 +105,36 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - Output is `<name> (searchable).pdf`, plus `<name> (text).txt` when "Also save the text" is ticked.
   - Languages default to English + Amharic; at least one is required.
 - **2026-12-02: The OCR integration test draws its own text** (English in Arial, Amharic in Ebrima, Windows fonts) with ffmpeg `drawtext`, then checks both the `.txt` output and the text layer read back from the PDF by PDFium. It needs Windows fonts and the integration feature.
+
+## Phase 7 — Licensing
+
+- **2026-12-02: Dev signing key is committed; production key comes from the build environment.**
+  - `mock-license-server/dev-private-key.pem` and its public half (`DEV_PUBLIC_KEY` in `src-tauri/src/license/public_key.rs`) are committed so every developer and CI run agree without a first-run step (the spec had the mock server generate a key on first run).
+  - Release builds embed `ABAY_LICENSE_PUBLIC_KEY`; without it, build.rs prints a warning that the build trusts the dev key.
+  - The API base URL works the same way: `ABAY_LICENSE_API` sets it, and debug builds default to `http://localhost:8787`.
+  - The HTTP client refuses plain `http://` except for localhost.
+- **2026-12-02: Crates:**
+  - `ed25519-dalek` 2 (`verify_strict` over the exact signed string, never re-serialized).
+  - `keyring` 3 (Windows Credential Manager / macOS Keychain).
+  - `reqwest` 0.12 with rustls (no OpenSSL to ship).
+  - `machine-uid` + SHA-256 with an app salt for `device_id`, so the raw machine id never leaves the PC.
+
+  The newer majors (ed25519-dalek 3, keyring 4) changed their APIs and are not needed.
+- **2026-12-02: License JSON uses snake_case field names, exactly as in spec §7.1.** A real license signed by the mock server is a committed test fixture, which proves Node and Rust agree on bytes, encoding and key.
+- **2026-12-02: Offline grace:**
+  - Subscriptions keep paid limits until `validate_after + 14 days`; after that, paid features pause (with a message) until a validation succeeds. Lifetime licenses never validate.
+  - Validation runs in the background at startup when due.
+  - Server answers: "expired", "revoked" or "invalid key" remove the stored license; an offline failure keeps it (the grace period covers it).
+- **2026-12-02: Deactivate calls the server first.** If the server can't be reached, the license is kept, so the device slot is never lost on our side while the server still counts it.
+- **2026-12-02: Limits are decided in Rust at enqueue time:**
+  - `enqueue_jobs` checks the file count and size against `Limits` and hands the limits to the tool's runner.
+  - Runners apply hardware encoding (video, compressor), the watermark (compressor) and the OCR page cap (PDF).
+  - Parallel jobs follow the license (`JobQueue::set_max_parallel`): paid = CPUs/2, between 1 and 4. Lowering it never interrupts running jobs.
+  - A license for one tool (e.g. `TEST-PDF`) gives paid limits to that tool only; parallelism is paid if any tool is unlocked.
+- **2026-12-02: "Per batch" = one Start press.** The free version allows 3 files per Start, max 200 MB each. Over the limit, Start is disabled with an Upgrade link in the UI, and the backend refuses with `AppError::Limit` ("Free version limit: …"), which the UI recognises to show Upgrade.
+- **2026-12-02: Watermark:** free compressor output gets "Made with Abay Tools" in the bottom-right corner (semi-transparent, scaled to the video), drawn with an OS font (Arial / DejaVu). The recorder will use the same filter in phase 8.
+- **2026-12-02: "Advanced presets" = the compressor's platform presets** (Telegram, WhatsApp, …). Free users see them with a lock that opens the pricing page. Presets only fill in settings anyone can set by hand, so this lock is UI-only by nature. The paid differences that matter (watermark, hardware encoding, limits) are enforced in Rust.
+- **2026-12-02: The license dialog opens from the header chip** ("Free" / "Abay Tools – active"); it moves into Settings in phase 9. It is a native `<dialog>` (focus trap and Esc handling built in).
+- **2026-12-02: Mock server** (`mock-license-server/`, Express 5):
+  - Test keys: TEST-ALL, TEST-PDF, TEST-LIFETIME, TEST-EXPIRED, TEST-REVOKED; 2 devices per key; device list kept in memory.
+  - `VALIDATE_AFTER_SECS` lets you test background validation without waiting 7 days.

@@ -9,6 +9,7 @@
 use super::ffmpeg::{self, H264Encoder, Level, MediaInfo};
 use super::video;
 use crate::error::{AppError, AppResult};
+use crate::license::Limits;
 use crate::fs_utils::{stem_of, TempOutput};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -142,7 +143,8 @@ fn strs(xs: &[&str]) -> Vec<String> {
 
 /// `skip_frames`: last resort for the final target-size encode; lets OpenH264 drop frames
 /// to hold the bitrate on content it cannot otherwise fit (e.g. heavy grain).
-pub fn build_compress_args(input: &Path, output: &Path, p: &CompressPlan, enc: H264Encoder, skip_frames: bool) -> Vec<String> {
+/// `watermark`: a drawtext filter added for free-version output.
+pub fn build_compress_args(input: &Path, output: &Path, p: &CompressPlan, enc: H264Encoder, skip_frames: bool, watermark: Option<&str>) -> Vec<String> {
     let mut a = strs(&["-hide_banner", "-nostdin", "-y", "-i"]);
     a.push(input.to_string_lossy().into_owned());
     a.extend(strs(&["-map", "0:v:0"]));
@@ -154,6 +156,9 @@ pub fn build_compress_args(input: &Path, output: &Path, p: &CompressPlan, enc: H
         vf.push(format!("fps={f}"));
     }
     vf.push(format!("scale={}:{}", p.width, p.height));
+    if let Some(w) = watermark {
+        vf.push(w.to_string());
+    }
     a.extend(["-vf".into(), vf.join(",")]);
     a.extend(strs(&["-c:v", enc.codec(), "-pix_fmt", enc.pix_fmt()]));
     if enc == H264Encoder::OpenH264 {
@@ -192,7 +197,9 @@ pub async fn estimate(input: &Path, o: &CompressOptions) -> AppResult<CompressPl
     plan(&video::probe(input).await?, o)
 }
 
-pub async fn compress(input: &Path, output_dir: &Path, o: &CompressOptions, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
+pub async fn compress(input: &Path, output_dir: &Path, o: &CompressOptions, limits: &Limits, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
+    let watermark = limits.watermark.then(|| ffmpeg::watermark_filter(ffmpeg::watermark_font().as_deref()));
+    let wm = watermark.as_deref();
     let info = video::probe(input).await?;
     let mut p = plan(&info, o)?;
     let stem = stem_of(input);
@@ -200,9 +207,9 @@ pub async fn compress(input: &Path, output_dir: &Path, o: &CompressOptions, prog
 
     match o.mode {
         Mode::Quality { .. } => {
-            let mut enc = video::h264_encoder().await;
+            let mut enc = if limits.hardware_encoding { video::h264_encoder().await } else { H264Encoder::OpenH264 };
             loop {
-                match video::run_ffmpeg(&build_compress_args(input, tmp.path(), &p, enc, false), info.duration, progress).await {
+                match video::run_ffmpeg(&build_compress_args(input, tmp.path(), &p, enc, false, wm), info.duration, progress).await {
                     Ok(()) => break,
                     Err(_) if enc.is_hardware() => enc = H264Encoder::OpenH264,
                     Err(e) => return Err(e),
@@ -217,7 +224,7 @@ pub async fn compress(input: &Path, output_dir: &Path, o: &CompressOptions, prog
                 // Progress: first encode fills 0..60%, later ones the rest.
                 let (from, span) = if pass == 0 { (0.0, 0.6) } else { (0.6 + 0.2 * (pass as f32 - 1.0), 0.2) };
                 let scaled = |f: f32| progress(from + span * f);
-                video::run_ffmpeg(&build_compress_args(input, tmp.path(), &p, H264Encoder::OpenH264, pass + 1 == MAX_ENCODES), info.duration, &scaled).await?;
+                video::run_ffmpeg(&build_compress_args(input, tmp.path(), &p, H264Encoder::OpenH264, pass + 1 == MAX_ENCODES, wm), info.duration, &scaled).await?;
                 let actual = std::fs::metadata(tmp.path())?.len();
                 match correct_bitrate(&p, target, actual) {
                     Some(next) if pass + 1 < MAX_ENCODES => p.video_kbps = next,

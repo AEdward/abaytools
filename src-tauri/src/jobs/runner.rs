@@ -10,6 +10,7 @@ use crate::engines::ffmpeg::VideoOptions;
 use crate::engines::image::{convert_job, ImageOptions};
 use crate::engines::video;
 use crate::error::AppError;
+use crate::license::Limits;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -44,23 +45,25 @@ pub fn image_runner() -> Runner {
 }
 
 /// Video Converter: async; ffmpeg does the work in its own process.
-pub fn video_runner() -> Runner {
-    Arc::new(|ctx: JobCtx| {
+pub fn video_runner(limits: Limits) -> Runner {
+    Arc::new(move |ctx: JobCtx| {
+        let limits = limits.clone();
         Box::pin(async move {
             let opts = VideoOptions::from_json(&ctx.job.options)?;
             let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
-            video::convert(input, &ctx.job.output_dir, &opts, &|p| ctx.progress(p)).await
+            video::convert(input, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p)).await
         })
     })
 }
 
 /// Video Compressor: async, ffmpeg in its own process.
-pub fn compress_runner() -> Runner {
-    Arc::new(|ctx: JobCtx| {
+pub fn compress_runner(limits: Limits) -> Runner {
+    Arc::new(move |ctx: JobCtx| {
+        let limits = limits.clone();
         Box::pin(async move {
             let opts = CompressOptions::from_json(&ctx.job.options)?;
             let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
-            compress::compress(input, &ctx.job.output_dir, &opts, &|p| ctx.progress(p)).await
+            compress::compress(input, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p)).await
         })
     })
 }
@@ -77,23 +80,25 @@ pub fn docs_runner() -> Runner {
 }
 
 /// PDF Toolkit: qpdf in its own process, PDFium/image work on the blocking pool.
-pub fn pdf_runner() -> Runner {
-    Arc::new(|ctx: JobCtx| {
+pub fn pdf_runner(limits: Limits) -> Runner {
+    Arc::new(move |ctx: JobCtx| {
+        let limits = limits.clone();
         Box::pin(async move {
             let opts = PdfOptions::from_json(&ctx.job.options)?;
             let cancel = ctx.cancel.clone();
-            pdf::run(&ctx.job.inputs, &ctx.job.output_dir, &opts, &|p| ctx.progress(p), move || cancel.is_cancelled()).await
+            pdf::run(&ctx.job.inputs, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p), move || cancel.is_cancelled()).await
         })
     })
 }
 
-pub fn runner_for(tool: ToolId) -> Runner {
+/// The runner for `tool`, carrying the license limits that apply to this batch.
+pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
-        ToolId::Video => video_runner(),
-        ToolId::Compress => compress_runner(),
+        ToolId::Video => video_runner(limits),
+        ToolId::Compress => compress_runner(limits),
         ToolId::Docs => docs_runner(),
-        ToolId::Pdf => pdf_runner(),
+        ToolId::Pdf => pdf_runner(limits),
         // Replaced by real engines in phase 8.
         ToolId::Recorder => {
             demo_runner(Duration::from_millis(250))

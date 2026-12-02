@@ -2,7 +2,8 @@
   "app": {
     "free": "Free",
     "settings": "Settings",
-    "getAllTools": "Get all tools"
+    "getAllTools": "Get all tools",
+    "active": "{name} – active"
   },
   "placeholder": {
     "demo": "Preview: this tool runs a demo job that only shows progress. Real conversion comes in a later update."
@@ -258,6 +259,33 @@
     "ocrAlsoText": "Also save the text (.txt)",
     "ocrNote": "Works on scanned PDFs and photos of documents. Pages are read at 300 DPI, so large files take a while.",
     "ocrNoLang": "Choose at least one language."
+  },
+  "license": {
+    "title": "License",
+    "close": "Close",
+    "freeIntro": "You are using the free version. Enter your license key to unlock everything you bought.",
+    "enterKey": "License key",
+    "activate": "Activate",
+    "activating": "Activating…",
+    "buy": "Buy a license",
+    "activeFor": "Your {plan} license is active on this computer.",
+    "key": "Key",
+    "tools": "Tools",
+    "allTools": "All tools",
+    "expires": "Renews or expires",
+    "never": "Never (lifetime)",
+    "deactivate": "Deactivate this computer",
+    "deactivateHint": "Frees this computer's slot so you can use the key on another one.",
+    "manageDevices": "Manage devices on the website",
+    "freeVersion": "Free version:",
+    "limitFiles": "up to {n} files at a time",
+    "limitSize": "files up to {n} MB",
+    "limitWatermark": "watermark on videos",
+    "limitOcr": "OCR up to {n} pages",
+    "upgrade": "Upgrade",
+    "tooManyFiles": "The free version converts up to {n} files at a time. Remove some files or upgrade.",
+    "presetLocked": "Platform presets are part of the paid version",
+    "locked": "Locked"
   },
   "tools": {
     "video": {

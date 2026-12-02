@@ -5,6 +5,7 @@ mod engines;
 mod error;
 mod fs_utils;
 mod jobs;
+mod license;
 
 use jobs::{Emit, JobEvent, JobQueue};
 use std::sync::Arc;
@@ -31,6 +32,8 @@ pub fn run() {
                 let _ = handle.emit(name, event);
             });
             app.manage(JobQueue::new(FREE_MAX_PARALLEL, emit));
+            app.manage(license::LicenseManager::new(license::device_id()));
+            commands::license::start(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -45,6 +48,9 @@ pub fn run() {
             commands::detect_libreoffice,
             commands::pdf_thumbnails,
             commands::file_size,
+            commands::license::license_info,
+            commands::license::activate_license,
+            commands::license::deactivate_license,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

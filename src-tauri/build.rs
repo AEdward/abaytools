@@ -1,5 +1,10 @@
 fn main() {
     // Sidecars are named `<name>-<target-triple>`; engines/sidecar.rs needs the triple at runtime.
     println!("cargo:rustc-env=ABAY_TARGET_TRIPLE={}", std::env::var("TARGET").unwrap());
+    // Release builds must embed the production license key (see src/license/public_key.rs).
+    println!("cargo:rerun-if-env-changed=ABAY_LICENSE_PUBLIC_KEY");
+    if std::env::var("PROFILE").as_deref() == Ok("release") && std::env::var("ABAY_LICENSE_PUBLIC_KEY").is_err() {
+        println!("cargo:warning=ABAY_LICENSE_PUBLIC_KEY is not set: this release build trusts the mock server DEV key. Do not ship it.");
+    }
     tauri_build::build()
 }

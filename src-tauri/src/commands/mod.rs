@@ -1,4 +1,6 @@
-//! `#[tauri::command]` functions. Grouped by area; tool-specific ones come later.
+//! `#[tauri::command]` functions. Grouped by area.
+
+pub mod license;
 
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::docs::{self, DocOptions};
@@ -10,6 +12,7 @@ use crate::engines::video;
 use crate::error::AppResult;
 use crate::fs_utils;
 use crate::jobs::{runner::runner_for, Job, JobQueue, ToolId};
+use crate::license::LicenseManager;
 use std::path::PathBuf;
 use tauri::State;
 use uuid::Uuid;
@@ -17,6 +20,7 @@ use uuid::Uuid;
 #[tauri::command]
 pub fn enqueue_jobs(
     queue: State<'_, JobQueue>,
+    licenses: State<'_, LicenseManager>,
     tool: ToolId,
     inputs: Vec<PathBuf>,
     options: serde_json::Value,
@@ -26,6 +30,10 @@ pub fn enqueue_jobs(
         fs_utils::validate_input(input)?;
     }
     fs_utils::ensure_output_dir(&output_dir)?;
+    // Free-version limits are enforced here, not in the UI (spec §7.3).
+    let limits = licenses.limits_for(tool, chrono::Utc::now());
+    let sizes = inputs.iter().map(|p| std::fs::metadata(p).map(|m| m.len())).collect::<Result<Vec<_>, _>>()?;
+    limits.check_batch(&sizes)?;
     // Validate tool options up front so bad options fail the request, not every job.
     let combine = match tool {
         ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
@@ -44,7 +52,7 @@ pub fn enqueue_jobs(
         ToolId::Pdf => PdfOptions::from_json(&options)?.combines_inputs(),
         _ => false,
     };
-    let runner = runner_for(tool);
+    let runner = runner_for(tool, limits);
     Ok(if combine && !inputs.is_empty() {
         vec![queue.enqueue_one(tool, inputs, output_dir, options, runner)]
     } else {

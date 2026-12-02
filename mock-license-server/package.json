@@ -1,0 +1,8 @@
+{
+  "name": "abay-mock-license-server",
+  "private": true,
+  "type": "module",
+  "description": "DEV ONLY mock of the Abay Tools license API (spec §7.4)",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^5.1.0" }
+}

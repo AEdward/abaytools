@@ -27,6 +27,22 @@ pub enum ToolId {
     Recorder,
 }
 
+impl ToolId {
+    pub const ALL: [ToolId; 6] = [Self::Video, Self::Image, Self::Docs, Self::Pdf, Self::Compress, Self::Recorder];
+
+    /// The id used in licenses and the UI ("video", "pdf", ...).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Image => "image",
+            Self::Docs => "docs",
+            Self::Pdf => "pdf",
+            Self::Compress => "compress",
+            Self::Recorder => "recorder",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum JobStatus {
@@ -71,6 +87,8 @@ pub type Runner = Arc<dyn Fn(JobCtx) -> JobFuture + Send + Sync>;
 struct Inner {
     jobs: Mutex<HashMap<Uuid, (Job, CancellationToken)>>,
     permits: Arc<Semaphore>,
+    /// Current permit total, so it can be raised or lowered when the license changes.
+    max_parallel: Mutex<usize>,
     emit: Emit,
 }
 
@@ -113,9 +131,32 @@ impl JobQueue {
             inner: Arc::new(Inner {
                 jobs: Mutex::new(HashMap::new()),
                 permits: Arc::new(Semaphore::new(max_parallel.max(1))),
+                max_parallel: Mutex::new(max_parallel.max(1)),
                 emit,
             }),
         }
+    }
+
+    /// Changes how many jobs run at once (free: 1, paid: up to 4). Running jobs are not
+    /// interrupted; when lowering, the extra permits are retired as jobs finish.
+    pub fn set_max_parallel(&self, n: usize) {
+        let n = n.max(1);
+        let mut cur = self.inner.max_parallel.lock().unwrap();
+        if n > *cur {
+            self.inner.permits.add_permits(n - *cur);
+        } else if n < *cur {
+            let (permits, retire) = (self.inner.permits.clone(), (*cur - n) as u32);
+            tauri::async_runtime::spawn(async move {
+                if let Ok(p) = permits.acquire_many_owned(retire).await {
+                    p.forget();
+                }
+            });
+        }
+        *cur = n;
+    }
+
+    pub fn max_parallel(&self) -> usize {
+        *self.inner.max_parallel.lock().unwrap()
     }
 
     /// One job per input file. Returns the new job ids in input order.

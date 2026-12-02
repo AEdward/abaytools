@@ -64,3 +64,14 @@ async fn runner_error_marks_job_failed() {
     let id = q.enqueue(ToolId::Pdf, vec!["x".into()], "out".into(), serde_json::json!({}), failing)[0];
     assert_eq!(wait_finished(&q, id).await, JobStatus::Failed { error: "boom".into() });
 }
+
+/// Paid licenses raise parallelism; deactivating lowers it again (spec §7.3).
+#[tokio::test(flavor = "multi_thread")]
+async fn max_parallel_follows_the_license() {
+    let (q, _) = queue(1);
+    assert_eq!(q.max_parallel(), 1);
+    q.set_max_parallel(4);
+    assert_eq!(q.max_parallel(), 4);
+    q.set_max_parallel(0);
+    assert_eq!(q.max_parallel(), 1, "never below 1");
+}

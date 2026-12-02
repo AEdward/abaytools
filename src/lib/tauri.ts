@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { ToolId } from "@/tools/registry";
+import type { LicenseInfo } from "@/license/limits";
 
 export type JobStatus =
   | { state: "queued" }
@@ -57,6 +58,9 @@ export const api = {
   },
   pdfThumbnails: (path: string, width: number) => invoke<string[]>("pdf_thumbnails", { path, width }),
   fileSize: (path: string) => invoke<number>("file_size", { path }),
+  licenseInfo: () => invoke<LicenseInfo>("license_info"),
+  activateLicense: (key: string) => invoke<LicenseInfo>("activate_license", { key }),
+  deactivateLicense: () => invoke<LicenseInfo>("deactivate_license"),
   estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {

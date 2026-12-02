@@ -1,5 +1,6 @@
 //! Real ffmpeg runs on tiny generated clips. `cargo test --features integration`.
 use super::*;
+use crate::license::Limits;
 use serde_json::json;
 use std::sync::Mutex;
 
@@ -33,7 +34,7 @@ async fn mp4_to_mp3_with_progress() {
     let d = tempfile::tempdir().unwrap();
     let src = make_clip(d.path(), "clip.mp4", "mp4").await;
     let seen = Mutex::new(Vec::new());
-    let outs = convert(&src, d.path(), &opts(json!({ "format": "mp3" })), &|p| seen.lock().unwrap().push(p)).await.unwrap();
+    let outs = convert(&src, d.path(), &opts(json!({ "format": "mp3" })), &Limits::paid(), &|p| seen.lock().unwrap().push(p)).await.unwrap();
     assert_eq!(outs, vec![d.path().join("clip.mp3")]);
     let info = probe(&outs[0]).await.unwrap();
     assert!(info.video.is_none() && info.audio.unwrap().codec == "mp3");
@@ -48,7 +49,7 @@ async fn mkv_to_mp4_and_trim() {
     let d = tempfile::tempdir().unwrap();
     let src = make_clip(d.path(), "clip.mkv", "matroska").await;
     let o = opts(json!({ "format": "mp4", "resolution": "1080", "trim": { "start": 1, "end": 2.5 } }));
-    let outs = convert(&src, d.path(), &o, &|_| {}).await.unwrap();
+    let outs = convert(&src, d.path(), &o, &Limits::paid(), &|_| {}).await.unwrap();
     let info = probe(&outs[0]).await.unwrap();
     let v = info.video.unwrap();
     assert_eq!((v.codec.as_str(), v.width, v.height), ("h264", 320, 240), "never upscaled");
@@ -56,7 +57,7 @@ async fn mkv_to_mp4_and_trim() {
     let dur = info.duration.unwrap();
     assert!((dur - 1.5).abs() < 0.15, "trimmed to 1.5 s, got {dur}");
     // The source is never overwritten: a second run gets "clip (1).mp4".
-    let again = convert(&src, d.path(), &o, &|_| {}).await.unwrap();
+    let again = convert(&src, d.path(), &o, &Limits::paid(), &|_| {}).await.unwrap();
     assert_eq!(again[0], d.path().join("clip (1).mp4"));
 }
 
@@ -65,11 +66,11 @@ async fn webm_gif_and_audio_only_source() {
     let d = tempfile::tempdir().unwrap();
     let src = make_clip(d.path(), "clip.mp4", "mp4").await;
     for fmt in ["webm", "gif", "wav"] {
-        let out = convert(&src, d.path(), &opts(json!({ "format": fmt })), &|_| {}).await.unwrap();
+        let out = convert(&src, d.path(), &opts(json!({ "format": fmt })), &Limits::paid(), &|_| {}).await.unwrap();
         assert!(std::fs::metadata(&out[0]).unwrap().len() > 0, "{fmt}");
     }
     let wav = d.path().join("clip.wav");
-    let err = convert(&wav, d.path(), &opts(json!({ "format": "mp4" })), &|_| {}).await.unwrap_err();
+    let err = convert(&wav, d.path(), &opts(json!({ "format": "mp4" })), &Limits::paid(), &|_| {}).await.unwrap_err();
     assert!(matches!(err, AppError::Unsupported(_)));
 }
 
@@ -79,7 +80,7 @@ async fn cancel_kills_ffmpeg_and_leaves_no_file() {
     let src = make_clip(d.path(), "clip.mp4", "mp4").await;
     let o = opts(json!({ "format": "webm", "quality": { "mode": "quality", "level": "high" } }));
     // Dropping the future is what job cancellation does.
-    let r = tokio::time::timeout(Duration::from_millis(300), convert(&src, d.path(), &o, &|_| {})).await;
+    let r = tokio::time::timeout(Duration::from_millis(300), convert(&src, d.path(), &o, &Limits::paid(), &|_| {})).await;
     assert!(r.is_err(), "should still be running");
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert!(no_temp_left(d.path()));
@@ -91,5 +92,5 @@ async fn damaged_input_is_unsupported() {
     let d = tempfile::tempdir().unwrap();
     let junk = d.path().join("junk.mp4");
     std::fs::write(&junk, b"not a video").unwrap();
-    assert!(matches!(convert(&junk, d.path(), &opts(json!({ "format": "mp3" })), &|_| {}).await, Err(AppError::Unsupported(_))));
+    assert!(matches!(convert(&junk, d.path(), &opts(json!({ "format": "mp3" })), &Limits::paid(), &|_| {}).await, Err(AppError::Unsupported(_))));
 }

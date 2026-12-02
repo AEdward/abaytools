@@ -484,6 +484,28 @@ fn audio_codec_args(f: OutFormat, kbps: u32) -> Vec<String> {
     a
 }
 
+// ---------- free-version watermark ----------
+
+/// Text drawn on free-version video output (spec §7.3).
+pub const WATERMARK_TEXT: &str = "Made with Abay Tools";
+
+/// A font ffmpeg can draw with, from the OS (nothing is bundled).
+pub fn watermark_font() -> Option<std::path::PathBuf> {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(win) = std::env::var_os("WINDIR") {
+        candidates.push(std::path::PathBuf::from(win).join("Fonts").join("arial.ttf"));
+    }
+    candidates.extend(["/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"].map(Into::into));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// drawtext filter: semi-transparent text in the bottom-right corner, sized to the video.
+/// Font paths use forward slashes and an escaped ':' (ffmpeg filter syntax).
+pub fn watermark_filter(font: Option<&Path>) -> String {
+    let font = font.map(|f| format!("fontfile='{}':", f.to_string_lossy().replace('\\', "/").replace(':', r"\:"))).unwrap_or_default();
+    format!("drawtext={font}text='{WATERMARK_TEXT}':fontcolor=white@0.7:shadowcolor=black@0.6:shadowx=2:shadowy=2:fontsize=h/24:x=w-tw-h/40:y=h-th-h/40")
+}
+
 // ---------- still images (HEIC/AVIF input for the Image Converter) ----------
 
 /// Decodes the first picture of `input` to PNG on stdout, keeping alpha and 16-bit depth.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::license::Limits;
 use crate::engines::ffmpeg::{AudioStream, VideoStream};
 use serde_json::json;
 
@@ -71,15 +72,15 @@ fn caps_resolution_and_fps_never_upscale() {
 #[test]
 fn args_and_correction() {
     let p = CompressPlan { width: 1280, height: 720, fps: Some(30.0), video_kbps: 2000, audio_kbps: 128, est_bytes: 0, source_bytes: None, downscaled: false };
-    let a = build_compress_args(Path::new("my clip.mov"), Path::new("t.part"), &p, H264Encoder::OpenH264, false);
+    let a = build_compress_args(Path::new("my clip.mov"), Path::new("t.part"), &p, H264Encoder::OpenH264, false, None);
     let s = a.join(" ");
     assert!(a.contains(&"my clip.mov".to_string()));
     assert!(s.contains("-vf fps=30,scale=1280:720"));
     assert!(s.contains("-c:v libopenh264 -pix_fmt yuv420p -rc_mode bitrate -b:v 2000k -maxrate 3000k -bufsize 4000k"));
     assert!(!s.contains("allow_skip_frames"));
-    let last = build_compress_args(Path::new("a"), Path::new("b"), &p, H264Encoder::OpenH264, true).join(" ");
+    let last = build_compress_args(Path::new("a"), Path::new("b"), &p, H264Encoder::OpenH264, true, None).join(" ");
     assert!(last.contains("-allow_skip_frames 1"));
-    let hw = build_compress_args(Path::new("a"), Path::new("b"), &p, H264Encoder::Nvenc, true).join(" ");
+    let hw = build_compress_args(Path::new("a"), Path::new("b"), &p, H264Encoder::Nvenc, true, None).join(" ");
     assert!(!hw.contains("rc_mode"));
     assert!(s.contains("-c:a aac -b:a 128k") && s.contains("-f mp4") && s.ends_with("t.part"));
     // Within target and >= 90% of it: done.
@@ -110,7 +111,7 @@ async fn hits_target_size_within_5_percent() {
 
     let o = opts(json!({ "mode": { "kind": "target", "mb": 3 } }));
     assert!(estimate(&src, &o).await.unwrap().est_bytes <= 3_000_000);
-    let out = compress(&src, d.path(), &o, &|_| {}).await.unwrap();
+    let out = compress(&src, d.path(), &o, &Limits::paid(), &|_| {}).await.unwrap();
     assert_eq!(out[0], d.path().join("clip (compressed).mp4"));
     let size = std::fs::metadata(&out[0]).unwrap().len() as f64;
     assert!((size - 3e6).abs() / 3e6 <= 0.05, "got {size} bytes from {source}");

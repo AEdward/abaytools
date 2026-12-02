@@ -1,4 +1,9 @@
 import { t } from "@/i18n";
+import { Lock } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { brand } from "@/config/brand";
+import { isFree } from "@/license/limits";
+import { useLimits } from "@/license/store";
 import { cn } from "@/lib/utils";
 import {
   AUDIO_KBPS,
@@ -23,6 +28,8 @@ const chip = (on: boolean) =>
 export function CompressOptionsPanel({ value, onChange }: { value: CompressOptions; onChange: (o: CompressOptions) => void }) {
   const set = (patch: Partial<CompressOptions>) => onChange({ ...value, ...patch });
   const platform = activePlatform(value);
+  // Platform presets are an "advanced preset" (spec §7.3): free users see them locked.
+  const locked = isFree(useLimits("compress"));
   const mode = value.mode;
   const error = compressOptionsError(value);
   const customSize = mode.kind === "target" && !TARGET_SIZES.includes(mode.mb);
@@ -33,7 +40,15 @@ export function CompressOptionsPanel({ value, onChange }: { value: CompressOptio
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">{t("compress.platforms")}</span>
         {(Object.keys(PLATFORMS) as PlatformId[]).map((id) => (
-          <button key={id} type="button" aria-pressed={platform === id} onClick={() => onChange(PLATFORMS[id])} className={chip(platform === id)}>
+          <button
+            key={id}
+            type="button"
+            aria-pressed={platform === id}
+            title={locked ? t("license.presetLocked") : undefined}
+            onClick={() => (locked ? openUrl(brand.pricingUrl) : onChange(PLATFORMS[id]))}
+            className={cn(chip(platform === id), "inline-flex items-center gap-1", locked && "opacity-70")}
+          >
+            {locked && <Lock className="size-3" aria-label={t("license.locked")} />}
             {t(`compress.platformNames.${id}`)}
           </button>
         ))}
