@@ -256,3 +256,6 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - Shortcuts are validated (parseable, no duplicates) and re-registered at once; ones another app owns show as taken.
   - When PrtScn is chosen and Windows gives PrtScn to the Snipping Tool (registry `PrintScreenKeyForSnippingEnabled`, treated as on when missing, as on Windows 11 22H2+), the page explains this and opens the right Windows settings page (`ms-settings:easeofaccess-keyboard`).
 - **2026-12-03: Text in annotations is typed in an inline box at the click point,** not `window.prompt` (unreliable inside the webview). Fonts fall back to Nyala/Ebrima so Amharic draws correctly.
+
+## Language
+- The app and website are English-only (international audience). No Amharic interface. Tesseract still ships the Amharic OCR language as a reading option.

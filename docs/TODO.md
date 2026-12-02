@@ -84,7 +84,6 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 
 ## Polish phase
 - [ ] **Settings screen**: output folder, theme (light/dark/system), language, parallel jobs, LibreOffice path, hardware encoding toggle, shortcuts, start with Windows, license section (moves the license dialog and the LibreOffice picker here).
-- [ ] **Amharic interface** (`src/i18n/am.json`) with a language switch.
 - [ ] Auto-updater (Tauri updater, signed `latest.json`).
 - [ ] Signed installers: Windows Authenticode, macOS Developer ID + notarisation (no "unknown publisher" warnings).
 - [ ] GitHub Actions release workflow (spec §10).
@@ -116,9 +115,8 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [ ] PDF Sign (place a drawn or uploaded signature) and Watermark: spec items 9–10.
 
 ### Bigger features
-- [ ] **Automatic subtitles incl. Amharic** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.
+- [ ] **Automatic subtitles** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.
 - [ ] Remove image background (small AI model, about 40 MB).
-- [ ] Amharic-aware documents: make sure PDFs from Amharic DOCX/MD use Ethiopic fonts (Nyala/Ebrima); optional Ethiopian-calendar dates.
 - [ ] PDF form filling and simple text edits.
 - [ ] Webcam overlay and text/title cards in the recorder (spec "later").
 
@@ -132,7 +130,7 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [ ] Image Converter: keep-metadata option (EXIF/GPS currently always removed).
 - [ ] Recorder: cursor highlight ring (needs the overlay window from phase 9); faster `ddagrab` capture.
 - [ ] Document Converter: reuse one LibreOffice profile so PDF conversion takes seconds, not about 1 minute.
-- [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real Amharic scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
+- [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
 
 ---
 
@@ -147,7 +145,6 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] Pricing: one subscription for every tool, 1 / 3 / 6 / 12 months; free version limits explained.
 - [ ] Download page: Windows installer (macOS when ready), version, system requirements, changelog.
 - [ ] FAQ, contact/support, privacy policy ("your files never leave your PC"), terms, refund policy.
-- [ ] English + Amharic.
 
 ### Account
 - [ ] Sign up / log in (email + password; phone/OTP optional).
@@ -202,8 +199,8 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 
 ## Online version (last)
 - [ ] Browser tools on abaytools.com, mostly running in the browser (WebAssembly), so files are not uploaded and server cost stays near zero.
-- [ ] First PDF + image tools, then Amharic OCR, then light video; DOCX→PDF would need a server.
+- [ ] First PDF + image tools, then OCR, then light video; DOCX→PDF would need a server.
 - [ ] Free with limits; the same subscription removes the limits; every page promotes the desktop app.
 
 ## Mobile app (later, not planned yet)
-- Separate product (e.g. "Abay Scan & PDF"): camera scan → PDF, Amharic OCR from photos, image/PDF tools, video compress for Telegram. Android first; Flutter or React Native.
+- Separate product (e.g. "Abay Scan & PDF"): camera scan → PDF, OCR from photos, image/PDF tools, video compress for Telegram. Android first; Flutter or React Native.
