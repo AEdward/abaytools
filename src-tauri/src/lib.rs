@@ -19,6 +19,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             if let Ok(dir) = app.path().resource_dir() {
                 engines::sidecar::set_resource_dir(dir);
@@ -33,6 +34,7 @@ pub fn run() {
             });
             app.manage(JobQueue::new(FREE_MAX_PARALLEL, emit));
             app.manage(license::LicenseManager::new(license::device_id()));
+            app.manage(commands::recorder::Recorder::default());
             commands::license::start(app.handle());
             Ok(())
         })
@@ -51,6 +53,12 @@ pub fn run() {
             commands::license::license_info,
             commands::license::activate_license,
             commands::license::deactivate_license,
+            commands::recorder::recorder_sources,
+            commands::recorder::recorder_start,
+            commands::recorder::recorder_pause,
+            commands::recorder::recorder_resume,
+            commands::recorder::recorder_stop,
+            commands::recorder::recorder_timeline,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

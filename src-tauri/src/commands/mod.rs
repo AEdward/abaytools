@@ -1,6 +1,7 @@
 //! `#[tauri::command]` functions. Grouped by area.
 
 pub mod license;
+pub mod recorder;
 
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::docs::{self, DocOptions};
@@ -50,7 +51,10 @@ pub fn enqueue_jobs(
             false
         }
         ToolId::Pdf => PdfOptions::from_json(&options)?.combines_inputs(),
-        _ => false,
+        ToolId::Recorder => {
+            crate::engines::recorder::ExportOptions::from_json(&options)?;
+            false
+        }
     };
     let runner = runner_for(tool, limits);
     Ok(if combine && !inputs.is_empty() {

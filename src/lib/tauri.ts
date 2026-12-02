@@ -40,6 +40,32 @@ export interface CompressPlan {
   downscaled: boolean;
 }
 
+/** Screen Recorder. Mirrors Rust `commands::recorder`. */
+export interface RecorderSources {
+  supported: boolean;
+  microphones: string[];
+  windows: string[];
+}
+export type RecordSource =
+  | { kind: "screen"; x: number; y: number; width: number; height: number }
+  | { kind: "region"; x: number; y: number; width: number; height: number }
+  | { kind: "window"; title: string };
+export interface RecordOptions {
+  source: RecordSource;
+  fps: 30 | 60;
+  cursor: boolean;
+  mic: string | null;
+  systemAudio: boolean;
+}
+export interface Timeline {
+  duration: number;
+  width: number;
+  height: number;
+  hasAudio: boolean;
+  thumbnails: string[];
+  peaks: number[];
+}
+
 export const inTauri = () => isTauri();
 
 export const api = {
@@ -61,6 +87,12 @@ export const api = {
   licenseInfo: () => invoke<LicenseInfo>("license_info"),
   activateLicense: (key: string) => invoke<LicenseInfo>("activate_license", { key }),
   deactivateLicense: () => invoke<LicenseInfo>("deactivate_license"),
+  recorderSources: () => invoke<RecorderSources>("recorder_sources"),
+  recorderStart: (options: RecordOptions, outputDir: string) => invoke<void>("recorder_start", { options, outputDir }),
+  recorderPause: () => invoke<void>("recorder_pause"),
+  recorderResume: () => invoke<void>("recorder_resume"),
+  recorderStop: () => invoke<string>("recorder_stop"),
+  recorderTimeline: (path: string) => invoke<Timeline>("recorder_timeline", { path }),
   estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {

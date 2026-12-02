@@ -138,3 +138,39 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **2026-12-02: Mock server** (`mock-license-server/`, Express 5):
   - Test keys: TEST-ALL, TEST-PDF, TEST-LIFETIME, TEST-EXPIRED, TEST-REVOKED; 2 devices per key; device list kept in memory.
   - `VALIDATE_AFTER_SECS` lets you test background validation without waiting 7 days.
+
+## Phase 8 — Screen Recorder + editor
+
+- **2026-12-02: Windows capture uses ffmpeg `gdigrab`** for whole screen, region and window (by title). Each pause ends a segment and resume starts a new one; the segments are joined with ffmpeg's concat demuxer (stream copy) when you stop. Segments are Matroska, so a crash still leaves playable video. ffmpeg is stopped with "q" on stdin, so files are finished properly; it is killed after 10 s if it hangs. `ddagrab` (GPU) is faster but cannot record a single window; it is a later performance option.
+- **2026-12-02: Audio is captured in Rust with `cpal` (WASAPI), not ffmpeg.** The LGPL ffmpeg build has no WASAPI input, and DirectShow cannot record system audio.
+  - System audio: WASAPI loopback (an input stream on the default output device).
+  - The microphone is chosen by device name. Both tracks are written to 32-bit float WAV on a dedicated thread (cpal streams are not `Send`).
+- **2026-12-02: Sync works through an "active clock":**
+  - Audio is written only while the clock runs. The clock starts when ffmpeg reports its first captured frame (`-progress` on stdout), not when the process starts, and stops on pause.
+  - Loopback delivers nothing while the PC is silent, so gaps longer than 100 ms are filled with silence, and the end is padded to the clock.
+  - At stop, mic and system audio are mixed (`amix`, `normalize=0`) and muxed with the video (video stream-copied, audio AAC 192k).
+- **2026-12-02: The recording is saved straight to the output folder as `Recording <date time>.mp4`,** then opened in the editor. The editor's export is a separate file, `<name> (edited).mp4`, so the original is never touched. Any existing video can also be opened in the editor.
+- **2026-12-02: Editor:**
+  - Timeline: parts (segments) over 24 thumbnails and a 600-bucket waveform.
+  - Split at the playhead, delete a part, speed per part (0.5×–2×, from `atempo`'s range), mute a part. Trimming is a split plus a delete.
+  - The preview skips cut parts and plays each part at its speed and mute setting.
+  - Export: one ffmpeg filter graph (`trim`/`atrim` + `setpts` + `atempo` + `volume=0` per part, then `concat`, then the free-version watermark), run as a normal job.
+  - Text overlays, title cards and the webcam overlay are "later", per the spec.
+- **2026-12-02: The preview `<video>` uses Tauri's asset protocol with an empty scope.** Only files the recorder saves or the editor opens are allowed, one at a time (`asset_protocol_scope().allow_file`).
+- **2026-12-02: Free limits:**
+  - Recording stops at 5 minutes. A Rust ticker enforces this, and the UI explains why it stopped.
+  - The editor export gets the watermark.
+  - Hardware H.264 is paid-only, for both recording and export.
+- **2026-12-02: Recording conveniences:**
+  - 3-second countdown.
+  - The app window is minimised while recording (optional) and restored when recording ends.
+  - Global shortcuts during a recording: Ctrl+Shift+P pause/resume, Ctrl+Shift+S stop.
+  - "Cursor highlight" is implemented as show/hide pointer; a highlight ring would need an overlay window (parked).
+- **2026-12-02: The region is entered as numbers** (x, y, width, height in physical pixels). Picking a region by dragging over the screen needs a transparent overlay window (parked).
+- **2026-12-02: macOS recording is not implemented yet** (ScreenCaptureKit cannot be built or tested on the Windows dev machine). The recorder says so on non-Windows systems; the editor works everywhere.
+- **2026-12-02: Real recording is not covered by automated tests,** because it would capture the developer's screen and microphone. Covered automatically:
+  - The capture/mux/export argument builders.
+  - The active clock and silence padding.
+  - A real export (trim + cut + 2× + mute + watermark) on a generated clip.
+
+  The spec's done check (record 2 minutes with mic and system audio, trim, cut, export) is manual.

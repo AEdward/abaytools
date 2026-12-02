@@ -1,3 +1,4 @@
+pub mod capture;
 pub mod compress;
 pub mod docs;
 pub mod ffmpeg;
@@ -6,5 +7,6 @@ pub mod ocr;
 pub mod pdf;
 pub mod pdf_write;
 pub mod qpdf;
+pub mod recorder;
 pub mod sidecar;
 pub mod video;

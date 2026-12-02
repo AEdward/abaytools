@@ -1,10 +1,10 @@
-//! Runners: the per-tool work functions. Real engines arrive phase by phase;
-//! tools without one yet use the demo runner.
+//! Runners: the per-tool work functions. Each carries the license limits for its batch.
 
 use super::{JobCtx, Runner, ToolId};
 use crate::engines::compress::{self, CompressOptions};
 use crate::engines::docs::{self, DocOptions};
 use crate::engines::pdf;
+use crate::engines::recorder::{self, ExportOptions};
 use crate::engines::qpdf::PdfOptions;
 use crate::engines::ffmpeg::VideoOptions;
 use crate::engines::image::{convert_job, ImageOptions};
@@ -12,9 +12,11 @@ use crate::engines::video;
 use crate::error::AppError;
 use crate::license::Limits;
 use std::sync::Arc;
+#[cfg(test)]
 use std::time::Duration;
 
-/// Fake work: 20 steps of `step` each, reporting progress. Produces no files.
+/// Fake work for queue tests: 20 steps of `step` each, reporting progress. Produces no files.
+#[cfg(test)]
 pub fn demo_runner(step: Duration) -> Runner {
     Arc::new(move |ctx: JobCtx| {
         Box::pin(async move {
@@ -92,6 +94,18 @@ pub fn pdf_runner(limits: Limits) -> Runner {
 }
 
 /// The runner for `tool`, carrying the license limits that apply to this batch.
+/// Screen Recorder editor export.
+pub fn recorder_runner(limits: Limits) -> Runner {
+    Arc::new(move |ctx: JobCtx| {
+        let limits = limits.clone();
+        Box::pin(async move {
+            let opts = ExportOptions::from_json(&ctx.job.options)?;
+            let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
+            recorder::export(input, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p)).await
+        })
+    })
+}
+
 pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
@@ -99,9 +113,6 @@ pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
         ToolId::Compress => compress_runner(limits),
         ToolId::Docs => docs_runner(),
         ToolId::Pdf => pdf_runner(limits),
-        // Replaced by real engines in phase 8.
-        ToolId::Recorder => {
-            demo_runner(Duration::from_millis(250))
-        }
+        ToolId::Recorder => recorder_runner(limits),
     }
 }

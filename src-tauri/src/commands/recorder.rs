@@ -1,0 +1,170 @@
+//! Screen Recorder commands: sources, start/pause/resume/stop, and timeline data for the editor.
+
+use crate::engines::capture::{self, Session, State as RecState};
+use crate::engines::ffmpeg::H264Encoder;
+use crate::engines::recorder::{self, RecordOptions};
+use crate::engines::{sidecar, video};
+use crate::error::{AppError, AppResult};
+use crate::fs_utils::{self, WorkDir};
+use crate::jobs::ToolId;
+use crate::license::LicenseManager;
+use base64::Engine as _;
+use serde::Serialize;
+use std::path::PathBuf;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tokio::sync::Mutex;
+
+/// The one recording that can run at a time.
+#[derive(Default)]
+pub struct Recorder {
+    session: Mutex<Option<Session>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sources {
+    pub supported: bool,
+    pub microphones: Vec<String>,
+    pub windows: Vec<String>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Tick {
+    state: RecState,
+    elapsed: f64,
+    /// Free-version maximum in seconds, if any.
+    limit: Option<u32>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Finished {
+    path: Option<PathBuf>,
+    error: Option<String>,
+    /// True when the free-version time limit ended the recording.
+    hit_limit: bool,
+}
+
+#[tauri::command]
+pub async fn recorder_sources() -> Sources {
+    tauri::async_runtime::spawn_blocking(|| Sources { supported: cfg!(windows), microphones: capture::microphones(), windows: capture::windows() })
+        .await
+        .unwrap_or(Sources { supported: false, microphones: vec![], windows: vec![] })
+}
+
+/// Lets the editor's <video> element read this one file (asset protocol, nothing else).
+fn allow_preview(app: &AppHandle, path: &std::path::Path) {
+    let _ = app.asset_protocol_scope().allow_file(path);
+}
+
+async fn finish(app: &AppHandle, hit_limit: bool) -> AppResult<PathBuf> {
+    let rec = app.state::<Recorder>();
+    let session = rec.session.lock().await.take().ok_or_else(|| AppError::Other("nothing is being recorded".into()))?;
+    let result = session.finish().await;
+    if let Ok(p) = &result {
+        allow_preview(app, p);
+    }
+    let _ = app.emit(
+        "recorder://finished",
+        Finished { path: result.as_ref().ok().cloned(), error: result.as_ref().err().map(|e| e.to_string()), hit_limit },
+    );
+    result
+}
+
+#[tauri::command]
+pub async fn recorder_start(app: AppHandle, options: serde_json::Value, output_dir: PathBuf) -> AppResult<()> {
+    let opts = RecordOptions::from_json(&options)?;
+    fs_utils::ensure_output_dir(&output_dir)?;
+    let limits = app.state::<LicenseManager>().limits_for(ToolId::Recorder, chrono::Utc::now());
+    let enc = if limits.hardware_encoding { video::h264_encoder().await } else { H264Encoder::OpenH264 };
+    let rec = app.state::<Recorder>();
+    {
+        let mut slot = rec.session.lock().await;
+        if slot.is_some() {
+            return Err(AppError::Other("a recording is already running".into()));
+        }
+        *slot = Some(Session::start(opts, output_dir, enc).await?);
+    }
+    // Ticker: elapsed time for the UI, and the free-version time limit (enforced here, in Rust).
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let rec = app2.state::<Recorder>();
+            let (state, elapsed) = match rec.session.lock().await.as_ref() {
+                Some(s) => (s.state, s.elapsed().as_secs_f64()),
+                None => return,
+            };
+            let _ = app2.emit("recorder://tick", Tick { state, elapsed, limit: limits.recorder_secs });
+            if limits.recorder_secs.is_some_and(|max| elapsed >= max as f64) {
+                let _ = finish(&app2, true).await;
+                return;
+            }
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn recorder_pause(rec: State<'_, Recorder>) -> AppResult<()> {
+    match rec.session.lock().await.as_mut() {
+        Some(s) => s.pause().await,
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+pub async fn recorder_resume(rec: State<'_, Recorder>) -> AppResult<()> {
+    match rec.session.lock().await.as_mut() {
+        Some(s) => s.resume().await,
+        None => Ok(()),
+    }
+}
+
+#[tauri::command]
+pub async fn recorder_stop(app: AppHandle) -> AppResult<PathBuf> {
+    finish(&app, false).await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timeline {
+    pub duration: f64,
+    pub width: u32,
+    pub height: u32,
+    pub has_audio: bool,
+    /// JPEG data URLs, evenly spaced.
+    pub thumbnails: Vec<String>,
+    /// 0..1 audio peaks, evenly spaced (empty without audio).
+    pub peaks: Vec<f32>,
+}
+
+/// Everything the editor needs for one video: length, thumbnails, waveform; also lets the
+/// preview player read the file.
+#[tauri::command]
+pub async fn recorder_timeline(app: AppHandle, path: PathBuf) -> AppResult<Timeline> {
+    fs_utils::validate_input(&path)?;
+    let info = video::probe(&path).await?;
+    let v = info.video.as_ref().ok_or_else(|| AppError::Unsupported("this file has no video".into()))?;
+    let duration = info.duration.ok_or_else(|| AppError::Unsupported("the length of this video is unknown".into()))?;
+    allow_preview(&app, &path);
+
+    let work = WorkDir::new()?;
+    const THUMBS: u32 = 24;
+    sidecar::run_capture("ffmpeg", &recorder::thumbnail_args(&path, duration, THUMBS, work.path())).await?;
+    let mut thumbnails = Vec::new();
+    for i in 1..=THUMBS {
+        if let Ok(bytes) = std::fs::read(work.path().join(format!("t{i:03}.jpg"))) {
+            thumbnails.push(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)));
+        }
+    }
+    let peaks = if info.audio.is_some() {
+        let pcm = sidecar::run_capture("ffmpeg", &recorder::waveform_args(&path, 2000)).await.unwrap_or_default();
+        recorder::peaks(&pcm, 600)
+    } else {
+        Vec::new()
+    };
+    Ok(Timeline { duration, width: v.width, height: v.height, has_audio: info.audio.is_some(), thumbnails, peaks })
+}
