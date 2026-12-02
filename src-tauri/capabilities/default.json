@@ -3,7 +3,10 @@
   "identifier": "default",
   "description": "Capability for the main window",
   "windows": [
-    "main"
+    "main",
+    "overlay-*",
+    "preview",
+    "recbar"
   ],
   "permissions": [
     "core:default",
@@ -15,6 +18,11 @@
     "core:window:allow-minimize",
     "core:window:allow-unminimize",
     "core:window:allow-set-focus",
-    "core:window:allow-show"
+    "core:window:allow-show",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled",
+    "core:window:allow-hide",
+    "core:window:allow-close"
   ]
 }

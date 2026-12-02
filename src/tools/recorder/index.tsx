@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { FilmIcon, Plus } from "lucide-react";
 import { api } from "@/lib/tauri";
 import { baseName } from "@/components/FileList";
@@ -10,7 +11,15 @@ import { Editor } from "./Editor";
 const link = "inline-flex items-center gap-1.5 text-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
 
 export default function RecorderTool() {
-  const [editing, setEditing] = useState<string | null>(null);
+  const location = useLocation();
+  const navEdit = (location.state as { edit?: string } | null)?.edit ?? null;
+  const [editing, setEditing] = useState<string | null>(navEdit);
+  // "Open in editor" from the capture preview navigates here again: follow it.
+  const [seenKey, setSeenKey] = useState(location.key);
+  if (seenKey !== location.key) {
+    setSeenKey(location.key);
+    if (navEdit) setEditing(navEdit);
+  }
   const [notice, setNotice] = useState<string | null>(null);
 
   const onDone = useCallback((path: string) => {

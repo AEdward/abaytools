@@ -1,10 +1,16 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "@tauri-apps/api/core";
 import App from "./App";
+import { Overlay } from "./capture/Overlay";
+import { Preview } from "./capture/Preview";
+import { RecBar } from "./capture/RecBar";
 import "./index.css";
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+/** Overlay and preview windows load the same page; the window label picks the UI. */
+const label = isTauri() ? getCurrentWindow().label : "main";
+const root = label.startsWith("overlay-") ? <Overlay index={Number(label.slice("overlay-".length))} /> : label === "preview" ? <Preview /> : label === "recbar" ? <RecBar /> : <App />;
+if (label !== "main") document.documentElement.classList.add("capture-window");
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(<React.StrictMode>{root}</React.StrictMode>);

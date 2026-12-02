@@ -25,10 +25,11 @@ pub enum ToolId {
     Pdf,
     Compress,
     Recorder,
+    Screenshot,
 }
 
 impl ToolId {
-    pub const ALL: [ToolId; 6] = [Self::Video, Self::Image, Self::Docs, Self::Pdf, Self::Compress, Self::Recorder];
+    pub const ALL: [ToolId; 7] = [Self::Video, Self::Image, Self::Docs, Self::Pdf, Self::Compress, Self::Recorder, Self::Screenshot];
 
     /// The id used in licenses and the UI ("video", "pdf", ...).
     pub fn as_str(self) -> &'static str {
@@ -39,6 +40,7 @@ impl ToolId {
             Self::Pdf => "pdf",
             Self::Compress => "compress",
             Self::Recorder => "recorder",
+            Self::Screenshot => "screenshot",
         }
     }
 }

@@ -1,4 +1,7 @@
-import { HashRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
+import { inTauri } from "@/lib/tauri";
 import { Settings } from "lucide-react";
 import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config/flavor";
 import { t } from "@/i18n";
@@ -10,6 +13,23 @@ import { LicenseDialog } from "@/license/LicenseDialog";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
+/** Lets the tray menu open a tool ("app://navigate"). */
+function TrayNavigation() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!inTauri()) return;
+    const offs = [
+      listen<string>("app://navigate", (e) => navigate(e.payload)),
+      listen<string>("app://edit-image", (e) => navigate("/screenshot", { state: { edit: e.payload } })),
+      listen<string>("app://edit-video", (e) => navigate("/recorder", { state: { edit: e.payload } })),
+    ];
+    return () => {
+      offs.forEach((o) => o.then((f) => f()));
+    };
+  }, [navigate]);
+  return null;
+}
+
 export default function App() {
   useJobEventsBridge();
   useLicenseBridge();
@@ -18,6 +38,7 @@ export default function App() {
   const active = !!info?.active;
   return (
     <HashRouter>
+      <TrayNavigation />
       <div className="flex h-screen flex-col bg-background text-foreground">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
           <span className="font-semibold">{appNameForFlavor(FLAVOR)}</span>

@@ -1,5 +1,7 @@
 //! `#[tauri::command]` functions. Grouped by area.
 
+pub mod background;
+pub mod capture;
 pub mod license;
 pub mod recorder;
 
@@ -51,6 +53,7 @@ pub fn enqueue_jobs(
             false
         }
         ToolId::Pdf => PdfOptions::from_json(&options)?.combines_inputs(),
+        ToolId::Screenshot => return Err(crate::error::AppError::InvalidOptions("screenshots are taken with the capture commands".into())),
         ToolId::Recorder => {
             crate::engines::recorder::ExportOptions::from_json(&options)?;
             false

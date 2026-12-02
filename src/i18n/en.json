@@ -389,6 +389,102 @@
     "recorder": {
       "name": "Screen Recorder",
       "summary": "Record your screen, then trim and export"
+    },
+    "screenshot": {
+      "name": "Screenshot",
+      "summary": "Capture the screen or read text from it, from anywhere with a shortcut"
     }
+  },
+  "capture": {
+    "shortcuts": "Shortcuts that work everywhere",
+    "shortcutsIntro": "These work in any app, even when this window is closed.",
+    "shortcutTaken": "Another app is using this shortcut.",
+    "overlayHelp": "After pressing a shortcut: drag to select an area, click a window, press Enter for the whole screen, or Esc to cancel. The record shortcut also stops a recording.",
+    "options": "Options",
+    "saveTo": "Save screenshots to:",
+    "openFolder": "Open folder",
+    "ocrLanguages": "Text languages:",
+    "autostart": "Start with Windows (stays in the tray, ready for shortcuts)",
+    "backgroundNote": "Closing the window keeps Abay All-in-One Tools in the tray near the clock. Right-click the tray icon to quit.",
+    "privacy": "Screenshots and text never leave your computer.",
+    "savedCopied": "Saved and copied",
+    "textCopied": "Text copied",
+    "failed": "Capture failed",
+    "copy": "Copy",
+    "copied": "Copied",
+    "delete": "Delete",
+    "hints": {
+      "image": "Drag to select · click a window · Enter for the whole screen · Esc to cancel",
+      "text": "Drag over the text to read · Esc to cancel",
+      "color": "Click to copy a colour · Esc to cancel",
+      "record": "Drag the area to record · click a window · Enter for the whole screen · Esc to cancel",
+      "gif": "Drag the area for the GIF · click a window · Enter for the whole screen · Esc to cancel"
+    },
+    "actions": {
+      "image": {
+        "name": "Take a screenshot",
+        "desc": "Region, window or whole screen. Saved and copied."
+      },
+      "text": {
+        "name": "Screenshot → text",
+        "desc": "Drag over any text (English, Amharic): copied as text."
+      },
+      "color": {
+        "name": "Pick a colour",
+        "desc": "Click anywhere on screen: the colour code is copied."
+      },
+      "record": {
+        "name": "Record an area",
+        "desc": "Record a region, window or screen with sound."
+      },
+      "gif": {
+        "name": "Record a GIF",
+        "desc": "Record an area and save it as an animated GIF."
+      }
+    },
+    "annotateOpen": "Annotate a picture…",
+    "annotateOpenDesc": "Add arrows, text, steps, blur; crop.",
+    "pressKeys": "Press the keys…",
+    "delay": "Wait before capturing",
+    "noDelay": "No delay",
+    "seconds": "{n} seconds",
+    "snippingGuide": "Windows is using the Print Screen key for its own Snipping Tool, so Abay cannot receive it. Turn off \"Use the Print screen key to open screen capture\" in Windows keyboard settings.",
+    "openKeyboardSettings": "Open keyboard settings",
+    "colorCopied": "Colour copied",
+    "recordingSaved": "Recording saved",
+    "paidFeature": "Paid feature",
+    "edit": "Edit",
+    "openEditor": "Open in editor"
+  },
+  "annotate": {
+    "title": "Annotate",
+    "close": "Close",
+    "tools": "Tools",
+    "toolNames": {
+      "arrow": "Arrow",
+      "rect": "Box",
+      "ellipse": "Ellipse",
+      "line": "Line",
+      "pen": "Pen",
+      "highlight": "Highlighter",
+      "text": "Text",
+      "step": "Numbered step",
+      "blur": "Blur (hide details)",
+      "crop": "Crop"
+    },
+    "locked": "Part of the paid version",
+    "width": "Thickness",
+    "widths": {
+      "0": "Thin",
+      "1": "Medium",
+      "2": "Thick"
+    },
+    "undo": "Undo (Ctrl+Z)",
+    "redo": "Redo (Ctrl+Y)",
+    "textPrompt": "Type the text, then press Enter",
+    "save": "Save and copy",
+    "removeCrop": "Remove crop",
+    "saveNote": "Saved as a new file \"<name> (edited).png\"; the original stays as it was.",
+    "saved": "Saved and copied."
   }
 }

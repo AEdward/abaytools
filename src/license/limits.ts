@@ -10,6 +10,8 @@ export interface Limits {
   watermark: boolean;
   ocrPages: number | null;
   hardwareEncoding: boolean;
+  captureOcr: boolean;
+  annotateFull: boolean;
 }
 
 export interface LicenseInfo {
@@ -33,6 +35,8 @@ export const FREE_LIMITS: Limits = {
   watermark: true,
   ocrPages: 3,
   hardwareEncoding: false,
+  captureOcr: false,
+  annotateFull: false,
 };
 
 export const isFree = (l: Limits) => l.maxFiles !== null;

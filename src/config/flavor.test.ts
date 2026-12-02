@@ -6,8 +6,8 @@ describe("flavor", () => {
     expect(resolveFlavor(undefined)).toBe("suite");
     expect(resolveFlavor("nope")).toBe("suite");
   });
-  it("suite has all 6 tools", () => {
-    expect(toolsForFlavor("suite")).toHaveLength(6);
+  it("suite has all 7 tools", () => {
+    expect(toolsForFlavor("suite")).toHaveLength(7);
   });
   it("single flavor has one tool and a standalone name", () => {
     expect(toolsForFlavor("pdf").map((t) => t.id)).toEqual(["pdf"]);

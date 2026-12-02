@@ -114,5 +114,7 @@ pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
         ToolId::Docs => docs_runner(),
         ToolId::Pdf => pdf_runner(limits),
         ToolId::Recorder => recorder_runner(limits),
+        // Screenshots are not batch jobs (see commands::capture).
+        ToolId::Screenshot => Arc::new(|_| Box::pin(async { Err(AppError::Other("screenshots are not batch jobs".into())) })),
     }
 }

@@ -32,3 +32,9 @@ body {
   margin: 0;
   font-family: system-ui, "Segoe UI", sans-serif;
 }
+
+/* Capture overlay/preview windows: no page background or scrollbars. */
+.capture-window,
+.capture-window body {
+  overflow: hidden;
+}

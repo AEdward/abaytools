@@ -19,6 +19,9 @@ use tokio::sync::Mutex;
 #[derive(Default)]
 pub struct Recorder {
     session: Mutex<Option<Session>>,
+    /// Set for quick recordings started from a shortcut: Some(true) = make a GIF.
+    /// The result then goes to the corner preview instead of the editor.
+    quick: std::sync::Mutex<Option<bool>>,
 }
 
 #[derive(Serialize)]
@@ -66,6 +69,12 @@ async fn finish(app: &AppHandle, hit_limit: bool) -> AppResult<PathBuf> {
     if let Ok(p) = &result {
         allow_preview(app, p);
     }
+    if let Some(gif) = rec.quick.lock().unwrap().take() {
+        let app2 = app.clone();
+        let res = result.as_ref().map(|p| p.clone()).map_err(|e| e.to_string());
+        tauri::async_runtime::spawn(async move { super::capture::after_recording(app2, res, gif, hit_limit).await });
+        return result;
+    }
     let _ = app.emit(
         "recorder://finished",
         Finished { path: result.as_ref().ok().cloned(), error: result.as_ref().err().map(|e| e.to_string()), hit_limit },
@@ -75,7 +84,20 @@ async fn finish(app: &AppHandle, hit_limit: bool) -> AppResult<PathBuf> {
 
 #[tauri::command]
 pub async fn recorder_start(app: AppHandle, options: serde_json::Value, output_dir: PathBuf) -> AppResult<()> {
-    let opts = RecordOptions::from_json(&options)?;
+    start_session(app, RecordOptions::from_json(&options)?, output_dir, None).await
+}
+
+/// True while a recording runs (the record shortcut then means "stop").
+pub async fn is_recording(app: &AppHandle) -> bool {
+    app.state::<Recorder>().session.lock().await.is_some()
+}
+
+pub async fn stop(app: &AppHandle) -> AppResult<PathBuf> {
+    finish(app, false).await
+}
+
+/// Starts a recording. `quick`: Some(gif) for recordings started from a shortcut.
+pub async fn start_session(app: AppHandle, opts: RecordOptions, output_dir: PathBuf, quick: Option<bool>) -> AppResult<()> {
     fs_utils::ensure_output_dir(&output_dir)?;
     let limits = app.state::<LicenseManager>().limits_for(ToolId::Recorder, chrono::Utc::now());
     let enc = if limits.hardware_encoding { video::h264_encoder().await } else { H264Encoder::OpenH264 };
@@ -86,6 +108,7 @@ pub async fn recorder_start(app: AppHandle, options: serde_json::Value, output_d
             return Err(AppError::Other("a recording is already running".into()));
         }
         *slot = Some(Session::start(opts, output_dir, enc).await?);
+        *rec.quick.lock().unwrap() = quick;
     }
     // Ticker: elapsed time for the UI, and the free-version time limit (enforced here, in Rust).
     let app2 = app.clone();

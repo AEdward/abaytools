@@ -86,6 +86,7 @@ fn free_limits_are_enforced() {
     let e = free.check_batch(&[201 * 1024 * 1024]).unwrap_err();
     assert!(e.to_string().contains("200 MB"), "{e}");
     assert_eq!((free.max_parallel, free.ocr_pages, free.watermark, free.hardware_encoding), (1, Some(3), true, false));
+    assert!(!free.capture_ocr && !free.annotate_full && Limits::paid().capture_ocr && Limits::paid().annotate_full);
     let paid = Limits::paid();
     assert!(paid.check_batch(&vec![u64::MAX; 500]).is_ok());
     assert!((1..=4).contains(&paid.max_parallel));

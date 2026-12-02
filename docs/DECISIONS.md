@@ -191,3 +191,68 @@ Decisions not covered by DEVELOPER_SPEC.md.
   - `/api/login` with test@abaytools.com / test1234 (TEST-1Y) and ended@abaytools.com (no subscription).
   - `TEST-SHORT` ends 2 minutes after activation.
   - `/dev/renew {key, months}` simulates paying for a renewal, using the real renewal rule.
+
+## Phase 9a — Screenshot & quick capture (foundation)
+
+- **2026-12-03: Phase 9 is split.**
+  - 9a: tray/background mode, start with Windows, global shortcuts, the capture overlay (region / window / whole screen), save + clipboard + corner preview, screenshot → text (OCR), Screenshot page.
+  - 9b: annotate editor with blur, delayed capture, colour picker, screen → GIF, quick recording from a shortcut, free/paid split.
+- **2026-12-03: Shortcuts: option B (no PrtScn takeover).**
+  - Ctrl+Shift+X: screenshot; region, window or whole screen are all chosen in the overlay, so one shortcut covers all three.
+  - Ctrl+Shift+Alt+T: screenshot → text.
+  - Ctrl+Shift+T (reopen tab) and Ctrl+Shift+R (hard reload) were avoided: browsers use them.
+  - Shortcuts another app already owns are shown as "taken" on the Screenshot page instead of failing startup.
+  - Changing shortcuts and PrtScn support come with the Settings screen.
+- **2026-12-03: Background mode:**
+  - Tray icon (left click opens the app; right-click menu: screenshot, screenshot → text, Screen Recorder, open, Start with Windows, Quit).
+  - Closing the main window hides it to the tray.
+  - A single-instance guard: a second launch shows the running app.
+  - The main window starts hidden; it is shown unless launched with `--minimized` (autostart).
+  - The main window is hidden, not destroyed, in 9a. Destroying it to save memory is a later optimisation.
+- **2026-12-03: Start with Windows** (tauri-plugin-autostart) is switched on once at first launch. After that the user's choice (tray menu or Screenshot page) is kept, and it is never forced on again.
+- **2026-12-03: Capture design:**
+  1. The shortcut freezes every monitor first (xcap, native, no ffmpeg start-up), then opens one borderless overlay per monitor showing its frozen picture. The selection is over a still image, so menus and tooltips stay as they were when the key was pressed.
+  2. The overlay maps CSS pixels to physical pixels with the image/window size ratio, so 125/150% display scaling is handled.
+  3. A click picks the topmost window under the cursor (xcap window list, z-order), Enter takes the whole monitor, Esc or right-click cancels.
+  4. When started from the app's own button, the main window is hidden for the capture and shown again after.
+- **2026-12-03: After capture:**
+  - Saved as `Screenshot <date time>.png` in Pictures/Abay Screenshots (changeable), always copied to the clipboard (arboard).
+  - A small always-on-top preview in the bottom-right corner offers Copy, Show in folder and Delete, and hides itself after 8 s unless the mouse is over it.
+  - Delete only ever removes the file that preview is showing.
+- **2026-12-03: Screenshot → text:**
+  - The region is enlarged 2–3× (screen text is about 96 dpi) and run through the bundled Tesseract with the chosen languages (default English + Amharic).
+  - The text is copied to the clipboard and shown in the preview.
+  - Free during 9a; the free/paid split is decided in 9b.
+- **2026-12-03: Overlay and preview windows load the same page;** the window label picks the UI (`main.tsx`). They share the main window's capability, which is limited to the main, `overlay-*` and `preview` windows.
+- **2026-12-03: "Screenshot" is a 7th tool page** (and later a standalone "Abay Screenshot" app). It has no batch jobs; `enqueue_jobs` refuses it.
+
+## Phase 9b — Annotate, colour, quick recording, GIF, shortcuts
+
+- **2026-12-03: Annotate editor:**
+  - An HTML canvas in the main window: arrow, box, ellipse, line, pen, highlighter, text, numbered steps, blur (pixelate), crop, colours, three thicknesses, undo/redo (Ctrl+Z / Ctrl+Y), Ctrl+S to save.
+  - Shapes are kept as data, so undo is exact.
+  - Blur pixelates whatever is under it, with blocks scaled to the area so text cannot be read back.
+  - Saves a new file `<name> (edited).png` next to the original (never overwriting it) and copies it to the clipboard.
+  - The picture reaches the canvas as a data URL (`image_data_url`): a canvas that draws a file-URL image becomes "tainted" and cannot be exported.
+- **2026-12-03: Free vs paid in capture:**
+  - Free: screenshots, delay, colour picker, quick recording and GIF (5-minute limit, as the recorder), and basic annotate (arrow, box, text, crop).
+  - Paid: screenshot → text (enforced in Rust before the overlay opens; free users get an Upgrade prompt in the corner), and the full annotate tools.
+  - The annotate lock is UI-only, because the editor's output is just a picture (same reasoning as the compressor presets).
+- **2026-12-03: Colour picker:** an overlay mode with a 10× magnifier (CSS zoom of the frozen picture, no canvas reads). Clicking copies `#RRGGBB`, read by Rust from the frozen picture. Default shortcut Ctrl+Shift+Alt+C.
+- **2026-12-03: Quick recording:**
+  - Ctrl+Shift+Alt+R (or the tray / Screenshot page) opens the overlay. Drag, click a window or press Enter, and recording starts immediately (30 fps, pointer shown, computer sound on).
+  - A small floating bar (timer, pause, stop) sits at the top of that screen. It is excluded from screen capture with `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, so it never appears in the video.
+  - Pressing the record shortcut again stops the recording.
+  - The result goes to the Screenshots folder, with a corner preview offering Open in editor, Show in folder and Delete.
+- **2026-12-03: Screen → GIF:**
+  - Same flow, recorded without sound.
+  - Converted with one palette for the whole clip (palettegen `stats_mode=diff` + Bayer dithering), 12 fps, at most 960 px wide, looping.
+  - The temporary MP4 is removed.
+  - GIF has no shortcut by default (tray and Screenshot page).
+- **2026-12-03: Delay:** 0/3/5/10 s before the screen freezes (screenshots and text only), to open menus first.
+- **2026-12-03: Shortcuts can be changed:**
+  - Click the shortcut, press the new keys.
+  - PrtScn and F13–F24 may be used alone; everything else needs a modifier.
+  - Shortcuts are validated (parseable, no duplicates) and re-registered at once; ones another app owns show as taken.
+  - When PrtScn is chosen and Windows gives PrtScn to the Snipping Tool (registry `PrintScreenKeyForSnippingEnabled`, treated as on when missing, as on Windows 11 22H2+), the page explains this and opens the right Windows settings page (`ms-settings:easeofaccess-keyboard`).
+- **2026-12-03: Text in annotations is typed in an inline box at the click point,** not `window.prompt` (unreliable inside the webview). Fonts fall back to Nyala/Ebrima so Amharic draws correctly.

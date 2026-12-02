@@ -8,62 +8,65 @@ Items marked **(decide)** need an answer from the owner first.
 
 ## Phase 9: Screenshot & quick capture (background mode)
 
+9a (done): tray, autostart, shortcuts, overlay, save/clipboard/preview, OCR text, Screenshot page.
+9b (done): annotate + blur, delay, colour picker, GIF, quick recording from a shortcut, free/paid split, configurable shortcuts.
+
 Works without opening the app: Abay Tools runs in the system tray and listens for global shortcuts.
 
 ### Background / tray
-- [ ] Tray icon with menu: Screenshot (region / full / window), Screenshot → text, Start recording, Open Abay Tools, Settings, Quit.
-- [ ] Start with Windows (tauri autostart plugin): checkbox in first-run and Settings, on by default, easy to turn off.
-- [ ] Closing the window keeps the app in the tray (first time: a notice explains this). Quit from the tray exits fully.
+- [x] Tray icon with menu: Screenshot (region / full / window), Screenshot → text, Start recording, Open Abay Tools, Settings, Quit.
+- [x] Start with Windows (tauri autostart plugin): checkbox in first-run and Settings, on by default, easy to turn off.
+- [x] Closing the window keeps the app in the tray (first time: a notice explains this). Quit from the tray exits fully.
 - [ ] In the background the main window is destroyed, not just hidden (target about 20–40 MB RAM); reopen it on demand.
-- [ ] Single instance: launching again focuses the running app instead of starting a second one.
+- [x] Single instance: launching again focuses the running app instead of starting a second one.
 
 ### Global shortcuts
-- [ ] Defaults **(decide)**: A = PrtScn / Shift+PrtScn / Alt+PrtScn, or B = Ctrl+Shift+X style with PrtScn optional.
+- [x] Defaults: option B. Ctrl+Shift+X screenshot (region/window/full chosen in the overlay), Ctrl+Shift+Alt+T screenshot → text. *(9a)*
   - Region screenshot · full screen · active window · screenshot → text (OCR) · start/stop recording · pause/resume recording.
-- [ ] Windows 11 takes PrtScn for the Snipping Tool by default: detect it, show a one-time guide with a button that opens the right Windows setting.
+- [x] Windows 11 takes PrtScn for the Snipping Tool by default: detect it, show a one-time guide with a button that opens the right Windows setting.
 - [ ] Conflict detection: if a shortcut is taken by another app, say so and let the user pick another.
-- [ ] All shortcuts can be changed in Settings.
+- [x] All shortcuts can be changed in Settings.
 
 ### Region overlay (shared with the recorder)
-- [ ] Transparent full-screen overlay across all monitors: drag to select a region, Esc cancels.
-- [ ] Shows the size in pixels and a magnifier near the cursor for precise edges.
-- [ ] Click a window to select that window.
+- [x] Transparent full-screen overlay across all monitors: drag to select a region, Esc cancels.
+- [x] Shows the size in pixels and a magnifier near the cursor for precise edges.
+- [x] Click a window to select that window.
 - [ ] The recorder uses the same overlay for "Part of the screen" (replaces typing x/y/width/height).
 
 ### Screenshot
-- [ ] Capture region / full screen (each monitor or all) / active window. Native capture in Rust, without starting ffmpeg, so it is instant.
-- [ ] Save as PNG (default) or JPG to a "Screenshots" folder (setting), named `Screenshot <date time>.png`.
-- [ ] Always copy to the clipboard (paste straight into Telegram, Word, …).
-- [ ] Delayed capture: 3 / 5 / 10 s timer (for menus and pop-ups).
-- [ ] Corner preview after capture: Copy · Save as · Edit · Delete; disappears after a few seconds.
+- [x] Capture region / full screen (each monitor or all) / active window. Native capture in Rust, without starting ffmpeg, so it is instant.
+- [x] Save as PNG (default) or JPG to a "Screenshots" folder (setting), named `Screenshot <date time>.png`.
+- [x] Always copy to the clipboard (paste straight into Telegram, Word, …).
+- [x] Delayed capture: 3 / 5 / 10 s timer (for menus and pop-ups).
+- [x] Corner preview after capture: Copy · Save as · Edit · Delete; disappears after a few seconds.
 
 ### Annotate editor
-- [ ] Arrow, rectangle, ellipse, line, free pen, highlighter, text, numbered steps.
-- [ ] Blur and pixelate (hide phone numbers, names, passwords).
-- [ ] Crop, undo/redo, colours and stroke width.
-- [ ] Save / Save as / Copy.
+- [x] Arrow, rectangle, ellipse, line, free pen, highlighter, text, numbered steps.
+- [x] Blur and pixelate (hide phone numbers, names, passwords).
+- [x] Crop, undo/redo, colours and stroke width.
+- [x] Save / Save as / Copy.
 
 ### Screenshot → text (OCR)
-- [ ] Shortcut → drag over any text on screen → recognised text copied to the clipboard.
-- [ ] English + Amharic (bundled Tesseract); language choice remembered.
-- [ ] Notification shows the first words and "Copied".
+- [x] Shortcut → drag over any text on screen → recognised text copied to the clipboard.
+- [x] English + Amharic (bundled Tesseract); language choice remembered.
+- [x] Notification shows the first words and "Copied".
 
 ### Small extras
-- [ ] Colour picker: click anywhere, copy the colour as HEX/RGB.
-- [ ] Screen → GIF: short recording saved straight as an animated GIF.
+- [x] Colour picker: click anywhere, copy the colour as HEX/RGB.
+- [x] Screen → GIF: short recording saved straight as an animated GIF.
 
 ### Quick recording (from the shortcut)
-- [ ] Shortcut → choose region / screen / window with the overlay → countdown → record, with no main window.
-- [ ] Small floating bar: timer, pause, stop (always on top, never itself recorded).
-- [ ] After stop: corner preview with Open in editor · Show in folder.
+- [x] Shortcut → choose region / screen / window with the overlay → countdown → record, with no main window.
+- [x] Small floating bar: timer, pause, stop (always on top, never itself recorded).
+- [x] After stop: corner preview with Open in editor · Show in folder.
 
 ### Licensing (free vs paid)
-- [ ] Free: shortcuts, screenshots, delayed capture, colour picker, basic annotate (arrow, box, text).
-- [ ] Paid: screenshot → text (OCR), blur/pixelate and full annotate, recordings over 5 minutes, no watermark. **(decide the exact split)**
-- [ ] Enforce in Rust like the other limits.
+- [x] Free: shortcuts, screenshots, delayed capture, colour picker, basic annotate (arrow, box, text).
+- [x] Paid: screenshot → text (OCR), blur/pixelate and full annotate, recordings over 5 minutes, no watermark. **(decide the exact split)**
+- [x] Enforce in Rust like the other limits.
 
 ### Privacy
-- [ ] Nothing is uploaded, ever. Say so in Settings and on the website.
+- [x] Nothing is uploaded, ever. Say so in Settings and on the website.
 
 ### Out of scope for now
 - Scrolling (long page) screenshots: hard to make reliable across apps; revisit later.

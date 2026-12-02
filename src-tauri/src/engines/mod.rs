@@ -8,5 +8,6 @@ pub mod pdf;
 pub mod pdf_write;
 pub mod qpdf;
 pub mod recorder;
+pub mod screenshot;
 pub mod sidecar;
 pub mod video;

@@ -111,6 +111,11 @@ pub struct Limits {
     pub watermark: bool,
     pub ocr_pages: Option<u32>,
     pub hardware_encoding: bool,
+    /// Screenshot → text (OCR from the screen). Paid.
+    pub capture_ocr: bool,
+    /// Full annotate tools (blur/pixelate, pen, highlighter, steps...). Free gets arrow, box, text.
+    /// Enforced in the UI only: the editor's output is just a picture.
+    pub annotate_full: bool,
 }
 
 impl Limits {
@@ -123,6 +128,8 @@ impl Limits {
             watermark: true,
             ocr_pages: Some(3),
             hardware_encoding: false,
+            capture_ocr: false,
+            annotate_full: false,
         }
     }
 
@@ -136,6 +143,8 @@ impl Limits {
             watermark: false,
             ocr_pages: None,
             hardware_encoding: true,
+            capture_ocr: true,
+            annotate_full: true,
         }
     }
 

@@ -1,4 +1,4 @@
-//! Abay Tools backend. See docs/DEVELOPER_SPEC.md.
+//! Abay All-in-One Tools backend. See docs/DEVELOPER_SPEC.md.
 
 mod commands;
 mod engines;
@@ -17,6 +17,12 @@ const FREE_MAX_PARALLEL: usize = 1;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must be first: a second launch (e.g. clicking the shortcut again) just shows this one.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| commands::background::show_main(app)))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![commands::background::MINIMIZED_ARG]),
+        ))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -35,8 +41,28 @@ pub fn run() {
             app.manage(JobQueue::new(FREE_MAX_PARALLEL, emit));
             app.manage(license::LicenseManager::new(license::device_id()));
             app.manage(commands::recorder::Recorder::default());
+            app.manage(commands::capture::Capture::default());
             commands::license::start(app.handle());
+
+            // Background mode: tray + global shortcuts work with the window closed.
+            commands::background::build_tray(app.handle())?;
+            commands::background::register_shortcuts(app.handle());
+            commands::background::init_autostart(app.handle());
+            // Started by Windows at login: stay in the tray; otherwise show the window.
+            if !std::env::args().any(|a| a == commands::background::MINIMIZED_ARG) {
+                commands::background::show_main(app.handle());
+            }
             Ok(())
+        })
+        // Closing the main window keeps the app in the tray (Quit is in the tray menu).
+        .on_window_event(|window, event| {
+            if window.label() == "main"
+                && let tauri::WindowEvent::CloseRequested { api, .. } = event
+            {
+                api.prevent_close();
+                let _ = window.hide();
+                let _ = window.emit("app://hidden-to-tray", ());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::enqueue_jobs,
@@ -61,6 +87,21 @@ pub fn run() {
             commands::recorder::recorder_resume,
             commands::recorder::recorder_stop,
             commands::recorder::recorder_timeline,
+            commands::capture::capture_start,
+            commands::capture::capture_info,
+            commands::capture::capture_finish,
+            commands::capture::capture_cancel,
+            commands::capture::preview_info,
+            commands::capture::preview_action,
+            commands::capture::capture_settings,
+            commands::capture::set_capture_settings,
+            commands::capture::save_annotated,
+            commands::capture::image_data_url,
+            commands::capture::open_prtscn_settings,
+            commands::background::snipping_tool_owns_prtscn,
+            commands::background::autostart_enabled,
+            commands::background::set_autostart,
+            commands::background::capture_shortcuts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
