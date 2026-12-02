@@ -1,6 +1,7 @@
 # Abay Tools: TODO
 
 What is left to build, in order. Done phases (0–8) are in git history and `DECISIONS.md`.
+Priority: 1) desktop app, 2) promotion website (subscriptions + downloads), 3) online version (last), mobile later.
 Items marked **(decide)** need an answer from the owner first.
 
 ---
@@ -129,3 +130,60 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [ ] Recorder: cursor highlight ring (needs the overlay window from phase 9); faster `ddagrab` capture.
 - [ ] Document Converter: reuse one LibreOffice profile so PDF conversion takes seconds, not about 1 minute.
 - [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real Amharic scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
+
+---
+
+## Website: abaytools.com (promotion + subscriptions + downloads)
+
+Goal: people find Abay All-in-One Tools, pay a subscription, download the desktop app and activate it.
+Built after or alongside desktop polish; the desktop app cannot be sold without it.
+
+### Public pages
+- [ ] Home: what Abay All-in-One Tools does, screenshots/video, "Download free" + "See pricing".
+- [ ] One page per tool (Video, Image, Docs, PDF, Compressor, Recorder, Screenshot), good for Google search.
+- [ ] Pricing: one subscription for every tool, 1 / 3 / 6 / 12 months; free version limits explained.
+- [ ] Download page: Windows installer (macOS when ready), version, system requirements, changelog.
+- [ ] FAQ, contact/support, privacy policy ("your files never leave your PC"), terms, refund policy.
+- [ ] English + Amharic.
+
+### Account
+- [ ] Sign up / log in (email + password; phone/OTP optional).
+- [ ] Dashboard: subscription status and end date, license key (copy), renew/upgrade.
+- [ ] Devices: list computers using the key, remove one (frees a slot; app's "manage devices" link points here).
+- [ ] Invoices/receipts.
+
+### Payments
+- [ ] Ethiopian payments: Telebirr and/or Chapa **(decide)**; card later if needed.
+- [ ] Buy and renew for 1/3/6/12 months; renewal extends the same key (the app picks it up automatically).
+- [ ] Payment webhook → create/extend subscription → email the license key.
+- [ ] Reminder emails before the subscription ends.
+
+### License server (real version of `mock-license-server/`)
+- [ ] Same API as the mock: `POST /api/activate`, `/api/validate`, `/api/deactivate`, same JSON and error codes (spec §7).
+- [ ] Ed25519 signing with the production private key (kept secret on the server); the public key goes into release builds via `ABAY_LICENSE_PUBLIC_KEY`.
+- [ ] License JSON: `app: "allinone"`, `plan: 1m|3m|6m|1y`, `products: ["*"]`, `expires_at`, `device_id`, `issued_at`, `validate_after` (+7 days).
+- [ ] 2 devices per subscription; revoke (refunds/abuse).
+- [ ] Rate limiting, HTTPS only, logs without personal file data.
+
+### Admin
+- [ ] Customers, subscriptions, payments, licenses, devices; manual extend/revoke; simple sales stats.
+
+### Downloads & updates
+- [ ] Host installers (and the auto-updater's `latest.json` + signatures) on the website or a storage bucket.
+
+### Decisions needed **(decide)**
+- [ ] Stack: Laravel (as the spec says) or another.
+- [ ] Hosting: Yegara cPanel (like WaliaGifts/Creative Lab) or a VPS.
+- [ ] Payments: Telebirr, Chapa, or both.
+- [ ] Prices for 1/3/6/12 months (ETB, and USD for foreign buyers?).
+- [ ] Separate repository (e.g. `AEdward/abaytools-web`).
+
+---
+
+## Online version (last)
+- [ ] Browser tools on abaytools.com, mostly running in the browser (WebAssembly), so files are not uploaded and server cost stays near zero.
+- [ ] First PDF + image tools, then Amharic OCR, then light video; DOCX→PDF would need a server.
+- [ ] Free with limits; the same subscription removes the limits; every page promotes the desktop app.
+
+## Mobile app (later, not planned yet)
+- Separate product (e.g. "Abay Scan & PDF"): camera scan → PDF, Amharic OCR from photos, image/PDF tools, video compress for Telegram. Android first; Flutter or React Native.
