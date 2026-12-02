@@ -106,6 +106,23 @@ fn manager_state_and_overdue_pause() {
 }
 
 #[test]
+fn expired_mock_license_is_remembered_as_ended() {
+    // The mock fixture runs 3 months from 2026-12-02; long after that it has ended.
+    let s: SignedLicense = serde_json::from_str(include_str!("mock_signed_fixture.json")).unwrap();
+    let m = LicenseManager::new("fixture-device".into());
+    let later = t("2028-01-01T00:00:00Z");
+    assert_eq!(m.apply(&s, later), Err(LicenseError::Expired));
+    let info = m.info(later);
+    assert!(!info.active && info.problem.is_none());
+    let ended = info.ended.expect("ended subscription shown");
+    assert_eq!((ended.plan.as_str(), ended.key_hint.as_str()), ("3m", "TEST-3M"));
+    assert_eq!(m.limits_for(ToolId::Video, later), Limits::free());
+    // Renewed: a valid license replaces the ended state.
+    assert!(m.apply(&s, t(NOW)).is_ok());
+    assert!(m.info(t(NOW)).ended.is_none());
+}
+
+#[test]
 fn key_masking() {
     assert_eq!(mask_key("ABAY-8F3K-Q9XZ-2M7P"), "ABAY-****-****-2M7P");
     assert_eq!(mask_key("TEST-ALL"), "TEST-ALL");

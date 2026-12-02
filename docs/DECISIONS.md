@@ -182,3 +182,12 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **2026-12-02: Licenses carry `"app": "allinone"`;** the app rejects licenses for other Abay products (`LicenseError::WrongApp`). The real license server must check the product on activate and validate as well.
 - **2026-12-02: Renewals need no new key.** At startup, an expired stored license is re-validated. If the customer renewed on the website, the server answers with the new end date and paid features return automatically. With 7 days or fewer left, the license dialog shows a reminder with a Renew link.
 - **2026-12-02: Mock server keys are now** TEST-1M, TEST-3M, TEST-6M, TEST-1Y, TEST-EXPIRED, TEST-REVOKED (replacing TEST-ALL, TEST-PDF and TEST-LIFETIME). Lifetime licenses (no end date) are still understood by the app but not sold.
+- **2026-12-02: Both activation paths: license key and "Sign in with your Abay account".** Sign-in returns the same signed license as the key (`/api/login`), so the security model and offline handling are identical. The password is sent once over HTTPS and never stored by the app; only the signed license is kept in the keychain.
+- **2026-12-02: Ended subscriptions are remembered, not forgotten.**
+  - When the stored license has expired (signature and device still valid), the app shows "Your subscription ended on …", offers Renew and "Check my subscription", and runs as the free version.
+  - The key stays stored, so a renewal on the website is picked up at the next start or check.
+  - The server answering `expired` no longer deletes the stored license; only `revoked` / `invalid_key` do.
+- **2026-12-02: Mock server additions:**
+  - `/api/login` with test@abaytools.com / test1234 (TEST-1Y) and ended@abaytools.com (no subscription).
+  - `TEST-SHORT` ends 2 minutes after activation.
+  - `/dev/renew {key, months}` simulates paying for a renewal, using the real renewal rule.

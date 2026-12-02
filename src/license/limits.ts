@@ -19,6 +19,8 @@ export interface LicenseInfo {
   expiresAt: string | null;
   keyHint: string | null;
   problem: string | null;
+  /** The stored subscription ran out and was not renewed yet. */
+  ended: { plan: string; keyHint: string; endedAt: string | null } | null;
   limits: Record<ToolId, Limits>;
 }
 

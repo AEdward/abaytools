@@ -159,6 +159,7 @@ impl Limits {
 pub struct LicenseManager {
     device_id: String,
     current: RwLock<Option<LicenseData>>,
+    ended: RwLock<Option<Ended>>,
     /// Shown to the user when a stored license could not be used (e.g. needs validation).
     problem: RwLock<Option<String>>,
 }
@@ -174,8 +175,20 @@ pub struct LicenseInfo {
     /// "ABAY-****-****-2M7P"
     pub key_hint: Option<String>,
     pub problem: Option<String>,
+    /// Set when the stored subscription has ended (not renewed yet): the UI offers Renew and
+    /// "Check my subscription". The app runs as the free version meanwhile.
+    pub ended: Option<Ended>,
     /// Limits for each tool, so the UI can explain them.
     pub limits: std::collections::BTreeMap<String, Limits>,
+}
+
+/// A subscription that ran out. Signature and device were verified; only the date failed.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ended {
+    pub plan: String,
+    pub key_hint: String,
+    pub ended_at: Option<DateTime<Utc>>,
 }
 
 pub fn mask_key(key: &str) -> String {
@@ -192,7 +205,7 @@ pub fn unlocks(d: &LicenseData, tool: ToolId) -> bool {
 
 impl LicenseManager {
     pub fn new(device_id: String) -> Self {
-        Self { device_id, current: RwLock::new(None), problem: RwLock::new(None) }
+        Self { device_id, current: RwLock::new(None), ended: RwLock::new(None), problem: RwLock::new(None) }
     }
 
     pub fn device_id(&self) -> &str {
@@ -203,14 +216,25 @@ impl LicenseManager {
     pub fn apply(&self, s: &SignedLicense, now: DateTime<Utc>) -> Result<LicenseData, LicenseError> {
         match verify(s, public_key::public_key_b64(), &self.device_id, now) {
             Ok(d) => {
+                *self.ended.write().unwrap() = None;
                 let overdue = validation(&d, now) == Validation::Overdue;
                 *self.problem.write().unwrap() =
                     overdue.then(|| "Connect to the internet so the app can confirm your license. Paid features resume after that.".into());
                 *self.current.write().unwrap() = Some(d.clone());
                 Ok(d)
             }
+            Err(LicenseError::Expired) => {
+                // `verify` checks the date last, so this data is signed and for this device.
+                *self.current.write().unwrap() = None;
+                *self.problem.write().unwrap() = None;
+                *self.ended.write().unwrap() = serde_json::from_str::<LicenseData>(&s.license)
+                    .ok()
+                    .map(|d| Ended { plan: d.plan, key_hint: mask_key(&d.key), ended_at: d.expires_at });
+                Err(LicenseError::Expired)
+            }
             Err(e) => {
                 *self.current.write().unwrap() = None;
+                *self.ended.write().unwrap() = None;
                 *self.problem.write().unwrap() = Some(format!("Your license could not be used: {e}."));
                 Err(e)
             }
@@ -223,6 +247,7 @@ impl LicenseManager {
 
     pub fn clear(&self) {
         *self.current.write().unwrap() = None;
+        *self.ended.write().unwrap() = None;
         *self.problem.write().unwrap() = None;
     }
 
@@ -254,6 +279,10 @@ impl LicenseManager {
             expires_at: d.as_ref().and_then(|d| d.expires_at),
             key_hint: d.as_ref().map(|d| mask_key(&d.key)),
             problem: self.problem.read().unwrap().clone(),
+            // Also covers a subscription that ran out while the app was open.
+            ended: self.ended.read().unwrap().clone().or_else(|| {
+                d.as_ref().filter(|d| d.expires_at.is_some_and(|e| now >= e)).map(|d| Ended { plan: d.plan.clone(), key_hint: mask_key(&d.key), ended_at: d.expires_at })
+            }),
             limits: ToolId::ALL.iter().map(|t| (t.as_str().to_string(), self.limits_for(*t, now))).collect(),
         }
     }

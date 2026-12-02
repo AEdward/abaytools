@@ -6,6 +6,7 @@ export const brand = {
   productUrl: "https://abaytools.com/all-in-one",
   pricingUrl: "https://abaytools.com/all-in-one/pricing",
   devicesUrl: "https://abaytools.com/account/devices",
+  forgotPasswordUrl: "https://abaytools.com/forgot-password",
   licenseApiUrl: import.meta.env.DEV ? "http://localhost:8787" : "https://abaytools.com",
   colors: { primary: "#1f6feb", primaryForeground: "#ffffff" },
 } as const;

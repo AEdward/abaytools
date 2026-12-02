@@ -48,13 +48,57 @@ pub async fn activate_license(app: AppHandle, key: String) -> AppResult<LicenseI
     Ok(m.info(Utc::now()))
 }
 
+/// Sign in with the abaytools.com account instead of typing the key.
+#[tauri::command]
+pub async fn sign_in(app: AppHandle, email: String, password: String) -> AppResult<LicenseInfo> {
+    let email = email.trim().to_lowercase();
+    if !email.contains('@') || email.len() > 254 || password.is_empty() || password.len() > 1024 {
+        return Err(AppError::InvalidOptions("enter the email and password of your Abay account".into()));
+    }
+    api::check_base_url(api_base())?;
+    let m = app.state::<LicenseManager>();
+    let req = api::ActivateRequest { key: "", device_id: m.device_id(), device_name: &license::device_name(), app_version: env!("CARGO_PKG_VERSION"), flavor: flavor() };
+    let signed = api::login(api_base(), &email, &password, &req).await?;
+    m.apply(&signed, Utc::now()).map_err(|e| AppError::Other(format!("The server sent a license this app cannot use: {e}.")))?;
+    store::save(&signed)?;
+    refresh(&app);
+    Ok(m.info(Utc::now()))
+}
+
+/// "Check my subscription": asks the server now (e.g. right after renewing on the website).
+#[tauri::command]
+pub async fn refresh_license(app: AppHandle) -> AppResult<LicenseInfo> {
+    let m = app.state::<LicenseManager>();
+    let Some(stored) = store::load() else { return Ok(m.info(Utc::now())) };
+    let key = serde_json::from_str::<license::LicenseData>(&stored.license).map_err(|_| AppError::Other("the stored license is damaged; activate again".into()))?.key;
+    api::check_base_url(api_base())?;
+    match api::validate(api_base(), &key, m.device_id()).await {
+        Ok(fresh) => {
+            // An Expired result here still updates the "ended" state shown to the user.
+            if m.apply(&fresh, Utc::now()).is_ok() || m.current().is_none() {
+                store::save(&fresh)?;
+            }
+        }
+        Err(api::ApiError::Expired) => {} // still not renewed: keep showing "ended"
+        Err(e @ (api::ApiError::Revoked | api::ApiError::InvalidKey)) => {
+            store::clear()?;
+            m.clear();
+            m.set_problem(e.to_string());
+        }
+        Err(e) => return Err(e.into()),
+    }
+    refresh(&app);
+    Ok(m.info(Utc::now()))
+}
+
 #[tauri::command]
 pub async fn deactivate_license(app: AppHandle) -> AppResult<LicenseInfo> {
     let m = app.state::<LicenseManager>();
-    if let Some(d) = m.current() {
+    let key = m.current().map(|d| d.key).or_else(|| store::load().and_then(|s| serde_json::from_str::<license::LicenseData>(&s.license).ok()).map(|d| d.key));
+    if let Some(key) = key {
         api::check_base_url(api_base())?;
         // Free the device slot on the server first; if offline, keep the license so nothing is lost.
-        api::deactivate(api_base(), &d.key, m.device_id()).await?;
+        api::deactivate(api_base(), &key, m.device_id()).await?;
     }
     store::clear()?;
     m.clear();
@@ -91,7 +135,8 @@ pub fn start(app: &AppHandle) {
                 }
             }
             Err(api::ApiError::Offline) => {} // grace period handles this
-            Err(e @ (api::ApiError::Expired | api::ApiError::Revoked | api::ApiError::InvalidKey)) => {
+            Err(api::ApiError::Expired) => {} // not renewed yet: keep it, keep showing "ended"
+            Err(e @ (api::ApiError::Revoked | api::ApiError::InvalidKey)) => {
                 let _ = store::clear();
                 m.clear();
                 m.set_problem(e.to_string());

@@ -53,6 +53,8 @@ pub fn run() {
             commands::license::license_info,
             commands::license::activate_license,
             commands::license::deactivate_license,
+            commands::license::sign_in,
+            commands::license::refresh_license,
             commands::recorder::recorder_sources,
             commands::recorder::recorder_start,
             commands::recorder::recorder_pause,

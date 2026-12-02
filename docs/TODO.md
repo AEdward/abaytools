@@ -165,6 +165,23 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] 2 devices per subscription; revoke (refunds/abuse).
 - [ ] Rate limiting, HTTPS only, logs without personal file data.
 
+### Activation: key AND account sign-in (both)
+- [x] App: "Sign in" tab (email + password) and "License key" tab in the License dialog. *(built, works with the mock server)*
+- [ ] Server: `POST /api/login` {email, password, device_id, device_name, app_version, flavor}: finds the account's active subscription, applies the device limit, returns the same signed license as activate. Errors: `invalid_credentials` (401), `no_subscription` (404), plus the activate errors.
+- [ ] Every subscription has exactly one license key (shown in the account, emailed after payment).
+- [ ] "Forgot password" page at `/forgot-password` (the app links to it).
+- [ ] Login rate limiting / lockout against password guessing.
+
+### Renewal
+- [ ] Renewal rule: renew **before** the end, so the new time is added on top of the current end date (no days lost); renew **after** the end, so the new period starts from the payment date.
+- [ ] Any length can be chosen when renewing (e.g. 1 month, then 1 year).
+- [ ] Renewal keeps the **same key**; the app picks it up at startup or via "Check my subscription".
+- [ ] `/api/validate` on an ended, not-renewed key answers `expired` (the app keeps showing "ended" and keeps the key for later).
+- [ ] Reminder emails 7 days, 3 days and 1 day before the end and on the end day, each with a Renew link.
+- [ ] Manual renewal (Telebirr/Chapa have no reliable automatic monthly charging); automatic renewal only if card payments are added later.
+- [ ] Longer plans cheaper per month (e.g. 3 months = pay 2.5, 1 year = pay 9-10). **(decide prices)**
+- [x] App: "Check my subscription" button, "subscription ended" state in the dialog + banner with Renew, 7-day reminder. *(built)*
+
 ### Admin
 - [ ] Customers, subscriptions, payments, licenses, devices; manual extend/revoke; simple sales stats.
 

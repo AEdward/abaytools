@@ -275,6 +275,8 @@ Editor (simple, not a full NLE):
 ### 7.2 Flows
 - **Activate**: user enters key → `POST {API}/api/activate {key, device_id, device_name, app_version, flavor}` → store signed license in keyring.
 - **Validate**: on startup, if `now > validate_after`, call `POST /api/validate` in the background. Offline grace: subscriptions **14 days** past `validate_after`; lifetime never needs validation.
+- **Sign in** (amended 2026-12-02): user enters the abaytools.com email + password → `POST {API}/api/login {email, password, device_id, device_name, app_version, flavor}` → same signed license as activate (password never stored). Errors: `invalid_credentials`, `no_subscription`, plus the activate errors.
+- **Renew**: same key, later `expires_at`. Before the end, time is added to the current end date; after it, it counts from the payment date. The app re-validates at startup when the license is ended or due, and via "Check my subscription". `/api/validate` answers `expired` while not renewed.
 - **Deactivate**: Settings → "Deactivate this device" → `POST /api/deactivate`, clear keyring.
 - Errors to handle: invalid key, device limit reached (show "manage devices on website" link), expired, revoked.
 - API base URL in `brand.ts`; dev points to `mock-license-server` at `http://localhost:8787`.

@@ -263,7 +263,7 @@
   "license": {
     "title": "License",
     "close": "Close",
-    "freeIntro": "You are using the free version. One subscription (1, 3, 6 or 12 months) unlocks every tool. Enter your license key to activate it.",
+    "freeIntro": "You are using the free version. One subscription (1, 3, 6 or 12 months) unlocks every tool. Sign in with your Abay account, or enter your license key.",
     "enterKey": "License key",
     "activate": "Activate",
     "activating": "Activating…",
@@ -290,7 +290,22 @@
       "1y": "1-year"
     },
     "expiresSoon": "Your subscription ends in {n} days. Renew on the website to keep everything unlocked; the app picks up the renewal automatically.",
-    "renew": "Renew"
+    "renew": "Renew",
+    "tabs": {
+      "signin": "Sign in",
+      "key": "License key"
+    },
+    "email": "Email",
+    "password": "Password",
+    "signIn": "Sign in",
+    "forgot": "Forgot password?",
+    "passwordNote": "Use the account you created on abaytools.com. Your password is sent securely once and never stored.",
+    "check": "Check my subscription",
+    "checkedActive": "Your subscription is active until {date}.",
+    "checkedNotRenewed": "No renewal found yet. If you just paid, wait a minute and check again.",
+    "endedOn": "Your {plan} subscription ended on {date}.",
+    "endedHelp": "The app now works as the free version; nothing was deleted. Renew on the website, then press \"Check my subscription\". Your key stays the same.",
+    "endedBanner": "Your subscription has ended: the free version limits apply again."
   },
   "recorder": {
     "unsupported": "Screen recording is not available on this system yet. You can still edit existing videos.",
