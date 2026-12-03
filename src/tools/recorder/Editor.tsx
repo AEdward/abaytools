@@ -220,7 +220,7 @@ export function Editor({ path }: { path: string }) {
           type="button"
           disabled={!outputDir}
           onClick={exportNow}
-          className="rounded-md bg-primary px-5 py-2 font-medium text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="rounded-md bg-primary hover:bg-primary-hover px-5 py-2 font-medium text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           {t("recorder.export")}
         </button>

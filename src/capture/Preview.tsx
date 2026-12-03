@@ -89,7 +89,7 @@ export function Preview() {
         <div className="flex flex-1 flex-col gap-2">
           <p className={p.upgrade ? "text-sm" : "text-sm text-red-600"}>{p.message}</p>
           {p.upgrade && (
-            <button type="button" onClick={() => openUrl(brand.pricingUrl)} className="w-fit rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+            <button type="button" onClick={() => openUrl(brand.pricingUrl)} className="w-fit rounded-md bg-gold px-3 py-1.5 text-sm font-semibold text-gold-foreground hover:brightness-95">
               {t("license.upgrade")}
             </button>
           )}
@@ -100,7 +100,7 @@ export function Preview() {
         <div className="flex flex-1 flex-col gap-2">
           <p className="text-sm">{p.message}</p>
           {p.action === "shortcuts" && (
-            <button type="button" onClick={() => api.previewAction("open")} className="w-fit rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+            <button type="button" onClick={() => api.previewAction("open")} className="w-fit rounded-md bg-primary hover:bg-primary-hover px-3 py-1.5 text-sm text-primary-foreground">
               {t("capture.changeShortcut")}
             </button>
           )}

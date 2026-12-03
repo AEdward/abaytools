@@ -22,7 +22,7 @@ const field = "rounded-md border border-border bg-background px-2 py-1 text-sm f
 const chip = (on: boolean) =>
   cn(
     "rounded-full border px-3 py-1 text-xs focus-visible:outline-2 focus-visible:outline-primary",
-    on ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
+    on ? "border-primary bg-primary hover:bg-primary-hover text-primary-foreground" : "border-border hover:bg-muted",
   );
 
 export function CompressOptionsPanel({ value, onChange }: { value: CompressOptions; onChange: (o: CompressOptions) => void }) {

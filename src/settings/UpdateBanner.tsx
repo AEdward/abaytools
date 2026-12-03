@@ -16,7 +16,7 @@ export function UpdateBanner() {
       {state.at === "available" ? (
         <>
           <span>{t("updates.available").replace("{v}", state.version)}</span>
-          <button type="button" onClick={install} className="rounded-md bg-primary px-2.5 py-0.5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-primary">
+          <button type="button" onClick={install} className="rounded-md bg-primary hover:bg-primary-hover px-2.5 py-0.5 text-primary-foreground focus-visible:outline-2 focus-visible:outline-primary">
             {t("updates.install")}
           </button>
           <button type="button" onClick={dismiss} aria-label={t("updates.later")} className="ml-auto rounded p-1 hover:bg-muted">

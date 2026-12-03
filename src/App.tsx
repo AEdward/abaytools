@@ -14,6 +14,7 @@ import { useLicense, useLicenseBridge } from "@/license/store";
 import { LicenseDialog } from "@/license/LicenseDialog";
 import SettingsPage from "@/settings/SettingsPage";
 import { UpdateBanner } from "@/settings/UpdateBanner";
+import { AppIcon } from "@/components/AppIcon";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
@@ -49,7 +50,10 @@ export default function App() {
       <TrayNavigation />
       <div className="flex h-screen flex-col bg-background text-foreground">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-          <span className="font-semibold">{appNameForFlavor(FLAVOR)}</span>
+          <span className="flex items-center gap-2 font-bold">
+            <AppIcon className="size-6" />
+            {appNameForFlavor(FLAVOR)}
+          </span>
           <div className="flex items-center gap-3">
             {IS_STANDALONE && (
               <button
@@ -66,7 +70,7 @@ export default function App() {
               onClick={() => setLicenseOpen(true)}
               className={cn(
                 "rounded-full px-2.5 py-0.5 text-xs",
-                active ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/70",
+                active ? "bg-gold-tint font-semibold text-gold-ink" : "bg-muted hover:bg-primary-tint",
                 info?.problem && "ring-2 ring-amber-500",
                 focusRing,
               )}
@@ -86,16 +90,16 @@ export default function App() {
         <UpdateBanner />
         <div className="flex min-h-0 flex-1">
           {!IS_STANDALONE && (
-            <nav className="w-56 shrink-0 border-r border-border p-2">
+            <nav className="w-56 shrink-0 border-r border-border bg-muted p-2">
               {ENABLED_TOOLS.map(({ id, icon: Icon }) => (
                 <NavLink
                   key={id}
                   to={`/${id}`}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted",
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-foreground hover:bg-background",
                       focusRing,
-                      isActive && "bg-primary text-primary-foreground hover:bg-primary",
+                      isActive && "bg-primary-tint font-semibold text-primary hover:bg-primary-tint",
                     )
                   }
                 >

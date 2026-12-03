@@ -3,36 +3,93 @@
 /* Dark mode follows the .dark class on <html> (set from the theme setting, see src/theme.ts). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens. Keep --primary in sync with brand.ts colors. */
+/* Design tokens from the brand guidelines (assets/brand, docs/BRAND.md). Keep --primary in sync
+   with brand.ts. Tool colours are for icon tiles only, never text. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
-  --muted: #f4f4f5;
-  --muted-foreground: #6b7280;
-  --border: #e5e7eb;
-  --primary: #1f6feb;
+  --foreground: #0b1b2b; /* Ink */
+  --muted: #f4f7fb; /* Surface Alt: panels, sidebar */
+  --muted-foreground: #4a5b70; /* Ink Muted */
+  --border: #d5dee9;
+  --border-strong: #8494a8; /* inputs, controls */
+  --primary: #0e4c92; /* Abay Blue */
+  --primary-hover: #0a3466; /* Blue Deep */
   --primary-foreground: #ffffff;
+  --primary-tint: #e3eefa; /* selected rows, drop zones */
+  --gold: #f2a93b; /* Sun Gold: Pro and upgrade only */
+  --gold-foreground: #0b1b2b;
+  --gold-ink: #8a5a00; /* gold-coloured text on light */
+  --gold-tint: #fdf1dc;
+  --success: #1e7a4c;
+  --warning: #9a5b00;
+  --danger: #b42318;
 }
 :root.dark {
-  --background: #0f1115;
-  --foreground: #e6e6e6;
-  --muted: #1c1f26;
-  --muted-foreground: #9aa0aa;
-  --border: #2a2e37;
+  --background: #0b1524; /* Night */
+  --foreground: #e8eef6;
+  --muted: #12213a;
+  --muted-foreground: #9fb0c4;
+  --border: #22344f;
+  --border-strong: #4a5b70;
+  --primary: #4a8fe0; /* light Abay Blue, as on the dark logo */
+  --primary-hover: #6aa5ea;
+  --primary-foreground: #0b1524;
+  --primary-tint: #15305a;
+  --gold-ink: #f2c47a;
+  --gold-tint: #2a1f0c;
+  --success: #4cc38a;
+  --warning: #f0b45a;
+  --danger: #f97066;
   color-scheme: dark;
 }
 @theme inline {
+  --font-sans: "Manrope Variable", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-tint: var(--primary-tint);
+  --color-gold: var(--gold);
+  --color-gold-foreground: var(--gold-foreground);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-tint: var(--gold-tint);
+  /* Status colours: the existing red/green/amber classes map onto the brand's. */
+  --color-red-500: var(--danger);
+  --color-red-600: var(--danger);
+  --color-green-600: var(--success);
+  --color-amber-100: var(--gold-tint);
+  --color-amber-200: var(--gold-ink);
+  --color-amber-400: var(--warning);
+  --color-amber-500: var(--gold);
+  --color-amber-700: var(--warning);
+  --color-amber-900: var(--gold-ink);
+  --color-amber-950: var(--gold-tint);
+  /* Corners: 6 px inputs and chips, 10 px buttons, cards and rows, 16 px tiles and drop zones. */
+  --radius-sm: 6px;
+  --radius: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
 }
 body {
   margin: 0;
-  font-family: system-ui, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Capture overlay/preview windows: no page background or scrollbars. */

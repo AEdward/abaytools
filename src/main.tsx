@@ -1,3 +1,5 @@
+import "@fontsource-variable/manrope";
+import "@fontsource/jetbrains-mono/500.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";

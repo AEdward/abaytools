@@ -89,7 +89,7 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
             onClick={() => onChange(applyPreset(value, id))}
             className={cn(
               "rounded-full border px-3 py-1 text-xs focus-visible:outline-2 focus-visible:outline-primary",
-              preset === id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
+              preset === id ? "border-primary bg-primary hover:bg-primary-hover text-primary-foreground" : "border-border hover:bg-muted",
             )}
           >
             {t(`image.presetNames.${id}`)}

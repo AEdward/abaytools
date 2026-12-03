@@ -135,7 +135,7 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
             </p>
             <p className="text-muted-foreground">{t("license.endedHelp")}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => openUrl(brand.pricingUrl)} className={cn(btn, "bg-primary text-primary-foreground")}>
+              <button type="button" onClick={() => openUrl(brand.pricingUrl)} className={cn(btn, "bg-gold font-semibold text-gold-foreground hover:brightness-95")}>
                 {t("license.renew")}
               </button>
               {checkButton}
@@ -184,7 +184,7 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
                   <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" className={input} />
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="submit" disabled={busy || !email.trim() || !password} className={cn(btn, "bg-primary text-primary-foreground")}>
+                  <button type="submit" disabled={busy || !email.trim() || !password} className={cn(btn, "bg-primary hover:bg-primary-hover text-primary-foreground")}>
                     {busy ? t("license.activating") : t("license.signIn")}
                   </button>
                   <button type="button" onClick={() => openUrl(brand.forgotPasswordUrl)} className={link}>
@@ -217,7 +217,7 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
                   />
                 </label>
                 <div className="flex items-center gap-3">
-                  <button type="submit" disabled={busy || !key.trim()} className={cn(btn, "bg-primary text-primary-foreground")}>
+                  <button type="submit" disabled={busy || !key.trim()} className={cn(btn, "bg-primary hover:bg-primary-hover text-primary-foreground")}>
                     {busy ? t("license.activating") : t("license.activate")}
                   </button>
                   <button type="button" onClick={() => openUrl(brand.pricingUrl)} className={cn(link, "ml-auto")}>

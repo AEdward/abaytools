@@ -153,7 +153,7 @@ export default function SettingsPage({ onOpenLicense }: { onOpenLicense: () => v
           </button>
           {updates.state.at === "none" && <span className="text-muted-foreground">{t("updates.none")}</span>}
           {updates.state.at === "available" && (
-            <button type="button" onClick={updates.install} className="rounded-md bg-primary px-3 py-1.5 text-primary-foreground">
+            <button type="button" onClick={updates.install} className="rounded-md bg-primary hover:bg-primary-hover px-3 py-1.5 text-primary-foreground">
               {t("updates.available").replace("{v}", updates.state.version)} {t("updates.install")}
             </button>
           )}

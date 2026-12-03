@@ -217,7 +217,7 @@ export function Annotate({ path, onClose }: { path: string; onClose: () => void 
               onClick={() => (locked ? openUrl(brand.pricingUrl) : setTool(id))}
               className={cn(
                 "relative rounded-md p-2 focus-visible:outline-2 focus-visible:outline-primary",
-                tool === id ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                tool === id ? "bg-primary hover:bg-primary-hover text-primary-foreground" : "hover:bg-muted",
                 locked && "opacity-50",
               )}
             >
@@ -286,7 +286,7 @@ export function Annotate({ path, onClose }: { path: string; onClose: () => void 
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={!img} className="rounded-md bg-primary px-5 py-2 font-medium text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <button type="button" onClick={save} disabled={!img} className="rounded-md bg-primary hover:bg-primary-hover px-5 py-2 font-medium text-primary-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           {t("annotate.save")}
         </button>
         {h.crop && (

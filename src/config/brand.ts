@@ -8,7 +8,7 @@ export const brand = {
   devicesUrl: "https://abaytools.com/account/devices",
   forgotPasswordUrl: "https://abaytools.com/forgot-password",
   licenseApiUrl: import.meta.env.DEV ? "http://localhost:8787" : "https://abaytools.com",
-  colors: { primary: "#1f6feb", primaryForeground: "#ffffff" },
+  colors: { primary: "#0e4c92", primaryForeground: "#ffffff", gold: "#f2a93b" },
 } as const;
 
 export const standaloneName = (toolName: string) => `${brand.shortName} ${toolName}`;
