@@ -289,3 +289,4 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Tray icon, global shortcuts, start with Windows and "keep running when closed" exist only in the full app and Abay Screenshot. The other standalone apps quit when their window closes. The tray "Screen Recorder" item is only in builds that have that page.
 - Standalone apps hide the sidebar and show a "Get all tools" link to the All-in-One product page.
 - Icons: all flavors use the main icon until per-app icons are designed.
+- Release workflow (2026-12-03): one checks job, then a matrix of 8 builds (suite + 7 flavors) uploading to one draft release with `gh`, instead of tauri-action, whose single `latest.json` would be overwritten by each app. Installers are NSIS only (the updater uses NSIS) and are renamed `abay-<slug>_<version>_x64-setup.exe` (no spaces). Feed URLs use the `DOWNLOAD_BASE_URL` repo variable (`{slug}` placeholder), defaulting to the GitHub release.

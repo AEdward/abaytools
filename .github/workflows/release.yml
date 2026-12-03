@@ -1,25 +1,18 @@
-# Release: push a tag like v0.2.0 -> signed installers + updater files in a draft GitHub release.
-# Secrets and setup: docs/RELEASING.md. macOS joins the matrix after the macOS phase (engines are
-# not pinned for macOS yet).
+# Release: push a tag like v0.2.0 -> the All-in-One app and every standalone app, each with its
+# own installer and update feed (<slug>-latest.json), in one draft GitHub release.
+# Secrets and setup: docs/RELEASING.md. macOS joins after the macOS phase.
 name: release
 
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            triple: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.os }}
+  checks:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -36,26 +29,20 @@ jobs:
           done
           exit $missing
 
+      - name: Tag matches the app version
+        shell: bash
+        run: |
+          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::tag ${GITHUB_REF_NAME} but tauri.conf.json says $v"; exit 1; }
+
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
+        with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.triple }}
-
       - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-
+        with: { workspaces: src-tauri -> target }
       - run: npm ci
-
-      # Pinned engines, verified by SHA-256 (scripts/binaries.json).
-      - name: Fetch engines
-        run: npm run fetch-binaries -- --triple ${{ matrix.triple }}
-
-      - name: Checks
+      - run: npm run fetch-binaries -- --triple x86_64-pc-windows-msvc
+      - name: Lint, types, tests
         shell: bash
         run: |
           npm run lint
@@ -63,19 +50,56 @@ jobs:
           npm test
           cd src-tauri && cargo clippy -- -D warnings && cargo test
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Create the draft release
+        shell: bash
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Abay Tools $GITHUB_REF_NAME" --notes ""
+
+  build:
+    needs: checks
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.flavor }}
+      - run: npm ci
+      - run: npm run fetch-binaries -- --triple x86_64-pc-windows-msvc
+
+      - name: Build
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Compiled into the app (option_env!).
           ABAY_LICENSE_PUBLIC_KEY: ${{ secrets.ABAY_LICENSE_PUBLIC_KEY }}
           ABAY_LICENSE_API: https://abaytools.com
-          # Signs the updater files (*.sig) and latest.json.
+          # Signs the updater files (*.sig).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Authenticode (code-signing certificate): see docs/RELEASING.md, "Windows signing".
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Abay All-in-One Tools ${{ github.ref_name }}"
-          releaseDraft: true
-          includeUpdaterJson: true
-          args: --config src-tauri/tauri.release.conf.json
+        run: |
+          if [ "${{ matrix.flavor }}" = suite ]; then
+            npx tauri build --bundles nsis --config src-tauri/tauri.release.conf.json
+          else
+            npm run build:flavor -- ${{ matrix.flavor }} --bundles nsis --config src-tauri/tauri.release.conf.json
+          fi
+
+      - name: Upload installer + update feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Where customers download from (repo variable), e.g. https://abaytools.com/downloads/{slug}.
+          # Unset: the GitHub release itself (only works if the repo/release is public).
+          DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
+        run: |
+          base="${DOWNLOAD_BASE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}}"
+          node scripts/updater-json.mjs ${{ matrix.flavor }} "$GITHUB_REF_NAME" "$base" > files.txt
+          mapfile -t files < files.txt
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

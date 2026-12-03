@@ -79,7 +79,7 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Standalone apps: Video Converter, Image Converter, Document Converter, PDF Toolkit, Video Compressor, Screen Recorder, and **Abay Screenshot** (new).
 - [x] Each flavor bundles only its engines (e.g. PDF Toolkit: qpdf + PDFium + Tesseract, no ffmpeg).
 - [ ] Per-app icons (all use the main icon for now).
-- [ ] Release workflow: build each standalone app too.
+- [x] Release workflow: builds all 8 apps (installer + `<slug>-latest.json` each) into one draft release.
 - [x] Single-tool flavor: "Get all tools → Abay Tools" menu item.
 - [x] Done when: the `compress` and `pdf` builds produce correctly named, smaller installers.
 

@@ -29,3 +29,24 @@ describe("build flavors", () => {
     expect(() => flavorConfig("../x", base)).toThrow(/Unknown flavor/);
   });
 });
+
+// @ts-expect-error plain .mjs build script without types
+import { feed, slugFor } from "./updater-json.mjs";
+
+describe("update feeds", () => {
+  it("each app has its own slug, matching its update address", () => {
+    expect(slugFor("suite")).toBe("all-in-one");
+    expect(slugFor("pdf")).toBe("pdf-toolkit");
+    expect(flavorConfig("pdf", base).plugins.updater.endpoints[0]).toContain(`/${slugFor("pdf")}/`);
+    expect(base.plugins.updater.endpoints[0]).toContain(`/${slugFor("suite")}/`);
+    expect(() => slugFor("x")).toThrow();
+  });
+  it("writes the Tauri static update format", () => {
+    expect(feed({ version: "0.2.0", signature: "sig", url: "https://x/a.exe", date: "2026-12-03T00:00:00Z" })).toEqual({
+      version: "0.2.0",
+      notes: "",
+      pub_date: "2026-12-03T00:00:00Z",
+      platforms: { "windows-x86_64": { signature: "sig", url: "https://x/a.exe" } },
+    });
+  });
+});

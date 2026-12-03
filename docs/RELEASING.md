@@ -16,11 +16,22 @@ The matching public key is in `src-tauri/tauri.conf.json` → `plugins.updater.p
 
 1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
 2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The `release` workflow runs the checks, builds the Windows installer, signs the update files,
-   and creates a **draft** GitHub release with the installer, `.sig` files and `latest.json`.
-4. Test the installer, then publish the release.
-5. Upload `latest.json` and the installer to `https://abaytools.com/downloads/all-in-one/`
-   (the URL in `plugins.updater.endpoints`). Installed apps check it on start, once a day.
+3. The `release` workflow checks the tag matches the version, runs the checks, then builds **8 apps
+   in parallel** (the All-in-One + 7 standalone apps). They all go into one **draft** GitHub release:
+   - `abay-<slug>_<version>_x64-setup.exe`: the installer.
+   - `<slug>-latest.json`: that app's update feed.
+
+   Slugs: `all-in-one`, `video-converter`, `image-converter`, `document-converter`, `pdf-toolkit`,
+   `video-compressor`, `screen-recorder`, `screenshot`.
+4. Test the installers, then publish the release.
+5. For each app, upload its installer to `https://abaytools.com/downloads/<slug>/`, and its
+   `<slug>-latest.json` there **renamed to `latest.json`** (the URL in that app's updater
+   endpoint). Installed apps check it on start, once a day.
+
+The installer address inside each feed comes from the repository variable `DOWNLOAD_BASE_URL`
+(Settings → Secrets and variables → Actions → Variables). Set it to
+`https://abaytools.com/downloads/{slug}`. If it is not set, the feeds point at the GitHub release,
+which customers can only reach if the repository is public.
 
 Local builds (`npm run tauri build`) don't make updater files and need no secrets. They use the
 dev license key, so **never give a locally built installer to customers.**
