@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import base from "../src-tauri/tauri.conf.json";
 // @ts-expect-error plain .mjs build script without types
 import { FLAVORS, flavorConfig } from "./flavors.mjs";
@@ -8,6 +9,10 @@ describe("build flavors", () => {
   it("has one flavor per tool, named like the app", () => {
     expect(Object.keys(FLAVORS).sort()).toEqual(TOOLS.map((t) => t.id).sort());
     for (const t of TOOLS) expect(FLAVORS[t.id].name).toBe(`Abay ${t.standaloneName}`);
+  });
+  it("every app's icon files exist", () => {
+    for (const f of Object.keys(FLAVORS))
+      for (const icon of flavorConfig(f, base).bundle.icon) expect(existsSync(`src-tauri/${icon}`), icon).toBe(true);
   });
   it("pdf bundles qpdf, pdfium and tesseract but no ffmpeg", () => {
     const c = flavorConfig("pdf", base);
@@ -23,6 +28,7 @@ describe("build flavors", () => {
     expect(c.bundle.externalBin).toEqual(["binaries/ffmpeg", "binaries/ffprobe"]);
     expect(Object.values(c.bundle.resources)).toEqual([null, null, null]);
     expect(c.mainBinaryName).toBe("abay-video-compressor");
+    expect(c.bundle.icon).toContain("icons/flavors/compress/icon.ico");
   });
   it("rejects unknown flavors (and the suite, which uses tauri.conf.json as is)", () => {
     expect(() => flavorConfig("suite", base)).toThrow(/Unknown flavor/);

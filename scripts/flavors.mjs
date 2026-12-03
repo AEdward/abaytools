@@ -5,6 +5,9 @@
 const SIDECARS = ["ffmpeg", "ffprobe", "pandoc"];
 const FOLDERS = ["qpdf", "pdfium", "tesseract"];
 
+/** Each app's icon set, made from assets/brand/png/icons-1024 with `tauri icon`. */
+const ICON_FILES = ["32x32.png", "128x128.png", "128x128@2x.png", "icon.icns", "icon.ico"];
+
 export const FLAVORS = {
   video: { name: "Abay Video Converter", slug: "video-converter", engines: ["ffmpeg", "ffprobe"] },
   image: { name: "Abay Image Converter", slug: "image-converter", engines: ["ffmpeg"] }, // ffmpeg: HEIC input
@@ -31,6 +34,7 @@ export function flavorConfig(flavor, base) {
     identifier: `com.abaytools.${flavor}`,
     app: { windows: base.app.windows.map((w) => ({ ...w, title: f.name })) },
     bundle: {
+      icon: ICON_FILES.map((i) => `icons/flavors/${flavor}/${i}`),
       externalBin: SIDECARS.filter((e) => f.engines.includes(e)).map((e) => `binaries/${e}`),
       resources,
     },
