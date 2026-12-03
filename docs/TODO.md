@@ -6,6 +6,13 @@ Items marked **(decide)** need an answer from the owner first.
 
 ---
 
+## Next up (from 2026-12-03)
+- [ ] Build an All-in-One **test** installer (`npm run tauri build`) and try the app installed. Test only: it uses the dev license key, never give it to customers.
+- [ ] Decide: launch with all 8 installers (All-in-One + 7 standalone) or only the All-in-One first (one-line change in `.github/workflows/release.yml`).
+- [ ] Real release `.exe` needs: the real license server (website), the 2 GitHub secrets + `DOWNLOAD_BASE_URL` (`docs/RELEASING.md`), download hosting; ideally a signing certificate.
+
+---
+
 ## Phase 9: Screenshot & quick capture (background mode)
 
 9a (done): tray, autostart, shortcuts, overlay, save/clipboard/preview, OCR text, Screenshot page.
