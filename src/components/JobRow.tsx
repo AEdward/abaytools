@@ -6,6 +6,7 @@ import { isFinished } from "@/store/jobs";
 import { baseName } from "./FileList";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { friendlyError, hasDetails } from "@/lib/errors";
 
 export function ProgressBar({ value }: { value: number }) {
   return (
@@ -64,10 +65,15 @@ export function JobRow({ job, detail }: { job: Job; detail?: (job: Job) => React
         </div>
       )}
       {s.state === "failed" && (
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">{t("jobs.details")}</summary>
-          <pre className="whitespace-pre-wrap">{s.error}</pre>
-        </details>
+        <div className="flex flex-col gap-1 text-xs">
+          <p className="text-red-600">{friendlyError(s.error)}</p>
+          {hasDetails(s.error) && (
+            <details className="text-muted-foreground">
+              <summary className="cursor-pointer">{t("jobs.details")}</summary>
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap select-text">{s.error}</pre>
+            </details>
+          )}
+        </div>
       )}
     </li>
   );

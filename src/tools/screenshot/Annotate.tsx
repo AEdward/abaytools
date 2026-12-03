@@ -43,6 +43,7 @@ import {
   type Shape,
   type Tool,
 } from "./annotateModel";
+import { friendlyError } from "@/lib/errors";
 
 const ICONS: Record<Tool, LucideIcon> = {
   arrow: ArrowUpRight,
@@ -84,7 +85,7 @@ export function Annotate({ path, onClose }: { path: string; onClose: () => void 
         i.onload = () => live && setImg(i);
         i.src = url;
       })
-      .catch((e) => live && setError(String(e)));
+      .catch((e) => live && setError(friendlyError(e)));
     return () => {
       live = false;
     };
@@ -166,7 +167,7 @@ export function Annotate({ path, onClose }: { path: string; onClose: () => void 
       const out = await api.saveAnnotated(path, exportPng(canvas.current, h.crop));
       setSaved(out);
     } catch (e) {
-      setError(String(e));
+      setError(friendlyError(e));
     }
     setH({ ...h }); // redraw the crop frame
   }, [h, img, path]);

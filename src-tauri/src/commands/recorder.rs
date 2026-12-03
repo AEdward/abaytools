@@ -7,7 +7,6 @@ use crate::engines::{sidecar, video};
 use crate::error::{AppError, AppResult};
 use crate::fs_utils::{self, WorkDir};
 use crate::jobs::ToolId;
-use crate::license::LicenseManager;
 use base64::Engine as _;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -88,6 +87,14 @@ pub async fn recorder_start(app: AppHandle, options: serde_json::Value, output_d
 }
 
 /// True while a recording runs (the record shortcut then means "stop").
+/// A recording started from the Recorder page (not a quick one) is running: that page shows
+/// its controls, so the main window must stay alive. Busy lock = treat as recording.
+pub fn recording_in_main(app: &AppHandle) -> bool {
+    let rec = app.state::<Recorder>();
+    let running = rec.session.try_lock().map(|s| s.is_some()).unwrap_or(true);
+    running && rec.quick.lock().unwrap().is_none()
+}
+
 pub async fn is_recording(app: &AppHandle) -> bool {
     app.state::<Recorder>().session.lock().await.is_some()
 }
@@ -99,7 +106,7 @@ pub async fn stop(app: &AppHandle) -> AppResult<PathBuf> {
 /// Starts a recording. `quick`: Some(gif) for recordings started from a shortcut.
 pub async fn start_session(app: AppHandle, opts: RecordOptions, output_dir: PathBuf, quick: Option<bool>) -> AppResult<()> {
     fs_utils::ensure_output_dir(&output_dir)?;
-    let limits = app.state::<LicenseManager>().limits_for(ToolId::Recorder, chrono::Utc::now());
+    let limits = super::settings::effective_limits(&app, ToolId::Recorder);
     let enc = if limits.hardware_encoding { video::h264_encoder().await } else { H264Encoder::OpenH264 };
     let rec = app.state::<Recorder>();
     {

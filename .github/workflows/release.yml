@@ -1,0 +1,81 @@
+# Release: push a tag like v0.2.0 -> signed installers + updater files in a draft GitHub release.
+# Secrets and setup: docs/RELEASING.md. macOS joins the matrix after the macOS phase (engines are
+# not pinned for macOS yet).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            triple: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # A release must never ship with the dev license key (its private half is in the repo).
+      - name: Check release secrets
+        shell: bash
+        env:
+          ABAY_LICENSE_PUBLIC_KEY: ${{ secrets.ABAY_LICENSE_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for v in ABAY_LICENSE_PUBLIC_KEY TAURI_SIGNING_PRIVATE_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::secret $v is not set"; missing=1; fi
+          done
+          exit $missing
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      # Pinned engines, verified by SHA-256 (scripts/binaries.json).
+      - name: Fetch engines
+        run: npm run fetch-binaries -- --triple ${{ matrix.triple }}
+
+      - name: Checks
+        shell: bash
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          cd src-tauri && cargo clippy -- -D warnings && cargo test
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Compiled into the app (option_env!).
+          ABAY_LICENSE_PUBLIC_KEY: ${{ secrets.ABAY_LICENSE_PUBLIC_KEY }}
+          ABAY_LICENSE_API: https://abaytools.com
+          # Signs the updater files (*.sig) and latest.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Authenticode (code-signing certificate): see docs/RELEASING.md, "Windows signing".
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Abay All-in-One Tools ${{ github.ref_name }}"
+          releaseDraft: true
+          includeUpdaterJson: true
+          args: --config src-tauri/tauri.release.conf.json

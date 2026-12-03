@@ -7,6 +7,9 @@ import { Overlay } from "./capture/Overlay";
 import { Preview } from "./capture/Preview";
 import { RecBar } from "./capture/RecBar";
 import "./index.css";
+import { watchTheme } from "./theme";
+
+watchTheme();
 
 /** Overlay and preview windows load the same page; the window label picks the UI. */
 const label = isTauri() ? getCurrentWindow().label : "main";

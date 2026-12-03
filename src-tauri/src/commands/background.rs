@@ -12,11 +12,63 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 /// Launched by "start with Windows": stay in the tray.
 pub const MINIMIZED_ARG: &str = "--minimized";
 
+/// Where the main window should go when it opens: a page, optionally with a file to edit.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Intent {
+    pub route: String,
+    pub edit: Option<std::path::PathBuf>,
+}
+
+/// The intent waiting for the main window (it may still be loading after being re-created).
+#[derive(Default)]
+pub struct PendingIntent(std::sync::Mutex<Option<Intent>>);
+
 pub fn show_main(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
+    open_main(app, None);
+}
+
+/// Shows the main window, re-creating it if it was destroyed in background mode. An intent is
+/// stored and announced; the page takes it when it is ready (`take_intent`), so nothing is lost
+/// while a new window is still loading.
+pub fn open_main(app: &AppHandle, intent: Option<Intent>) {
+    if let Some(i) = intent {
+        *app.state::<PendingIntent>().0.lock().unwrap() = Some(i);
+    }
+    let w = match app.get_webview_window("main") {
+        Some(w) => w,
+        None => match app.config().app.windows.iter().find(|c| c.label == "main").map(|c| tauri::WebviewWindowBuilder::from_config(app, c).and_then(|b| b.build())) {
+            Some(Ok(w)) => w,
+            Some(Err(e)) => return eprintln!("could not open the main window: {e}"),
+            None => return,
+        },
+    };
+    let _ = w.show();
+    let _ = w.unminimize();
+    let _ = w.set_focus();
+    let _ = app.emit_to("main", "app://intent", ());
+}
+
+/// Called by the main window when it loads and on every `app://intent` event.
+#[tauri::command]
+pub fn take_intent(app: AppHandle) -> Option<Intent> {
+    app.state::<PendingIntent>().0.lock().unwrap().take()
+}
+
+/// Closing the main window destroys it (frees about 100+ MB) unless work needs it: a running
+/// job or a recording started from the Recorder page. Then it is only hidden.
+pub fn main_busy(app: &AppHandle) -> bool {
+    let jobs = app.state::<crate::jobs::JobQueue>().list().iter().any(|j| !j.status.is_finished());
+    jobs || super::recorder::recording_in_main(app)
+}
+
+/// First close: a corner notice explains the app is still in the tray.
+pub fn first_close_notice(app: &AppHandle) {
+    let mut s = capture::load_settings(app);
+    if !s.tray_notice_shown {
+        s.tray_notice_shown = true;
+        let _ = capture::save_settings(app, &s);
+        capture::notice(app, "Abay All-in-One Tools is still running in the tray near the clock, so your shortcuts keep working. Right-click the tray icon to quit.", None);
     }
 }
 
@@ -70,6 +122,15 @@ pub fn register_shortcuts(app: &AppHandle) -> Vec<String> {
 }
 
 /// After the user changed shortcuts: drop the old ones, register the new ones.
+/// At startup: tell the user (even with no window open) which shortcuts another app owns.
+pub fn register_shortcuts_at_startup(app: &AppHandle) {
+    let failed = register_shortcuts(app);
+    if !failed.is_empty() {
+        let keys = failed.iter().map(|k| k.replace("CommandOrControl", "Ctrl").replace("PrintScreen", "PrtScn")).collect::<Vec<_>>().join(", ");
+        capture::notice(app, &format!("Another app is already using {keys}. Choose a different shortcut so it works."), Some("shortcuts"));
+    }
+}
+
 pub fn reregister(app: &AppHandle, old: &capture::Shortcuts) {
     for (keys, _) in bindings(old) {
         let _ = app.global_shortcut().unregister(keys.as_str());
@@ -90,7 +151,7 @@ pub fn snipping_tool_owns_prtscn() -> bool {
     {
         use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
         let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (key, val) = (wide(r"Control PanelKeyboard"), wide("PrintScreenKeyForSnippingEnabled"));
+        let (key, val) = (wide(r"Control Panel\Keyboard"), wide("PrintScreenKeyForSnippingEnabled"));
         let mut data: u32 = 0;
         let mut size = std::mem::size_of::<u32>() as u32;
         // SAFETY: valid null-terminated strings and an out-buffer of the declared size.
@@ -121,10 +182,11 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let color = MenuItem::with_id(app, "color", "Pick a colour", true, None::<&str>)?;
     let recorder = MenuItem::with_id(app, "recorder", "Screen Recorder", true, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", "Open Abay All-in-One Tools", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&shot, &text, &color, &sep()?, &record, &gif, &recorder, &sep()?, &open, &auto, &sep()?, &quit])?;
+    let menu = Menu::with_items(app, &[&shot, &text, &color, &sep()?, &record, &gif, &recorder, &sep()?, &open, &settings, &auto, &sep()?, &quit])?;
     let auto_item = auto.clone();
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("bundle icon"))
@@ -137,11 +199,9 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "record" => capture(app, Mode::Record),
             "gif" => capture(app, Mode::Gif),
             "color" => capture(app, Mode::Color),
-            "recorder" => {
-                show_main(app);
-                let _ = app.emit("app://navigate", "/recorder");
-            }
+            "recorder" => open_main(app, Some(Intent { route: "/recorder".into(), edit: None })),
             "open" => show_main(app),
+            "settings" => open_main(app, Some(Intent { route: "/settings".into(), edit: None })),
             "autostart" => {
                 let al = app.autolaunch();
                 let on = al.is_enabled().unwrap_or(false);

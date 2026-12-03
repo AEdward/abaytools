@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { useLicense } from "./store";
 import { daysLeft, planName } from "./limits";
+import { friendlyError } from "@/lib/errors";
 
 const btn = "rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 const link = "text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
@@ -46,7 +47,7 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
     try {
       await action();
     } catch (e) {
-      setError(String(e));
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }

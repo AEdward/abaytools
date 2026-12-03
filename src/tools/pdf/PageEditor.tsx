@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import type { PageEdit } from "./options";
 import { initialPages, rotatePage, toEdits, toggleDeleted, type EditorPage } from "./pages";
+import { friendlyError } from "@/lib/errors";
 
 const iconBtn = "rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-primary";
 
@@ -25,7 +26,7 @@ export function PageEditor({ file, onChange }: { file: string; onChange: (pages:
         setThumbs(t);
         setPages(initialPages(t.length));
       })
-      .catch((e) => live && setError(String(e)));
+      .catch((e) => live && setError(friendlyError(e)));
     return () => {
       live = false;
     };

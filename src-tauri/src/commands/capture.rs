@@ -43,11 +43,13 @@ pub struct CaptureSettings {
     pub ocr_languages: Vec<OcrLang>,
     /// Autostart is switched on once on first launch; after that the user's choice stands.
     pub autostart_initialized: bool,
+    /// The "still running in the tray" notice was shown once.
+    pub tray_notice_shown: bool,
 }
 
 impl Default for CaptureSettings {
     fn default() -> Self {
-        Self { shortcuts: Shortcuts::default(), delay: 0, screenshot_dir: None, ocr_languages: vec![OcrLang::Eng, OcrLang::Amh], autostart_initialized: false }
+        Self { shortcuts: Shortcuts::default(), delay: 0, screenshot_dir: None, ocr_languages: vec![OcrLang::Eng, OcrLang::Amh], autostart_initialized: false, tray_notice_shown: false }
     }
 }
 
@@ -82,6 +84,13 @@ pub enum Preview {
     Video { path: PathBuf },
     /// `upgrade`: the feature is part of the paid version (shows an Upgrade button).
     Error { message: String, upgrade: bool },
+    /// Information. `action` names a button: "shortcuts" opens the shortcut settings.
+    Notice { message: String, action: Option<String> },
+}
+
+/// Shows an information notice in the corner (works with no main window).
+pub fn notice(app: &AppHandle, message: &str, action: Option<&str>) {
+    show_preview(app, Preview::Notice { message: message.into(), action: action.map(Into::into) });
 }
 
 fn err(message: impl ToString) -> Preview {
@@ -225,6 +234,13 @@ pub async fn capture_finish(app: AppHandle, index: usize, rect: Rect) -> AppResu
         show_preview(&app, p);
         return Ok(());
     }
+    if mode == Mode::Pick {
+        // Desktop coordinates of the chosen area, for the Recorder page's "Part of the screen".
+        let (x, y, w, h) = screenshot::clamp(rect, shot.width, shot.height).ok_or_else(|| AppError::InvalidOptions("the selected area is empty".into()))?;
+        let picked = Rect { x: shot.x + x as i32, y: shot.y + y as i32, width: w, height: h };
+        let _ = app.emit_to("main", "capture://picked", picked);
+        return Ok(());
+    }
     if matches!(mode, Mode::Record | Mode::Gif) {
         drop(session);
         return start_quick_recording(app, &shot, rect, mode == Mode::Gif).await;
@@ -252,7 +268,7 @@ pub async fn capture_finish(app: AppHandle, index: usize, rect: Rect) -> AppResu
                 Err(e) => err(e),
             }
         }
-        Mode::Color | Mode::Record | Mode::Gif => unreachable!("handled above"),
+        Mode::Color | Mode::Record | Mode::Gif | Mode::Pick => unreachable!("handled above"),
         Mode::Text => match screenshot::read_text(&img, if langs.is_empty() { &[OcrLang::Eng] } else { &langs }).await {
             Ok(text) if text.is_empty() => err("No text was found in that area."),
             Ok(text) => match screenshot::copy_text(&text) {
@@ -414,14 +430,17 @@ pub fn preview_action(app: AppHandle, action: String) -> AppResult<()> {
     let p = app.state::<Capture>().preview.lock().unwrap().clone();
     match (action.as_str(), p) {
         ("edit", Some(Preview::Image { path, .. })) => {
-            super::background::show_main(&app);
-            let _ = app.emit_to("main", "app://edit-image", path);
+            super::background::open_main(&app, Some(super::background::Intent { route: "/screenshot".into(), edit: Some(path) }));
             preview_close(app);
             Ok(())
         }
         ("edit", Some(Preview::Video { path })) => {
-            super::background::show_main(&app);
-            let _ = app.emit_to("main", "app://edit-video", path);
+            super::background::open_main(&app, Some(super::background::Intent { route: "/recorder".into(), edit: Some(path) }));
+            preview_close(app);
+            Ok(())
+        }
+        ("open", Some(Preview::Notice { action: Some(a), .. })) if a == "shortcuts" => {
+            super::background::open_main(&app, Some(super::background::Intent { route: "/settings".into(), edit: None }));
             preview_close(app);
             Ok(())
         }
@@ -447,8 +466,9 @@ pub fn preview_action(app: AppHandle, action: String) -> AppResult<()> {
 }
 
 fn preview_close(app: AppHandle) {
+    // Closed, not hidden: in the background every idle webview costs memory.
     if let Some(w) = app.get_webview_window(PREVIEW) {
-        let _ = w.hide();
+        let _ = w.close();
     }
 }
 
@@ -459,7 +479,7 @@ pub fn capture_settings(app: AppHandle) -> (CaptureSettings, PathBuf) {
 
 /// Saves settings; if the shortcuts changed, re-registers them and returns which ones work.
 #[tauri::command]
-pub fn set_capture_settings(app: AppHandle, settings: CaptureSettings) -> AppResult<Vec<(String, bool)>> {
+pub fn set_capture_settings(app: AppHandle, mut settings: CaptureSettings) -> AppResult<Vec<(String, bool)>> {
     if let Some(d) = &settings.screenshot_dir {
         crate::fs_utils::ensure_output_dir(d)?;
     }
@@ -467,10 +487,30 @@ pub fn set_capture_settings(app: AppHandle, settings: CaptureSettings) -> AppRes
         return Err(AppError::InvalidOptions("delay must be 0, 3, 5 or 10 seconds".into()));
     }
     super::background::validate_shortcuts(&settings.shortcuts)?;
-    let old = load_settings(&app).shortcuts;
+    let stored = load_settings(&app);
+    // Internal flags are not the UI's to change.
+    settings.autostart_initialized = stored.autostart_initialized;
+    settings.tray_notice_shown = stored.tray_notice_shown;
+    let old = stored.shortcuts;
     save_settings(&app, &settings)?;
     if old != settings.shortcuts {
         super::background::reregister(&app, &old);
     }
     Ok(super::background::shortcut_status(&app))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notice_and_flags_serialize_for_the_ui() {
+        let n = Preview::Notice { message: "hi".into(), action: Some("shortcuts".into()) };
+        assert_eq!(serde_json::to_value(&n).unwrap(), serde_json::json!({ "kind": "notice", "message": "hi", "action": "shortcuts" }));
+        // Old settings files (without the new flag) still load.
+        let s: CaptureSettings = serde_json::from_str(r#"{"delay":3}"#).unwrap();
+        assert_eq!(s.delay, 3);
+        assert!(!s.tray_notice_shown);
+        assert_eq!(serde_json::to_value(Mode::Pick).unwrap(), "pick");
+    }
 }

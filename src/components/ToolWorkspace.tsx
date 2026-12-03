@@ -13,6 +13,7 @@ import { brand } from "@/config/brand";
 import { UpgradeBanner } from "@/license/UpgradeBanner";
 import { useLimits } from "@/license/store";
 import { batchProblem, isLimitError } from "@/license/limits";
+import { friendlyError } from "@/lib/errors";
 
 /** Keeps paths whose extension is in `accept` (case-insensitive). No `accept` = keep all. */
 export function filterByExt(paths: string[], accept?: string[]): { kept: string[]; skipped: number } {
@@ -84,7 +85,7 @@ export function ToolWorkspace({
       useJobs.getState().sync(await api.listJobs());
       setFiles([]);
     } catch (e) {
-      setError(String(e));
+      setError(friendlyError(e));
     }
   };
 

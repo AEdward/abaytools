@@ -49,5 +49,16 @@
       "binaries/pdfium/": "pdfium/",
       "binaries/tesseract/": "tesseract/"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU5MTE4RkEzOUU3QjBBOUYKUldTZkNudWVvNDhSV2F0SHV6bzJmZ3BVaVJFSFJGTTR1Vk9vK0NlYW9pcFg5Y2Z4OXllUFZRclMK",
+      "endpoints": [
+        "https://abaytools.com/downloads/all-in-one/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

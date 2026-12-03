@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { availableMonitors, getCurrentWindow, type Monitor } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { register, unregister } from "@tauri-apps/plugin-global-shortcut";
-import { Circle, Pause, Play, RefreshCw, Square } from "lucide-react";
+import { Circle, Crop, Pause, Play, RefreshCw, Square } from "lucide-react";
 import { api, inTauri, type RecordOptions, type RecordSource, type RecorderSources } from "@/lib/tauri";
 import { useOutputDir } from "@/components/OutputFolderPicker";
 import { OutputFolderPicker } from "@/components/OutputFolderPicker";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { clock } from "./segments";
+import { friendlyError } from "@/lib/errors";
 
 const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const HOTKEY_PAUSE = "CommandOrControl+Shift+P";
@@ -25,7 +26,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
   const [kind, setKind] = useState<Kind>("screen");
   const [monitor, setMonitor] = useState(0);
   const [windowTitle, setWindowTitle] = useState("");
-  const [region, setRegion] = useState({ x: 0, y: 0, width: 1280, height: 720 });
+  const [region, setRegion] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [fps, setFps] = useState<30 | 60>(30);
   const [cursor, setCursor] = useState(true);
   const [mic, setMic] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
 
   const loadSources = useCallback(() => {
     if (!inTauri()) return;
-    api.recorderSources().then(setSources).catch((e) => setError(String(e)));
+    api.recorderSources().then(setSources).catch((e) => setError(friendlyError(e)));
     availableMonitors().then(setMonitors).catch(() => {});
   }, []);
   useEffect(loadSources, [loadSources]);
@@ -46,6 +47,8 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
   useEffect(() => {
     if (!inTauri()) return;
     const offs: Array<Promise<() => void>> = [
+      // The area chosen with the screen overlay ("Select area").
+      listen<{ x: number; y: number; width: number; height: number }>("capture://picked", (e) => setRegion(e.payload)),
       listen<{ state: "recording" | "paused"; elapsed: number; limit: number | null }>("recorder://tick", (e) => {
         pausedRef.current = e.payload.state === "paused";
         setPhase({ at: "recording", paused: pausedRef.current, elapsed: e.payload.elapsed, limit: e.payload.limit });
@@ -66,15 +69,15 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
 
   const source = (): RecordSource | null => {
     if (kind === "window") return windowTitle ? { kind, title: windowTitle } : null;
-    if (kind === "region") return { kind, ...region };
+    if (kind === "region") return region ? { kind, ...region } : null;
     const m = monitors[monitor];
     return m ? { kind, x: m.position.x, y: m.position.y, width: m.size.width, height: m.size.height } : null;
   };
 
-  const togglePause = useCallback(() => (pausedRef.current ? api.recorderResume() : api.recorderPause()).catch((e) => setError(String(e))), []);
+  const togglePause = useCallback(() => (pausedRef.current ? api.recorderResume() : api.recorderPause()).catch((e) => setError(friendlyError(e))), []);
   const stop = useCallback(() => {
     setPhase({ at: "saving" });
-    api.recorderStop().catch((e) => setError(String(e)));
+    api.recorderStop().catch((e) => setError(friendlyError(e)));
   }, []);
 
   const start = async () => {
@@ -96,7 +99,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
       await Promise.all([unregister(HOTKEY_PAUSE), unregister(HOTKEY_STOP)]).catch(() => {});
       await getCurrentWindow().unminimize().catch(() => {});
       setPhase({ at: "setup" });
-      setError(String(e));
+      setError(friendlyError(e));
     }
   };
 
@@ -135,12 +138,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
     );
   }
 
-  const num = (k: keyof typeof region) => (
-    <label key={k} className="flex items-center gap-1.5 text-sm">
-      <span className="text-muted-foreground">{t(`recorder.region.${k}`)}</span>
-      <input type="number" value={region[k]} onChange={(e) => setRegion({ ...region, [k]: Math.round(Number(e.target.value)) })} className={cn(field, "w-24")} />
-    </label>
-  );
+  const pickArea = () => api.captureStart("pick").catch((e) => setError(friendlyError(e)));
   const canStart = !!source() && !!outputDir && !!sources;
   return (
     <section aria-label={t("recorder.start")} className="flex flex-col gap-4 rounded-xl border border-border p-4">
@@ -148,7 +146,16 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
         <span className="text-muted-foreground">{t("recorder.source")}</span>
         {(["screen", "region", "window"] as Kind[]).map((k) => (
           <label key={k} className="flex items-center gap-1.5">
-            <input type="radio" name="rec-source" checked={kind === k} onChange={() => setKind(k)} className="accent-primary" />
+            <input
+              type="radio"
+              name="rec-source"
+              checked={kind === k}
+              onChange={() => {
+                setKind(k);
+                if (k === "region" && !region) pickArea();
+              }}
+              className="accent-primary"
+            />
             {t(`recorder.sources.${k}`)}
           </label>
         ))}
@@ -163,7 +170,18 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
             ))}
           </select>
         )}
-        {kind === "region" && (["x", "y", "width", "height"] as const).map(num)}
+        {kind === "region" && (
+          <>
+            <button type="button" onClick={pickArea} className={cn(field, "inline-flex items-center gap-1.5 hover:bg-muted")}>
+              <Crop className="size-4" /> {region ? t("recorder.region.change") : t("recorder.region.select")}
+            </button>
+            {region && (
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {t("recorder.region.chosen").replace("{w}", String(region.width)).replace("{h}", String(region.height))}
+              </span>
+            )}
+          </>
+        )}
         {kind === "window" && (
           <>
             <select aria-label={t("recorder.window")} value={windowTitle} onChange={(e) => setWindowTitle(e.target.value)} className={cn(field, "max-w-md")}>

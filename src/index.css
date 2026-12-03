@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows the .dark class on <html> (set from the theme setting, see src/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Design tokens. Keep --primary in sync with brand.ts colors. */
 :root {
   --background: #ffffff;
@@ -10,14 +13,13 @@
   --primary: #1f6feb;
   --primary-foreground: #ffffff;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f1115;
-    --foreground: #e6e6e6;
-    --muted: #1c1f26;
-    --muted-foreground: #9aa0aa;
-    --border: #2a2e37;
-  }
+:root.dark {
+  --background: #0f1115;
+  --foreground: #e6e6e6;
+  --muted: #1c1f26;
+  --muted-foreground: #9aa0aa;
+  --border: #2a2e37;
+  color-scheme: dark;
 }
 @theme inline {
   --color-background: var(--background);

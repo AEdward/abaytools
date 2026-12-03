@@ -320,10 +320,9 @@
     "pickWindow": "Choose a window…",
     "refresh": "Refresh list",
     "region": {
-      "x": "X",
-      "y": "Y",
-      "width": "Width",
-      "height": "Height"
+      "select": "Select area on screen",
+      "change": "Choose another area",
+      "chosen": "{w} × {h} pixels"
     },
     "fps": "Frame rate",
     "cursor": "Show the mouse pointer",
@@ -418,7 +417,8 @@
       "text": "Drag over the text to read · Esc to cancel",
       "color": "Click to copy a colour · Esc to cancel",
       "record": "Drag the area to record · click a window · Enter for the whole screen · Esc to cancel",
-      "gif": "Drag the area for the GIF · click a window · Enter for the whole screen · Esc to cancel"
+      "gif": "Drag the area for the GIF · click a window · Enter for the whole screen · Esc to cancel",
+      "pick": "Drag the area to record · click a window · Enter for the whole screen · Esc to cancel"
     },
     "actions": {
       "image": {
@@ -454,7 +454,9 @@
     "recordingSaved": "Recording saved",
     "paidFeature": "Paid feature",
     "edit": "Edit",
-    "openEditor": "Open in editor"
+    "openEditor": "Open in editor",
+    "notice": "Abay All-in-One Tools",
+    "changeShortcut": "Change shortcut"
   },
   "annotate": {
     "title": "Annotate",
@@ -486,5 +488,52 @@
     "removeCrop": "Remove crop",
     "saveNote": "Saved as a new file \"<name> (edited).png\"; the original stays as it was.",
     "saved": "Saved and copied."
+  },
+  "settings": {
+    "title": "Settings",
+    "intro": "Settings for the whole app. Options for a single conversion are on each tool's page.",
+    "general": "General",
+    "theme": "Theme",
+    "themes": {
+      "system": "Same as Windows",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "performance": "Speed",
+    "parallel": "Files converted at the same time",
+    "parallelAuto": "Automatic ({n})",
+    "parallelFree": "The free version converts one file at a time.",
+    "hardware": "Use the graphics card for H.264 video (faster)",
+    "hardwareHelp": "Turn this off if exported videos look wrong or a conversion fails on your graphics card. Part of the paid version.",
+    "documents": "Documents",
+    "libreofficeHelp": "Word, Excel and PowerPoint files are converted with LibreOffice (free).",
+    "licenseActive": "Your {plan} subscription is active until {date}.",
+    "licenseEnded": "Your subscription ended. Renew to unlock every tool again.",
+    "licenseFree": "You are using the free version.",
+    "manageLicense": "License and subscription…",
+    "manageDevices": "Manage my computers",
+    "about": "About",
+    "version": "version {v}"
+  },
+  "updates": {
+    "available": "Version {v} is ready.",
+    "install": "Install and restart",
+    "later": "Later",
+    "downloading": "Downloading the update… {p}",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "none": "You have the latest version.",
+    "failed": "Could not check for updates: {e}"
+  },
+  "errors": {
+    "cancelled": "Cancelled.",
+    "notFound": "The file was moved or deleted. Add it again.",
+    "diskFull": "The disk is full. Free some space or choose another output folder.",
+    "access": "Windows didn't allow access to this file. Close any app that has it open, or choose another output folder.",
+    "password": "This file is protected with a password. Remove the password first, then try again.",
+    "timeout": "This took too long and was stopped. Try a smaller file.",
+    "damaged": "This file looks damaged, or it's in a format we can't read.",
+    "engineMissing": "A part of the app is missing. Reinstall Abay All-in-One Tools.",
+    "generic": "Something went wrong. Open \"Details\" to see what happened."
   }
 }

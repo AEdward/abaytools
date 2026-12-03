@@ -1,7 +1,6 @@
 //! License commands: status, activate, deactivate, and the startup check (spec §7.2).
 
 use crate::error::{AppError, AppResult};
-use crate::jobs::JobQueue;
 use crate::license::{self, api, store, LicenseInfo, LicenseManager, Validation};
 use chrono::Utc;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -17,13 +16,10 @@ fn flavor() -> &'static str {
     option_env!("ABAY_FLAVOR").unwrap_or("suite")
 }
 
-/// After any license change: parallel job count follows the license, and the UI hears about it.
+/// After any license change: parallel job count follows the license (and preferences), and the UI hears about it.
 fn refresh(app: &AppHandle) {
+    super::settings::sync_queue(app);
     let m = app.state::<LicenseManager>();
-    let (queue, wanted) = (app.state::<JobQueue>(), m.max_parallel(Utc::now()));
-    if queue.max_parallel() != wanted {
-        queue.set_max_parallel(wanted);
-    }
     let _ = app.emit("license://changed", m.info(Utc::now()));
 }
 

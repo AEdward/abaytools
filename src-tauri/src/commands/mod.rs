@@ -4,6 +4,7 @@ pub mod background;
 pub mod capture;
 pub mod license;
 pub mod recorder;
+pub mod settings;
 
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::docs::{self, DocOptions};
@@ -24,6 +25,7 @@ use uuid::Uuid;
 pub fn enqueue_jobs(
     queue: State<'_, JobQueue>,
     licenses: State<'_, LicenseManager>,
+    prefs: State<'_, settings::Prefs>,
     tool: ToolId,
     inputs: Vec<PathBuf>,
     options: serde_json::Value,
@@ -34,7 +36,7 @@ pub fn enqueue_jobs(
     }
     fs_utils::ensure_output_dir(&output_dir)?;
     // Free-version limits are enforced here, not in the UI (spec §7.3).
-    let limits = licenses.limits_for(tool, chrono::Utc::now());
+    let limits = prefs.get().apply(licenses.limits_for(tool, chrono::Utc::now()));
     let sizes = inputs.iter().map(|p| std::fs::metadata(p).map(|m| m.len())).collect::<Result<Vec<_>, _>>()?;
     limits.check_batch(&sizes)?;
     // Validate tool options up front so bad options fail the request, not every job.

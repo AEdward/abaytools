@@ -67,7 +67,7 @@ export interface Timeline {
 }
 
 /** Quick capture. Mirrors Rust `commands::capture`. */
-export type CaptureMode = "image" | "text" | "color" | "record" | "gif";
+export type CaptureMode = "image" | "text" | "color" | "record" | "gif" | "pick";
 export interface CaptureMonitor {
   index: number;
   x: number;
@@ -82,7 +82,18 @@ export type CapturePreview =
   | { kind: "text"; text: string }
   | { kind: "color"; hex: string }
   | { kind: "video"; path: string }
-  | { kind: "error"; message: string; upgrade: boolean };
+  | { kind: "error"; message: string; upgrade: boolean }
+  | { kind: "notice"; message: string; action: "shortcuts" | null };
+/** App-wide preferences the backend enforces (can only lower the license limits). */
+export interface AppPrefs {
+  parallelJobs: number | null;
+  hardwareEncoding: boolean;
+}
+/** Where the main window should go when it opens (tray, corner preview). */
+export interface AppIntent {
+  route: string;
+  edit: string | null;
+}
 export interface Shortcuts {
   image: string;
   text: string;
@@ -131,7 +142,7 @@ export const api = {
   captureFinish: (index: number, rect: { x: number; y: number; width: number; height: number }) => invoke<void>("capture_finish", { index, rect }),
   captureCancel: () => invoke<void>("capture_cancel"),
   previewInfo: () => invoke<CapturePreview | null>("preview_info"),
-  previewAction: (action: "copy" | "delete" | "close" | "edit") => invoke<void>("preview_action", { action }),
+  previewAction: (action: "copy" | "delete" | "close" | "edit" | "open") => invoke<void>("preview_action", { action }),
   saveAnnotated: (original: string, pngBase64: string) => invoke<string>("save_annotated", { original, pngBase64 }),
   imageDataUrl: (path: string) => invoke<string>("image_data_url", { path }),
   snippingToolOwnsPrtscn: () => invoke<boolean>("snipping_tool_owns_prtscn"),
@@ -140,6 +151,9 @@ export const api = {
   setCaptureSettings: (settings: CaptureSettings) => invoke<Array<[string, boolean]>>("set_capture_settings", { settings }),
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
+  appPrefs: () => invoke<AppPrefs>("app_prefs"),
+  setAppPrefs: (prefs: AppPrefs) => invoke<AppPrefs>("set_app_prefs", { prefs }),
+  takeIntent: () => invoke<AppIntent | null>("take_intent"),
   captureShortcuts: () => invoke<Array<[string, boolean]>>("capture_shortcuts"),
   estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
 

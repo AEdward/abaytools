@@ -259,3 +259,24 @@ Decisions not covered by DEVELOPER_SPEC.md.
 
 ## Language
 - The app and website are English-only (international audience). No Amharic interface. Tesseract still ships the Amharic OCR language as a reading option.
+
+## Phase 9c — Finishing background mode
+- Closing the main window **destroys** it (and the corner preview is closed, not hidden) to save memory. Exception: if a job is running or a Recorder-page recording is in progress, it is only hidden, because that page holds the controls. `RunEvent::ExitRequested` without an exit code is prevented, so the app stays in the tray. Quit (exit code 0) still exits.
+- Opening the window again re-creates it from the `main` config. Tray/preview actions ("open Recorder", "edit this screenshot") are stored as a pending **intent**, and the page takes it on load and on `app://intent`, so nothing is lost while the new window loads. This replaces the `app://navigate` / `app://edit-*` events.
+- The first close shows a corner notice ("still running in the tray"), once.
+- Shortcut conflicts: at startup, shortcuts another app owns are announced in a corner notice with a "Change shortcut" button. The Screenshot page already marks them in red.
+- Recorder "Part of the screen" uses the capture overlay (new `pick` mode), which returns desktop coordinates to the page. The x/y/width/height inputs were removed.
+- Fixed: the Snipping Tool registry path had lost its backslash (`Control Panel\Keyboard`), so detection always assumed "on".
+
+## Polish — Settings screen
+- One page at `/settings` (gear icon, tray "Settings", and the "shortcut taken" notice). Tool-specific options stay on each tool's page.
+- **Parallel jobs** and **hardware encoding** are stored by the backend (`app.json`) because Rust enforces them: they can only *lower* what the license allows (`AppPrefs::apply`). All limit checks use the license limits with the preferences applied.
+- **Theme** (system/light/dark) is a frontend setting. Dark mode is a `.dark` class on `<html>` (Tailwind `@custom-variant dark`) instead of the media query. Every window applies it on load, and the `storage` event keeps open windows in step.
+- Shortcuts and screenshot options are one shared component, shown on both the Screenshot page and Settings. The LibreOffice picker is shared with the Document Converter.
+- No language option: the app is English-only.
+
+## Polish — updater, release, errors, Tesseract
+- **Updater**: `tauri-plugin-updater` with a minisign key pair made on 2026-12-03 (private key outside the repo, see `docs/RELEASING.md`). Endpoint `https://abaytools.com/downloads/all-in-one/latest.json`. Updater files are only built in CI (`tauri.release.conf.json` sets `createUpdaterArtifacts`), so local `tauri build` needs no secrets. Background check at most once a day and silent on failure. The Settings check shows errors.
+- **Release workflow** is Windows-only until macOS engines are pinned. It fails fast if `ABAY_LICENSE_PUBLIC_KEY` is missing, because a release with the dev key (whose private key is in the repo) would let anyone forge licenses.
+- **Errors**: `friendlyError()` maps common failures (disk full, access denied, missing file, password, damaged file, timeout) to one sentence. Our own short messages pass through without the "Invalid options:" prefix. Anything long becomes "Something went wrong" with the raw text behind Details.
+- **Tesseract trim**: the include list is the transitive import closure of tesseract.exe (read from the PE import tables). Pango, cairo, ICU and glib are only used by training tools.

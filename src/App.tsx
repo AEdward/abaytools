@@ -1,7 +1,7 @@
 import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
-import { inTauri } from "@/lib/tauri";
+import { api, inTauri } from "@/lib/tauri";
 import { Settings } from "lucide-react";
 import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config/flavor";
 import { t } from "@/i18n";
@@ -10,21 +10,27 @@ import { useJobEventsBridge } from "@/store/useJobEventsBridge";
 import { useState } from "react";
 import { useLicense, useLicenseBridge } from "@/license/store";
 import { LicenseDialog } from "@/license/LicenseDialog";
+import SettingsPage from "@/settings/SettingsPage";
+import { UpdateBanner } from "@/settings/UpdateBanner";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
-/** Lets the tray menu open a tool ("app://navigate"). */
+/**
+ * Follows intents from the tray and the corner preview ("open the Recorder", "edit this
+ * screenshot"). The window may have just been re-created, so it also asks once on load.
+ */
 function TrayNavigation() {
   const navigate = useNavigate();
   useEffect(() => {
     if (!inTauri()) return;
-    const offs = [
-      listen<string>("app://navigate", (e) => navigate(e.payload)),
-      listen<string>("app://edit-image", (e) => navigate("/screenshot", { state: { edit: e.payload } })),
-      listen<string>("app://edit-video", (e) => navigate("/recorder", { state: { edit: e.payload } })),
-    ];
+    const follow = () =>
+      api.takeIntent().then((i) => {
+        if (i) navigate(i.route, { state: i.edit ? { edit: i.edit } : null });
+      });
+    follow();
+    const off = listen("app://intent", follow);
     return () => {
-      offs.forEach((o) => o.then((f) => f()));
+      off.then((f) => f());
     };
   }, [navigate]);
   return null;
@@ -55,11 +61,17 @@ export default function App() {
             >
               {active ? t("app.active").replace("{name}", appNameForFlavor(FLAVOR)) : t("app.free")}
             </button>
-            <button aria-label={t("app.settings")} className={cn("rounded-md p-1.5 hover:bg-muted", focusRing)}>
+            <NavLink
+              to="/settings"
+              aria-label={t("app.settings")}
+              title={t("app.settings")}
+              className={({ isActive }) => cn("rounded-md p-1.5 hover:bg-muted", isActive && "bg-muted", focusRing)}
+            >
               <Settings className="size-4" />
-            </button>
+            </NavLink>
           </div>
         </header>
+        <UpdateBanner />
         <div className="flex min-h-0 flex-1">
           {!IS_STANDALONE && (
             <nav className="w-56 shrink-0 border-r border-border p-2">
@@ -86,6 +98,7 @@ export default function App() {
               {ENABLED_TOOLS.map(({ id, screen: Screen }) => (
                 <Route key={id} path={`/${id}`} element={<Screen />} />
               ))}
+              <Route path="/settings" element={<SettingsPage onOpenLicense={() => setLicenseOpen(true)} />} />
               <Route path="*" element={<Navigate to={`/${ENABLED_TOOLS[0].id}`} replace />} />
             </Routes>
           </main>

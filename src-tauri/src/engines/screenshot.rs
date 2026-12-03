@@ -22,6 +22,8 @@ pub enum Mode {
     Record,
     /// Record the selected area, saved as an animated GIF.
     Gif,
+    /// Only choose an area and hand it back to the Recorder page.
+    Pick,
 }
 
 /// A rectangle in physical pixels.

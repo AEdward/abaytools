@@ -11,6 +11,7 @@ import { isFree } from "@/license/limits";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { SPEEDS, clock, initialSegments, outputDuration, playableTime, removeSegment, segmentAt, splitAt, toExport, updateSegment, type Segment } from "./segments";
+import { friendlyError } from "@/lib/errors";
 
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary";
 const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
@@ -57,7 +58,7 @@ export function Editor({ path }: { path: string }) {
         setTimeline(tl);
         setSegs(initialSegments(tl.duration));
       })
-      .catch((e) => live && setError(String(e)));
+      .catch((e) => live && setError(friendlyError(e)));
     return () => {
       live = false;
     };
@@ -103,7 +104,7 @@ export function Editor({ path }: { path: string }) {
       await api.enqueueJobs("recorder", [path], { segments: toExport(segs), quality }, outputDir);
       useJobs.getState().sync(await api.listJobs());
     } catch (e) {
-      setError(String(e));
+      setError(friendlyError(e));
     }
   };
 

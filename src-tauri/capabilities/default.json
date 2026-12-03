@@ -23,6 +23,8 @@
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
     "core:window:allow-hide",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

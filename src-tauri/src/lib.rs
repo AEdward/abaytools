@@ -26,6 +26,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // Signed auto-updates (public key + endpoint in tauri.conf.json; see docs/RELEASING.md).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             if let Ok(dir) = app.path().resource_dir() {
                 engines::sidecar::set_resource_dir(dir);
@@ -42,11 +45,13 @@ pub fn run() {
             app.manage(license::LicenseManager::new(license::device_id()));
             app.manage(commands::recorder::Recorder::default());
             app.manage(commands::capture::Capture::default());
+            app.manage(commands::background::PendingIntent::default());
+            app.manage(commands::settings::load(app.handle()));
             commands::license::start(app.handle());
 
             // Background mode: tray + global shortcuts work with the window closed.
             commands::background::build_tray(app.handle())?;
-            commands::background::register_shortcuts(app.handle());
+            commands::background::register_shortcuts_at_startup(app.handle());
             commands::background::init_autostart(app.handle());
             // Started by Windows at login: stay in the tray; otherwise show the window.
             if !std::env::args().any(|a| a == commands::background::MINIMIZED_ARG) {
@@ -54,14 +59,18 @@ pub fn run() {
             }
             Ok(())
         })
-        // Closing the main window keeps the app in the tray (Quit is in the tray menu).
+        // Closing the main window keeps the app in the tray (Quit is in the tray menu). The window
+        // is destroyed to free memory, unless a job or a Recorder-page recording still needs it.
         .on_window_event(|window, event| {
             if window.label() == "main"
                 && let tauri::WindowEvent::CloseRequested { api, .. } = event
             {
-                api.prevent_close();
-                let _ = window.hide();
-                let _ = window.emit("app://hidden-to-tray", ());
+                let app = window.app_handle();
+                if commands::background::main_busy(app) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                commands::background::first_close_notice(app);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -102,7 +111,16 @@ pub fn run() {
             commands::background::autostart_enabled,
             commands::background::set_autostart,
             commands::background::capture_shortcuts,
+            commands::background::take_intent,
+            commands::settings::app_prefs,
+            commands::settings::set_app_prefs,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, event| {
+            // Last window closed: keep running in the tray. Only Quit (an explicit exit code) exits.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
 }

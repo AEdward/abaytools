@@ -1,5 +1,4 @@
 use super::*;
-use crate::license::Limits;
 use crate::engines::ffmpeg::{AudioStream, VideoStream};
 use serde_json::json;
 
@@ -111,7 +110,7 @@ async fn hits_target_size_within_5_percent() {
 
     let o = opts(json!({ "mode": { "kind": "target", "mb": 3 } }));
     assert!(estimate(&src, &o).await.unwrap().est_bytes <= 3_000_000);
-    let out = compress(&src, d.path(), &o, &Limits::paid(), &|_| {}).await.unwrap();
+    let out = compress(&src, d.path(), &o, &crate::license::Limits::paid(), &|_| {}).await.unwrap();
     assert_eq!(out[0], d.path().join("clip (compressed).mp4"));
     let size = std::fs::metadata(&out[0]).unwrap().len() as f64;
     assert!((size - 3e6).abs() / 3e6 <= 0.05, "got {size} bytes from {source}");

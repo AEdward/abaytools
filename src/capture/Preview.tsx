@@ -51,7 +51,7 @@ export function Preview() {
     >
       <header className="flex items-center justify-between text-sm font-medium">
         <span className="flex items-center gap-1.5">
-          {p.kind !== "error" && <Check className="size-4 text-green-600" />}
+          {p.kind !== "error" && p.kind !== "notice" && <Check className="size-4 text-green-600" />}
           {
             {
               image: t("capture.savedCopied"),
@@ -59,6 +59,7 @@ export function Preview() {
               color: t("capture.colorCopied"),
               video: t("capture.recordingSaved"),
               error: p.kind === "error" && p.upgrade ? t("capture.paidFeature") : t("capture.failed"),
+              notice: t("capture.notice"),
             }[p.kind]
           }
         </span>
@@ -95,7 +96,18 @@ export function Preview() {
         </div>
       )}
 
-      {p.kind !== "error" && (
+      {p.kind === "notice" && (
+        <div className="flex flex-1 flex-col gap-2">
+          <p className="text-sm">{p.message}</p>
+          {p.action === "shortcuts" && (
+            <button type="button" onClick={() => api.previewAction("open")} className="w-fit rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+              {t("capture.changeShortcut")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {p.kind !== "error" && p.kind !== "notice" && (
         <footer className="flex items-center gap-1">
           {p.kind !== "video" && (
             <button type="button" onClick={copy} className={btn}>

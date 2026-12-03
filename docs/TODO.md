@@ -9,6 +9,7 @@ Items marked **(decide)** need an answer from the owner first.
 ## Phase 9: Screenshot & quick capture (background mode)
 
 9a (done): tray, autostart, shortcuts, overlay, save/clipboard/preview, OCR text, Screenshot page.
+9c (done): main window destroyed in background, shortcut-conflict notice, recorder area picker.
 9b (done): annotate + blur, delay, colour picker, GIF, quick recording from a shortcut, free/paid split, configurable shortcuts.
 
 Works without opening the app: Abay Tools runs in the system tray and listens for global shortcuts.
@@ -17,21 +18,21 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Tray icon with menu: Screenshot (region / full / window), Screenshot → text, Start recording, Open Abay Tools, Settings, Quit.
 - [x] Start with Windows (tauri autostart plugin): checkbox in first-run and Settings, on by default, easy to turn off.
 - [x] Closing the window keeps the app in the tray (first time: a notice explains this). Quit from the tray exits fully.
-- [ ] In the background the main window is destroyed, not just hidden (target about 20–40 MB RAM); reopen it on demand.
+- [x] In the background the main window is destroyed, not just hidden (target about 20–40 MB RAM); reopen it on demand.
 - [x] Single instance: launching again focuses the running app instead of starting a second one.
 
 ### Global shortcuts
 - [x] Defaults: option B. Ctrl+Shift+X screenshot (region/window/full chosen in the overlay), Ctrl+Shift+Alt+T screenshot → text. *(9a)*
   - Region screenshot · full screen · active window · screenshot → text (OCR) · start/stop recording · pause/resume recording.
 - [x] Windows 11 takes PrtScn for the Snipping Tool by default: detect it, show a one-time guide with a button that opens the right Windows setting.
-- [ ] Conflict detection: if a shortcut is taken by another app, say so and let the user pick another.
+- [x] Conflict detection: if a shortcut is taken by another app, say so and let the user pick another.
 - [x] All shortcuts can be changed in Settings.
 
 ### Region overlay (shared with the recorder)
 - [x] Transparent full-screen overlay across all monitors: drag to select a region, Esc cancels.
 - [x] Shows the size in pixels and a magnifier near the cursor for precise edges.
 - [x] Click a window to select that window.
-- [ ] The recorder uses the same overlay for "Part of the screen" (replaces typing x/y/width/height).
+- [x] The recorder uses the same overlay for "Part of the screen" (replaces typing x/y/width/height).
 
 ### Screenshot
 - [x] Capture region / full screen (each monitor or all) / active window. Native capture in Rust, without starting ffmpeg, so it is instant.
@@ -83,13 +84,13 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 ---
 
 ## Polish phase
-- [ ] **Settings screen**: output folder, theme (light/dark/system), language, parallel jobs, LibreOffice path, hardware encoding toggle, shortcuts, start with Windows, license section (moves the license dialog and the LibreOffice picker here).
-- [ ] Auto-updater (Tauri updater, signed `latest.json`).
-- [ ] Signed installers: Windows Authenticode, macOS Developer ID + notarisation (no "unknown publisher" warnings).
-- [ ] GitHub Actions release workflow (spec §10).
-- [ ] Mirror pinned engine downloads to our own storage (BtbN ffmpeg autobuilds get deleted over time).
-- [ ] Trim the Tesseract bundle (drop DLLs only the training tools need; about 160 MB now).
-- [ ] Empty states, friendly errors everywhere (raw logs behind "Details").
+- [x] **Settings screen**: output folder, theme (system/light/dark), parallel jobs, hardware encoding, shortcuts + screenshot options, start with Windows, LibreOffice, license, about. Gear icon + tray "Settings".
+- [x] Auto-updater (Tauri updater, signed `latest.json`): checks on start (once a day) and from Settings; banner "Install and restart". Key + steps in `docs/RELEASING.md`. *(goes live once `latest.json` is hosted on abaytools.com)*
+- [ ] Signed installers: Windows Authenticode, macOS Developer ID + notarisation (no "unknown publisher" warnings). **(decide: buy a certificate; options in `docs/RELEASING.md`)**
+- [x] GitHub Actions release workflow (spec §10): tag `v*` → checks → Windows installer + updater files in a draft release; refuses to build without the production license key. *(needs the secrets from `docs/RELEASING.md`; macOS added after the macOS phase)*
+- [ ] Mirror pinned engine downloads to our own storage (BtbN ffmpeg autobuilds get deleted over time). **(after hosting is decided)**
+- [x] Trim the Tesseract bundle: only the 26 DLLs tesseract.exe loads (about 46 MB less). `libtesseract` alone is 101 MB.
+- [x] Friendly errors everywhere (one plain sentence; raw logs behind "Details" in job rows). Empty states: each tool already opens on its drop zone.
 - [ ] Accessibility pass (keyboard, focus, contrast) and a frontend review.
 
 ---

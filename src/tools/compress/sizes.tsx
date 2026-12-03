@@ -3,6 +3,7 @@ import { api, inTauri, type Job } from "@/lib/tauri";
 import { formatSize, percentSaved } from "@/lib/format";
 import { t } from "@/i18n";
 import { compressOptionsError, type CompressOptions } from "./options";
+import { friendlyError } from "@/lib/errors";
 
 const muted = "shrink-0 text-xs text-muted-foreground tabular-nums";
 
@@ -26,7 +27,7 @@ export function SizeEstimate({ path, options }: { path: string; options: Compres
         .catch((e) => {
           if (!live) return;
           setFailed(true);
-          setText(String(e));
+          setText(friendlyError(e));
         });
     }, 300);
     return () => {
