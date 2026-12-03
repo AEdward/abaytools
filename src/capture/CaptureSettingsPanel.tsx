@@ -127,7 +127,7 @@ export function CaptureSettingsPanel() {
           </div>
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground">{t("capture.delay")}</span>
-            <select value={settings.s.delay} onChange={(e) => update({ ...settings.s, delay: Number(e.target.value) })} className="rounded-md border border-border bg-background px-2 py-1">
+            <select value={settings.s.delay} onChange={(e) => update({ ...settings.s, delay: Number(e.target.value) })} className="rounded-md border border-border-strong bg-background px-2 py-1">
               {[0, 3, 5, 10].map((d) => (
                 <option key={d} value={d}>
                   {d === 0 ? t("capture.noDelay") : t("capture.seconds").replace("{n}", String(d))}

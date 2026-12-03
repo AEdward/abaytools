@@ -2,6 +2,7 @@
   "app": {
     "free": "Free",
     "settings": "Settings",
+    "toolsNav": "Tools",
     "getAllTools": "Get all tools: {name}",
     "active": "{name} – active"
   },
@@ -38,7 +39,9 @@
     "cancelAll": "Cancel all",
     "clearFinished": "Clear finished",
     "details": "Details",
-    "showInFolder": "Show in folder"
+    "showInFolder": "Show in folder",
+    "summary": "{done} of {total} done",
+    "summaryFailed": ", {n} failed"
   },
   "image": {
     "options": "Image options",

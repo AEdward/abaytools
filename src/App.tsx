@@ -90,7 +90,7 @@ export default function App() {
         <UpdateBanner />
         <div className="flex min-h-0 flex-1">
           {!IS_STANDALONE && (
-            <nav className="w-56 shrink-0 border-r border-border bg-muted p-2">
+            <nav aria-label={t("app.toolsNav")} className="w-56 shrink-0 border-r border-border bg-muted p-2">
               {ENABLED_TOOLS.map(({ id, icon: Icon }) => (
                 <NavLink
                   key={id}

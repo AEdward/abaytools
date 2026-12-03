@@ -93,7 +93,8 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [ ] Mirror pinned engine downloads to our own storage (BtbN ffmpeg autobuilds get deleted over time). **(after hosting is decided)**
 - [x] Trim the Tesseract bundle: only the 26 DLLs tesseract.exe loads (about 46 MB less). `libtesseract` alone is 101 MB.
 - [x] Friendly errors everywhere (one plain sentence; raw logs behind "Details" in job rows). Empty states: each tool already opens on its drop zone.
-- [ ] Accessibility pass (keyboard, focus, contrast) and a frontend review.
+- [x] Accessibility pass (keyboard, focus, contrast): global focus ring, 3:1 input borders, dark-mode contrast, labelled progress bars, job results announced to screen readers, labelled tool navigation.
+- [ ] Screen-reader test with NVDA on a real install (manual).
 
 ---
 

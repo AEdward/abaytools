@@ -30,11 +30,11 @@
   --muted: #12213a;
   --muted-foreground: #9fb0c4;
   --border: #22344f;
-  --border-strong: #4a5b70;
+  --border-strong: #6b7f99;
   --primary: #4a8fe0; /* light Abay Blue, as on the dark logo */
   --primary-hover: #6aa5ea;
   --primary-foreground: #0b1524;
-  --primary-tint: #15305a;
+  --primary-tint: #102544;
   --gold-ink: #f2c47a;
   --gold-tint: #2a1f0c;
   --success: #4cc38a;
@@ -76,6 +76,11 @@
   --radius-md: 10px;
   --radius-lg: 10px;
   --radius-xl: 16px;
+}
+/* One visible keyboard focus ring for every control (WCAG 2.4.7). */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 body {
   margin: 0;

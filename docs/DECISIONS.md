@@ -290,3 +290,8 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Standalone apps hide the sidebar and show a "Get all tools" link to the All-in-One product page.
 - Icons: all flavors use the main icon until per-app icons are designed.
 - Release workflow (2026-12-03): one checks job, then a matrix of 8 builds (suite + 7 flavors) uploading to one draft release with `gh`, instead of tauri-action, whose single `latest.json` would be overwritten by each app. Installers are NSIS only (the updater uses NSIS) and are renamed `abay-<slug>_<version>_x64-setup.exe` (no spaces). Feed URLs use the `DOWNLOAD_BASE_URL` repo variable (`{slug}` placeholder), defaulting to the GitHub release.
+
+## Accessibility pass (2026-12-03)
+- Checked: text contrast in both themes (all ≥ 4.5:1 after fixes), focus visibility, labels on icon-only buttons (all present), image alt text, dialog (native `<dialog>`: focus trap + Esc), Esc in capture overlays, `lang="en"`.
+- Fixed: one global `:focus-visible` ring; inputs/selects use Border Strong (3:1, WCAG 1.4.11); dark Blue Tint and Border Strong adjusted for contrast; progress bars named after their file; a polite live region announces "N of M done, K failed" (not every percentage); sidebar labelled "Tools".
+- Known limit: drawing on screenshots (Annotate) and dragging capture areas need a mouse. Text, colour and tool buttons are keyboard-accessible.

@@ -14,7 +14,7 @@ import { SPEEDS, clock, initialSegments, outputDuration, playableTime, removeSeg
 import { friendlyError } from "@/lib/errors";
 
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary";
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 
 /** Waveform drawn on a canvas from 0..1 peaks. */
 function Waveform({ peaks }: { peaks: number[] }) {

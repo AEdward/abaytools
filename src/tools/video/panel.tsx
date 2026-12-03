@@ -15,7 +15,7 @@ import {
   type VideoOptions,
 } from "./options";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 
 /** Free-text time field ("1:30"); keeps what the user typed, reports parsed seconds. */
 function TimeInput({ label, onChange }: { label: string; onChange: (secs: number | undefined) => void }) {

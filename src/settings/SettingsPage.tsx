@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const button = "w-fit rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

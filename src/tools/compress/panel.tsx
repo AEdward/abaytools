@@ -18,7 +18,7 @@ import {
   type PlatformId,
 } from "./options";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const chip = (on: boolean) =>
   cn(
     "rounded-full border px-3 py-1 text-xs focus-visible:outline-2 focus-visible:outline-primary",

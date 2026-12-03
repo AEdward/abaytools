@@ -140,10 +140,11 @@ export function ToolWorkspace({
         <section aria-label={t("jobs.title")} className="rounded-xl border border-border">
           <header className="flex items-center justify-between border-b border-border px-3 py-2 text-sm">
             <span>{t("jobs.title")}</span>
-            <button type="button" onClick={() => useJobs.getState().clearFinished()} className="text-muted-foreground hover:text-foreground">
+            <button type="button" onClick={() => useJobs.getState().clearFinished()} className="rounded text-muted-foreground hover:text-foreground">
               {t("jobs.clearFinished")}
             </button>
           </header>
+          <JobAnnouncer jobs={jobs} />
           <ul className="divide-y divide-border">
             {jobs.map((j) => (
               <JobRow key={j.id} job={j} detail={jobDetail} />
@@ -152,5 +153,21 @@ export function ToolWorkspace({
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Tells screen readers when jobs finish ("3 of 5 done, 1 failed"), without reading every
+ * percentage. Visually hidden; the rows already show the same thing.
+ */
+export function JobAnnouncer({ jobs }: { jobs: { status: { state: string } }[] }) {
+  const done = jobs.filter((j) => j.status.state === "done").length;
+  const failed = jobs.filter((j) => j.status.state === "failed").length;
+  const finished = jobs.filter((j) => ["done", "failed", "cancelled"].includes(j.status.state)).length;
+  const text = finished === 0 ? "" : t("jobs.summary").replace("{done}", String(done)).replace("{total}", String(jobs.length)) + (failed ? t("jobs.summaryFailed").replace("{n}", String(failed)) : "");
+  return (
+    <p aria-live="polite" className="sr-only">
+      {text}
+    </p>
   );
 }

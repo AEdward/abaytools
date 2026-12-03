@@ -8,7 +8,7 @@ import { t } from "@/i18n";
 import { OPS, defaultOptions, pdfBlocker, type Level, type OcrLang, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
 import { PageEditor } from "./PageEditor";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const ICONS: Record<OpId, typeof FileStack> = {
   merge: FileStack,
   split: Scissors,

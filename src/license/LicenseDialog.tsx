@@ -11,7 +11,7 @@ import { friendlyError } from "@/lib/errors";
 
 const btn = "rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 const link = "text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
-const input = "rounded-md border border-border bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-primary";
+const input = "rounded-md border border-border-strong bg-background px-3 py-2 focus-visible:outline-2 focus-visible:outline-primary";
 const notice = "rounded-md bg-amber-100 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200";
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "—");
 

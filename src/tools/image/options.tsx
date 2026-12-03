@@ -13,7 +13,7 @@ import {
   type Resize,
 } from "./presets";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const num = (v: string) => (v === "" ? undefined : Math.max(1, Math.floor(Number(v))));
 
 function NumberInput({ label, value, onChange }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void }) {
@@ -120,7 +120,7 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
         {NO_ALPHA.has(value.format) && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">{t("image.background")}</span>
-            <input type="color" value={value.background} onChange={(e) => set({ background: e.target.value })} className="h-7 w-10 cursor-pointer rounded border border-border" />
+            <input type="color" value={value.background} onChange={(e) => set({ background: e.target.value })} className="h-7 w-10 cursor-pointer rounded border border-border-strong" />
           </label>
         )}
       </div>

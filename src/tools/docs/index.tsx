@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 import { DOC_FORMATS, DOC_INPUT_EXTS, docsBlocker, type DocFormat } from "./options";
 import { LibreofficeStatus, useLibreoffice } from "./Libreoffice";
 
-const field = "rounded-md border border-border bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 
 export default function DocsTool() {
   const [format, setFormat] = useState<DocFormat>("pdf");

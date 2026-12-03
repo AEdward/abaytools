@@ -8,9 +8,9 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { friendlyError, hasDetails } from "@/lib/errors";
 
-export function ProgressBar({ value }: { value: number }) {
+export function ProgressBar({ value, label }: { value: number; label?: string }) {
   return (
-    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
       <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${value * 100}%` }} />
     </div>
   );
@@ -52,7 +52,7 @@ export function JobRow({ job, detail }: { job: Job; detail?: (job: Job) => React
           )}
         </div>
       </div>
-      <ProgressBar value={progress} />
+      <ProgressBar value={progress} label={baseName(job.inputs[0] ?? "")} />
       {s.state === "done" && s.outputs.length > 0 && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="truncate" title={s.outputs.join("\n")}>

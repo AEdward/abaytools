@@ -240,7 +240,7 @@ export function Annotate({ path, onClose }: { path: string; onClose: () => void 
           />
         ))}
         <span className="mx-2 h-6 w-px bg-border" />
-        <select aria-label={t("annotate.width")} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="rounded-md border border-border bg-background px-2 py-1 text-sm">
+        <select aria-label={t("annotate.width")} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="rounded-md border border-border-strong bg-background px-2 py-1 text-sm">
           {WIDTHS.map((w, i) => (
             <option key={w} value={w}>
               {t(`annotate.widths.${i}`)}
