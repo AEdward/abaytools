@@ -68,7 +68,8 @@ pub fn first_close_notice(app: &AppHandle) {
     if !s.tray_notice_shown {
         s.tray_notice_shown = true;
         let _ = capture::save_settings(app, &s);
-        capture::notice(app, "Abay All-in-One Tools is still running in the tray near the clock, so your shortcuts keep working. Right-click the tray icon to quit.", None);
+        let name = &app.package_info().name;
+        capture::notice(app, &format!("{name} is still running in the tray near the clock, so your shortcuts keep working. Right-click the tray icon to quit."), None);
     }
 }
 
@@ -181,16 +182,23 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let gif = MenuItem::with_id(app, "gif", "Record a GIF", true, None::<&str>)?;
     let color = MenuItem::with_id(app, "color", "Pick a colour", true, None::<&str>)?;
     let recorder = MenuItem::with_id(app, "recorder", "Screen Recorder", true, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open Abay All-in-One Tools", true, None::<&str>)?;
+    let name = app.package_info().name.clone();
+    let open = MenuItem::with_id(app, "open", format!("Open {name}"), true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&shot, &text, &color, &sep()?, &record, &gif, &recorder, &sep()?, &open, &settings, &auto, &sep()?, &quit])?;
+    let (s1, s2, s3) = (sep()?, sep()?, sep()?);
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![&shot, &text, &color, &s1, &record, &gif];
+    if crate::flavor::has_recorder_page() {
+        items.push(&recorder);
+    }
+    items.extend([&s2 as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &open, &settings, &auto, &s3, &quit]);
+    let menu = Menu::with_items(app, &items)?;
     let auto_item = auto.clone();
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("bundle icon"))
-        .tooltip("Abay All-in-One Tools: running in the background")
+        .tooltip(format!("{name}: running in the background"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {

@@ -2,7 +2,9 @@ import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react
 import { listen } from "@tauri-apps/api/event";
 import { useEffect } from "react";
 import { api, inTauri } from "@/lib/tauri";
-import { Settings } from "lucide-react";
+import { LayoutGrid, Settings } from "lucide-react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { brand } from "@/config/brand";
 import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config/flavor";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,16 @@ export default function App() {
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
           <span className="font-semibold">{appNameForFlavor(FLAVOR)}</span>
           <div className="flex items-center gap-3">
+            {IS_STANDALONE && (
+              <button
+                type="button"
+                onClick={() => openUrl(brand.productUrl)}
+                className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-primary hover:bg-muted", focusRing)}
+              >
+                <LayoutGrid className="size-3.5" aria-hidden />
+                {t("app.getAllTools").replace("{name}", brand.name)}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setLicenseOpen(true)}

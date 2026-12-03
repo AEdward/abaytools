@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "fetch-binaries": "node scripts/fetch-binaries.mjs"
+    "fetch-binaries": "node scripts/fetch-binaries.mjs",
+    "build:flavor": "node scripts/build-flavor.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

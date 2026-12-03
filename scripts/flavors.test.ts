@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import base from "../src-tauri/tauri.conf.json";
+// @ts-expect-error plain .mjs build script without types
+import { FLAVORS, flavorConfig } from "./flavors.mjs";
+import { TOOLS } from "../src/tools/registry";
+
+describe("build flavors", () => {
+  it("has one flavor per tool, named like the app", () => {
+    expect(Object.keys(FLAVORS).sort()).toEqual(TOOLS.map((t) => t.id).sort());
+    for (const t of TOOLS) expect(FLAVORS[t.id].name).toBe(`Abay ${t.standaloneName}`);
+  });
+  it("pdf bundles qpdf, pdfium and tesseract but no ffmpeg", () => {
+    const c = flavorConfig("pdf", base);
+    expect(c.productName).toBe("Abay PDF Toolkit");
+    expect(c.identifier).toBe("com.abaytools.pdf");
+    expect(c.bundle.externalBin).toEqual([]);
+    expect(c.bundle.resources).toEqual({ "binaries/qpdf/": "qpdf/", "binaries/pdfium/": "pdfium/", "binaries/tesseract/": "tesseract/" });
+    expect(c.app.windows[0]).toMatchObject({ label: "main", title: "Abay PDF Toolkit", visible: false });
+    expect(c.plugins.updater.endpoints).toEqual(["https://abaytools.com/downloads/pdf-toolkit/latest.json"]);
+  });
+  it("compress bundles only ffmpeg + ffprobe and removes every engine folder", () => {
+    const c = flavorConfig("compress", base);
+    expect(c.bundle.externalBin).toEqual(["binaries/ffmpeg", "binaries/ffprobe"]);
+    expect(Object.values(c.bundle.resources)).toEqual([null, null, null]);
+    expect(c.mainBinaryName).toBe("abay-video-compressor");
+  });
+  it("rejects unknown flavors (and the suite, which uses tauri.conf.json as is)", () => {
+    expect(() => flavorConfig("suite", base)).toThrow(/Unknown flavor/);
+    expect(() => flavorConfig("../x", base)).toThrow(/Unknown flavor/);
+  });
+});

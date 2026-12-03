@@ -2,7 +2,7 @@
   "app": {
     "free": "Free",
     "settings": "Settings",
-    "getAllTools": "Get all tools",
+    "getAllTools": "Get all tools: {name}",
     "active": "{name} – active"
   },
   "placeholder": {

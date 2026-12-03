@@ -1,6 +1,8 @@
 fn main() {
     // Sidecars are named `<name>-<target-triple>`; engines/sidecar.rs needs the triple at runtime.
     println!("cargo:rustc-env=ABAY_TARGET_TRIPLE={}", std::env::var("TARGET").unwrap());
+    // Build flavor (spec §5), read with option_env! in src/flavor.rs.
+    println!("cargo:rerun-if-env-changed=ABAY_FLAVOR");
     // Release builds must embed the production license key (see src/license/public_key.rs).
     println!("cargo:rerun-if-env-changed=ABAY_LICENSE_PUBLIC_KEY");
     if std::env::var("PROFILE").as_deref() == Ok("release") && std::env::var("ABAY_LICENSE_PUBLIC_KEY").is_err() {

@@ -13,7 +13,7 @@ pub fn api_base() -> &'static str {
 
 /// Build flavor (spec §5), sent on activation so the server can see which app was used.
 fn flavor() -> &'static str {
-    option_env!("ABAY_FLAVOR").unwrap_or("suite")
+    crate::flavor::FLAVOR
 }
 
 /// After any license change: parallel job count follows the license (and preferences), and the UI hears about it.

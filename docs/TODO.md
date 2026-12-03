@@ -75,11 +75,13 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 ---
 
 ## Phase 10: Build flavors (was phase 9 in the spec)
-- [ ] `scripts/build-flavor.mjs <flavor>`: generated `tauri.<flavor>.conf.json` (name, identifier, icon, only the engines that flavor needs).
-- [ ] Standalone apps: Video Converter, Image Converter, Document Converter, PDF Toolkit, Video Compressor, Screen Recorder, and **Abay Screenshot** (new).
-- [ ] Each flavor bundles only its engines (e.g. PDF Toolkit: qpdf + PDFium + Tesseract, no ffmpeg).
-- [ ] Single-tool flavor: "Get all tools → Abay Tools" menu item.
-- [ ] Done when: the `compress` and `pdf` builds produce correctly named, smaller installers.
+- [x] `scripts/build-flavor.mjs <flavor>`: generated `tauri.<flavor>.conf.json` (name, identifier, icon, only the engines that flavor needs).
+- [x] Standalone apps: Video Converter, Image Converter, Document Converter, PDF Toolkit, Video Compressor, Screen Recorder, and **Abay Screenshot** (new).
+- [x] Each flavor bundles only its engines (e.g. PDF Toolkit: qpdf + PDFium + Tesseract, no ffmpeg).
+- [ ] Per-app icons (all use the main icon for now).
+- [ ] Release workflow: build each standalone app too.
+- [x] Single-tool flavor: "Get all tools → Abay Tools" menu item.
+- [x] Done when: the `compress` and `pdf` builds produce correctly named, smaller installers.
 
 ---
 

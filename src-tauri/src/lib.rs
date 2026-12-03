@@ -3,6 +3,7 @@
 mod commands;
 mod engines;
 mod error;
+mod flavor;
 mod fs_utils;
 mod jobs;
 mod license;
@@ -50,11 +51,14 @@ pub fn run() {
             commands::license::start(app.handle());
 
             // Background mode: tray + global shortcuts work with the window closed.
-            commands::background::build_tray(app.handle())?;
-            commands::background::register_shortcuts_at_startup(app.handle());
-            commands::background::init_autostart(app.handle());
+            let background = flavor::background_mode();
+            if background {
+                commands::background::build_tray(app.handle())?;
+                commands::background::register_shortcuts_at_startup(app.handle());
+                commands::background::init_autostart(app.handle());
+            }
             // Started by Windows at login: stay in the tray; otherwise show the window.
-            if !std::env::args().any(|a| a == commands::background::MINIMIZED_ARG) {
+            if !background || !std::env::args().any(|a| a == commands::background::MINIMIZED_ARG) {
                 commands::background::show_main(app.handle());
             }
             Ok(())
@@ -63,6 +67,7 @@ pub fn run() {
         // is destroyed to free memory, unless a job or a Recorder-page recording still needs it.
         .on_window_event(|window, event| {
             if window.label() == "main"
+                && flavor::background_mode()
                 && let tauri::WindowEvent::CloseRequested { api, .. } = event
             {
                 let app = window.app_handle();
@@ -119,7 +124,9 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|_app, event| {
             // Last window closed: keep running in the tray. Only Quit (an explicit exit code) exits.
-            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event
+                && flavor::background_mode()
+            {
                 api.prevent_exit();
             }
         });

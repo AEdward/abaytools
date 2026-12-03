@@ -280,3 +280,12 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **Release workflow** is Windows-only until macOS engines are pinned. It fails fast if `ABAY_LICENSE_PUBLIC_KEY` is missing, because a release with the dev key (whose private key is in the repo) would let anyone forge licenses.
 - **Errors**: `friendlyError()` maps common failures (disk full, access denied, missing file, password, damaged file, timeout) to one sentence. Our own short messages pass through without the "Invalid options:" prefix. Anything long becomes "Something went wrong" with the raw text behind Details.
 - **Tesseract trim**: the include list is the transitive import closure of tesseract.exe (read from the PE import tables). Pango, cairo, ICU and glib are only used by training tools.
+
+## Phase 10: build flavors (2026-12-03)
+- `scripts/flavors.mjs` holds the flavor table (name, slug, engines); `scripts/build-flavor.mjs <flavor>` writes `src-tauri/tauri.<flavor>.conf.json` (git-ignored) and runs `tauri build --config` with `ABAY_FLAVOR` set. Extra args pass through, e.g. `--config src-tauri/tauri.release.conf.json` in CI.
+- The overlay is a JSON merge patch: `externalBin` is replaced; unused engine folders are removed from `resources` with `null`.
+- Engines per flavor: video/compress/recorder = ffmpeg+ffprobe; image = ffmpeg (HEIC); docs = pandoc; pdf = qpdf+pdfium+tesseract; screenshot = ffmpeg (GIF) + tesseract (screenshot → text).
+- Each standalone app has its own identifier (`com.abaytools.<flavor>`), exe name (`abay-<slug>`), install folder, settings, and update feed (`abaytools.com/downloads/<slug>/latest.json`). They install side by side with the full app. The license is shared (one subscription, every app); each app activates on its own, on the same device id.
+- Tray icon, global shortcuts, start with Windows and "keep running when closed" exist only in the full app and Abay Screenshot. The other standalone apps quit when their window closes. The tray "Screen Recorder" item is only in builds that have that page.
+- Standalone apps hide the sidebar and show a "Get all tools" link to the All-in-One product page.
+- Icons: all flavors use the main icon until per-app icons are designed.
