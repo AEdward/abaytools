@@ -2,6 +2,7 @@
 
 pub mod background;
 pub mod capture;
+pub mod cursor_ring;
 pub mod license;
 pub mod recorder;
 pub mod settings;

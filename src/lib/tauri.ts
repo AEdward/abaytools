@@ -56,6 +56,7 @@ export interface RecordOptions {
   cursor: boolean;
   mic: string | null;
   systemAudio: boolean;
+  cursorRing?: boolean;
 }
 export interface Timeline {
   duration: number;

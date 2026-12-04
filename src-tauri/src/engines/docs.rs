@@ -196,10 +196,24 @@ async fn run_pandoc(input: &Path, output: &Path, from: &str, to: DocFormat) -> A
     sidecar::run_with_timeout(cmd, "Pandoc", ENGINE_TIMEOUT).await.map(|_| ())
 }
 
+/// One LibreOffice profile kept between runs: creating a fresh profile is what made every
+/// conversion take about a minute. Two soffice processes cannot share a profile, so runs take turns.
+static OFFICE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+pub fn office_profile_dir(cache: Option<PathBuf>, fallback: &Path) -> PathBuf {
+    cache.map(|c| c.join("abaytools").join("libreoffice-profile")).unwrap_or_else(|| fallback.join("profile"))
+}
+
 async fn office_to_pdf(soffice: &Path, input: &Path, dest: &Path, work: &WorkDir) -> AppResult<()> {
     let out_dir = work.path().join("out");
-    let cmd = sidecar::command_at(soffice, &soffice_args(input, &out_dir, &work.path().join("profile")));
-    sidecar::run_with_timeout(cmd, "LibreOffice", ENGINE_TIMEOUT).await?;
+    let profile = office_profile_dir(dirs::cache_dir(), work.path());
+    let _turn = OFFICE_LOCK.lock().await;
+    let cmd = sidecar::command_at(soffice, &soffice_args(input, &out_dir, &profile));
+    if let Err(e) = sidecar::run_with_timeout(cmd, "LibreOffice", ENGINE_TIMEOUT).await {
+        // A damaged profile would fail every later run: start fresh next time.
+        let _ = fs::remove_dir_all(&profile);
+        return Err(e);
+    }
     let produced = out_dir.join(format!("{}.pdf", stem_of(input)));
     if !produced.is_file() {
         return Err(AppError::Other("LibreOffice did not produce a PDF. The file may be damaged or password-protected.".into()));

@@ -138,9 +138,9 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 ---
 
 ## Parked from earlier phases
-- [ ] Image Converter: keep-metadata option (EXIF/GPS currently always removed).
-- [ ] Recorder: cursor highlight ring (needs the overlay window from phase 9); faster `ddagrab` capture.
-- [ ] Document Converter: reuse one LibreOffice profile so PDF conversion takes seconds, not about 1 minute.
+- [x] Image Converter: "Keep photo info" option (off by default; JPG/PNG/AVIF; orientation tag reset when rotated).
+- [x] Recorder: cursor highlight ring (click-through window that follows the pointer); faster `ddagrab` capture on single-monitor PCs with automatic GDI fallback. **Check by hand:** ring shows in the video; 60 fps full-screen is smooth.
+- [x] Document Converter: one LibreOffice profile kept in the cache folder; runs take turns. **Check by hand:** second DOCX→PDF takes seconds.
 - [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
 
 ---

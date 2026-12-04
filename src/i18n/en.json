@@ -75,7 +75,10 @@
       "combined": "All images in one PDF"
     },
     "autoOrient": "Rotate using camera orientation",
-    "metadataNote": "Photo metadata (EXIF, GPS) is removed."
+    "metadataNote": "Photo metadata (EXIF, GPS) is removed.",
+    "keepMetadata": "Keep photo info (camera, date, location)",
+    "metadataKept": "Photo info is copied, including GPS location if the photo has it.",
+    "metadataUnsupported": "This format cannot keep photo info; it will be removed."
   },
   "video": {
     "options": "Video options",
@@ -329,6 +332,7 @@
     },
     "fps": "Frame rate",
     "cursor": "Show the mouse pointer",
+    "cursorRing": "Highlight the pointer with a ring",
     "mic": "Microphone",
     "noMic": "No microphone",
     "systemAudio": "Record sound from the computer",

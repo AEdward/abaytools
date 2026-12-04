@@ -95,6 +95,45 @@ fn sample_png(dir: &Path, name: &str, w: u32, h: u32) -> PathBuf {
     p
 }
 
+/// Little-endian TIFF/EXIF block with one tag: Orientation = 6 (rotate 90°).
+fn exif_rotated() -> Vec<u8> {
+    let mut e = b"II*\0\x08\0\0\0".to_vec();
+    e.extend([1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]);
+    e
+}
+
+fn read_exif(p: &Path) -> Option<Vec<u8>> {
+    let mut d = ImageReader::open(p).unwrap().with_guessed_format().unwrap().into_decoder().unwrap();
+    d.exif_metadata().unwrap()
+}
+
+#[test]
+fn metadata_is_stripped_unless_kept() {
+    let d = tempfile::tempdir().unwrap();
+    let src = d.path().join("photo.jpg");
+    let rgb = RgbImage::from_pixel(40, 20, Rgb([200, 100, 50]));
+    std::fs::write(&src, jpeg_bytes_exif(&rgb, 90, Some(exif_rotated())).unwrap()).unwrap();
+    let out_dir = d.path().join("out");
+    std::fs::create_dir(&out_dir).unwrap();
+
+    let o = opts(json!({ "format": "jpg" }));
+    assert!(!o.keep_metadata);
+    let out = convert_job(std::slice::from_ref(&src), &out_dir, &o, &|_| {}, &|| false).unwrap();
+    assert_eq!(read_exif(&out[0]), None);
+
+    for fmt in ["jpg", "png"] {
+        let o = opts(json!({ "format": fmt, "keepMetadata": true }));
+        let out = convert_job(std::slice::from_ref(&src), &out_dir, &o, &|_| {}, &|| false).unwrap();
+        let exif = read_exif(&out[0]).expect(fmt);
+        // Pixels were turned upright, so the tag must no longer ask for a rotation.
+        assert_eq!(Orientation::from_exif_chunk(&exif), Some(Orientation::NoTransforms), "{fmt}");
+        let back = image::open(&out[0]).unwrap();
+        assert_eq!((back.width(), back.height()), (20, 40), "{fmt}");
+    }
+    assert_eq!(exif_to_keep(Vec::new(), true), None);
+    assert!(!keeps_exif(OutFormat::Webp));
+}
+
 #[test]
 fn converts_to_every_format() {
     let d = tempfile::tempdir().unwrap();

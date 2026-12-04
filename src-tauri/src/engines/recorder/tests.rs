@@ -22,14 +22,27 @@ fn record_options_validate() {
 #[test]
 fn capture_args_for_screen_region_and_window() {
     let o = RecordOptions::from_json(&json!({ "source": { "kind": "region", "x": -1920, "y": 40, "width": 801, "height": 601 }, "fps": 60, "cursor": false })).unwrap();
-    let a = capture_args(&o, Path::new("seg 1.mkv"), H264Encoder::OpenH264);
+    let a = capture_args(&o, Path::new("seg 1.mkv"), H264Encoder::OpenH264, Grabber::Gdi);
     assert!(has(&a, &["-f", "gdigrab", "-framerate", "60", "-draw_mouse", "0"]));
     assert!(has(&a, &["-offset_x", "-1920", "-offset_y", "40", "-video_size", "800x600", "-i", "desktop"]), "negative offsets for left monitors, even size");
     assert!(has(&a, &["-c:v", "libopenh264", "-pix_fmt", "yuv420p", "-rc_mode", "bitrate", "-b:v", "16000k"]));
     assert!(has(&a, &["-f", "matroska", "-progress", "pipe:1"]) && a.last().unwrap() == "seg 1.mkv");
     assert!(!a.contains(&"-nostdin".to_string()), "stdin stays open for a clean 'q' stop");
     let w = RecordOptions::from_json(&json!({ "source": { "kind": "window", "title": "Notes - Editor" } })).unwrap();
-    assert!(has(&capture_args(&w, Path::new("o"), H264Encoder::Nvenc), &["-i", "title=Notes - Editor"]));
+    assert!(has(&capture_args(&w, Path::new("o"), H264Encoder::Nvenc, Grabber::Dda), &["-i", "title=Notes - Editor"]), "windows always use GDI");
+}
+
+#[test]
+fn desktop_duplication_for_single_monitor() {
+    let o = RecordOptions::from_json(&json!({ "source": { "kind": "region", "x": 10, "y": 20, "width": 801, "height": 600 }, "fps": 30 })).unwrap();
+    assert_eq!(pick_grabber(&o.source, 1), Grabber::Dda);
+    assert_eq!(pick_grabber(&o.source, 2), Grabber::Gdi);
+    assert_eq!(pick_grabber(&Source::Window { title: "x".into() }, 1), Grabber::Gdi);
+    assert_eq!(pick_grabber(&Source::Screen { x: -5, y: 0, width: 100, height: 100 }, 1), Grabber::Gdi);
+    let a = capture_args(&o, Path::new("o.mkv"), H264Encoder::OpenH264, Grabber::Dda);
+    assert!(has(&a, &["-f", "lavfi", "-i", "ddagrab=output_idx=0:framerate=30:draw_mouse=1:offset_x=10:offset_y=20:video_size=800x600"]));
+    assert!(has(&a, &["-vf", "hwdownload,format=bgra,scale=trunc(iw/2)*2:trunc(ih/2)*2"]));
+    assert!(!a.contains(&"gdigrab".to_string()));
 }
 
 #[test]

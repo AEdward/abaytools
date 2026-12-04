@@ -7,7 +7,7 @@
 //! filled with silence.
 
 use super::ffmpeg::H264Encoder;
-use super::recorder::{self, RecordOptions};
+use super::recorder::{self, Grabber, RecordOptions};
 use super::sidecar;
 use crate::error::{AppError, AppResult};
 use crate::fs_utils::{TempOutput, WorkDir};
@@ -259,8 +259,21 @@ struct Segment {
     err_tail: tokio::task::JoinHandle<Vec<String>>,
 }
 
-async fn start_segment(o: &RecordOptions, out: &Path, enc: H264Encoder) -> AppResult<Segment> {
-    let mut cmd = sidecar::command("ffmpeg", &recorder::capture_args(o, out, enc))?;
+/// Number of monitors attached (1 when unknown).
+fn monitor_count() -> u32 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CMONITORS};
+        // SAFETY: GetSystemMetrics has no preconditions.
+        let n = unsafe { GetSystemMetrics(SM_CMONITORS) };
+        n.max(1) as u32
+    }
+    #[cfg(not(windows))]
+    1
+}
+
+async fn start_segment(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Grabber) -> AppResult<Segment> {
+    let mut cmd = sidecar::command("ffmpeg", &recorder::capture_args(o, out, enc, grabber))?;
     cmd.stdin(std::process::Stdio::piped());
     let mut child = cmd.spawn()?;
     let stdout = child.stdout.take().expect("piped");
@@ -309,6 +322,7 @@ pub enum State {
 pub struct Session {
     opts: RecordOptions,
     enc: H264Encoder,
+    grabber: Grabber,
     work: WorkDir,
     out_dir: PathBuf,
     segments: Vec<PathBuf>,
@@ -330,25 +344,39 @@ impl Session {
         } else {
             None
         };
-        let mut s = Self { opts, enc, work, out_dir, segments: Vec::new(), current: None, audio, clock, state: State::Recording };
+        let grabber = recorder::pick_grabber(&opts.source, monitor_count());
+        let mut s = Self { opts, enc, grabber, work, out_dir, segments: Vec::new(), current: None, audio, clock, state: State::Recording };
         s.begin_segment().await?;
         Ok(s)
     }
 
     async fn begin_segment(&mut self) -> AppResult<()> {
         let path = self.work.path().join(format!("seg{:03}.mkv", self.segments.len() + 1));
-        let mut seg = start_segment(&self.opts, &path, self.enc).await?;
-        // Wait for the first frame (ffmpeg start-up), then start counting time and audio.
+        let seg = match self.try_segment(&path).await {
+            Ok(seg) => seg,
+            // Desktop Duplication is unavailable on some PCs (remote desktop, old drivers): use GDI from now on.
+            Err(_) if self.grabber == Grabber::Dda => {
+                self.grabber = Grabber::Gdi;
+                self.try_segment(&path).await?
+            }
+            Err(e) => return Err(e),
+        };
+        self.clock.lock().unwrap().start();
+        self.segments.push(path);
+        self.current = Some(seg);
+        Ok(())
+    }
+
+    /// Starts ffmpeg and waits for its first frame (start-up), so time and audio count from there.
+    async fn try_segment(&self, path: &Path) -> AppResult<Segment> {
+        let mut seg = start_segment(&self.opts, path, self.enc, self.grabber).await?;
         let started = tokio::time::timeout(Duration::from_secs(15), &mut seg.started).await;
         if !matches!(started, Ok(Ok(()))) {
             let _ = seg.child.kill().await;
             let tail = seg.err_tail.await.unwrap_or_default();
             return Err(AppError::Other(sidecar::error_text("Screen capture", &tail)));
         }
-        self.clock.lock().unwrap().start();
-        self.segments.push(path);
-        self.current = Some(seg);
-        Ok(())
+        Ok(seg)
     }
 
     pub async fn pause(&mut self) -> AppResult<()> {

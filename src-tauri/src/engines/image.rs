@@ -8,7 +8,8 @@ use image::codecs::avif::AvifEncoder;
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Rgb, RgbImage};
+use image::codecs::png::PngEncoder;
+use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, Rgb, RgbImage};
 use serde::Deserialize;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -84,6 +85,10 @@ pub struct ImageOptions {
     pub pdf_mode: PdfMode,
     #[serde(default = "yes")]
     pub auto_orient: bool,
+    /// Keep the photo's EXIF (camera, date, GPS). Off by default for privacy.
+    /// Written for JPG, PNG and AVIF; other formats cannot carry it here.
+    #[serde(default)]
+    pub keep_metadata: bool,
 }
 
 fn default_quality() -> u8 {
@@ -247,43 +252,72 @@ fn decode_with_ffmpeg(path: &Path, auto_orient: bool) -> AppResult<DynamicImage>
     image::load_from_memory_with_format(&out.stdout, ImageFormat::Png).map_err(|e| AppError::Unsupported(e.to_string()))
 }
 
+/// Formats whose encoder here can embed EXIF.
+pub fn keeps_exif(format: OutFormat) -> bool {
+    matches!(format, OutFormat::Jpg | OutFormat::Png | OutFormat::Avif)
+}
+
+/// Source EXIF to copy into the output, or None. When the pixels were already rotated
+/// upright, the orientation tag is reset so viewers do not rotate the image a second time.
+pub fn exif_to_keep(mut exif: Vec<u8>, rotated: bool) -> Option<Vec<u8>> {
+    if exif.is_empty() {
+        return None;
+    }
+    if rotated {
+        let _ = Orientation::remove_from_exif_chunk(&mut exif);
+    }
+    Some(exif)
+}
+
 /// Decode, auto-orient from EXIF, resize. GIF yields its first frame.
 pub fn load_and_transform(path: &Path, opts: &ImageOptions) -> AppResult<DynamicImage> {
+    load_with_exif(path, opts).map(|(img, _)| img)
+}
+
+/// As `load_and_transform`, plus the EXIF to keep when `keep_metadata` is on.
+pub fn load_with_exif(path: &Path, opts: &ImageOptions) -> AppResult<(DynamicImage, Option<Vec<u8>>)> {
     if needs_ffmpeg(path) {
-        // ffmpeg applies the stored rotation itself (unless told not to).
+        // ffmpeg applies the stored rotation itself (unless told not to). EXIF is not read from these.
         let img = decode_with_ffmpeg(path, opts.auto_orient)?;
         let op = plan_resize(&opts.resize, img.width(), img.height(), opts.format);
-        return Ok(apply_resize(img, op));
+        return Ok((apply_resize(img, op), None));
     }
     let unsupported = |e: image::ImageError| AppError::Unsupported(e.to_string());
     let reader = ImageReader::open(path)?.with_guessed_format()?;
     let mut decoder = reader.into_decoder().map_err(unsupported)?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let exif = if opts.keep_metadata && keeps_exif(opts.format) { decoder.exif_metadata().ok().flatten() } else { None };
     let mut img = DynamicImage::from_decoder(decoder).map_err(unsupported)?;
     if opts.auto_orient {
         img.apply_orientation(orientation);
     }
     let op = plan_resize(&opts.resize, img.width(), img.height(), opts.format);
-    Ok(apply_resize(img, op))
+    Ok((apply_resize(img, op), exif.and_then(|e| exif_to_keep(e, opts.auto_orient))))
 }
 
 fn jpeg_bytes(rgb: &RgbImage, quality: u8) -> AppResult<Vec<u8>> {
+    jpeg_bytes_exif(rgb, quality, None)
+}
+
+fn jpeg_bytes_exif(rgb: &RgbImage, quality: u8, exif: Option<Vec<u8>>) -> AppResult<Vec<u8>> {
     let mut buf = Vec::new();
-    JpegEncoder::new_with_quality(&mut buf, quality)
-        .encode_image(rgb)
-        .map_err(|e| AppError::Other(e.to_string()))?;
+    let mut enc = JpegEncoder::new_with_quality(&mut buf, quality);
+    if let Some(e) = exif {
+        let _ = enc.set_exif_metadata(e);
+    }
+    enc.encode_image(rgb).map_err(|e| AppError::Other(e.to_string()))?;
     Ok(buf)
 }
 
-/// Encode one image. Metadata (EXIF etc.) is never written: outputs are always stripped.
-pub fn encode(img: &DynamicImage, opts: &ImageOptions) -> AppResult<Vec<u8>> {
+/// Encode one image. EXIF is written only when given (keep-metadata on) and the format supports it.
+pub fn encode_with_exif(img: &DynamicImage, opts: &ImageOptions, exif: Option<Vec<u8>>) -> AppResult<Vec<u8>> {
     let bg = parse_hex_color(&opts.background)?;
     let fail = |e: image::ImageError| AppError::Other(e.to_string());
     let alpha = img.color().has_alpha();
     let rgb_or_rgba = || if alpha { DynamicImage::ImageRgba8(img.to_rgba8()) } else { DynamicImage::ImageRgb8(img.to_rgb8()) };
     let mut buf = Cursor::new(Vec::new());
     match opts.format {
-        OutFormat::Jpg => return jpeg_bytes(&flatten(img, bg), opts.quality),
+        OutFormat::Jpg => return jpeg_bytes_exif(&flatten(img, bg), opts.quality, exif),
         OutFormat::Pdf => {
             let rgb = flatten(img, bg);
             let page = PdfPage { jpeg: jpeg_bytes(&rgb, opts.quality)?, width_px: rgb.width(), height_px: rgb.height() };
@@ -295,10 +329,19 @@ pub fn encode(img: &DynamicImage, opts: &ImageOptions) -> AppResult<Vec<u8>> {
             return Ok(enc.encode(opts.quality as f32).to_vec());
         }
         OutFormat::Avif => {
-            let enc = AvifEncoder::new_with_speed_quality(&mut buf, 8, opts.quality);
+            let mut enc = AvifEncoder::new_with_speed_quality(&mut buf, 8, opts.quality);
+            if let Some(e) = exif {
+                let _ = enc.set_exif_metadata(e);
+            }
             rgb_or_rgba().write_with_encoder(enc).map_err(fail)?;
         }
-        OutFormat::Png => rgb_or_rgba_16(img).write_to(&mut buf, ImageFormat::Png).map_err(fail)?,
+        OutFormat::Png => {
+            let mut enc = PngEncoder::new(&mut buf);
+            if let Some(e) = exif {
+                let _ = enc.set_exif_metadata(e);
+            }
+            rgb_or_rgba_16(img).write_with_encoder(enc).map_err(fail)?;
+        }
         OutFormat::Tiff => rgb_or_rgba().write_to(&mut buf, ImageFormat::Tiff).map_err(fail)?,
         OutFormat::Ico => DynamicImage::ImageRgba8(img.to_rgba8()).write_to(&mut buf, ImageFormat::Ico).map_err(fail)?,
         OutFormat::Bmp => DynamicImage::ImageRgb8(flatten(img, bg)).write_to(&mut buf, ImageFormat::Bmp).map_err(fail)?,
@@ -345,10 +388,10 @@ pub fn convert_job(
     let mut outputs = Vec::with_capacity(inputs.len());
     for (i, input) in inputs.iter().enumerate() {
         check()?;
-        let img = load_and_transform(input, opts)?;
+        let (img, exif) = load_with_exif(input, opts)?;
         progress((i as f32 + 0.5) / n);
         check()?;
-        let bytes = encode(&img, opts)?;
+        let bytes = encode_with_exif(&img, opts, exif)?;
         outputs.push(write_output(output_dir, &stem_of(input), opts.format.ext(), &bytes, cancelled)?);
         progress((i + 1) as f32 / n);
     }

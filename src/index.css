@@ -102,3 +102,9 @@ body {
 .capture-window body {
   overflow: hidden;
 }
+
+.transparent-window,
+.transparent-window body,
+.transparent-window #root {
+  background: transparent;
+}

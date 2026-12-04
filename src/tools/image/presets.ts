@@ -15,6 +15,7 @@ export interface ImageOptions {
   background: string;
   pdfMode: "perImage" | "combined";
   autoOrient: boolean;
+  keepMetadata: boolean;
 }
 
 export const IMAGE_FORMATS: ImageFormat[] = ["jpg", "png", "webp", "avif", "bmp", "tiff", "ico", "pdf"];
@@ -32,6 +33,7 @@ export const DEFAULT_IMAGE_OPTIONS: ImageOptions = {
   background: "#ffffff",
   pdfMode: "perImage",
   autoOrient: true,
+  keepMetadata: false,
 };
 
 export type PresetId = "web" | "email" | "print";

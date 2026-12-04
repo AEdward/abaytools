@@ -29,6 +29,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
   const [region, setRegion] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [fps, setFps] = useState<30 | 60>(30);
   const [cursor, setCursor] = useState(true);
+  const [cursorRing, setCursorRing] = useState(false);
   const [mic, setMic] = useState<string | null>(null);
   const [systemAudio, setSystemAudio] = useState(true);
   const [hide, setHide] = useState(true);
@@ -88,7 +89,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
       setPhase({ at: "countdown", n });
       await new Promise((r) => setTimeout(r, 1000));
     }
-    const opts: RecordOptions = { source: src, fps, cursor, mic, systemAudio };
+    const opts: RecordOptions = { source: src, fps, cursor, cursorRing: cursor && cursorRing, mic, systemAudio };
     try {
       if (hide) await getCurrentWindow().minimize();
       await register(HOTKEY_PAUSE, (e) => e.state === "Pressed" && togglePause()).catch(() => {});
@@ -226,6 +227,10 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={cursor} onChange={(e) => setCursor(e.target.checked)} className="accent-primary" />
           {t("recorder.cursor")}
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={cursor && cursorRing} disabled={!cursor} onChange={(e) => setCursorRing(e.target.checked)} className="accent-primary" />
+          {t("recorder.cursorRing")}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} className="accent-primary" />

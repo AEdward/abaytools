@@ -26,6 +26,9 @@ pub struct RecordOptions {
     pub fps: u32,
     #[serde(default = "yes")]
     pub cursor: bool,
+    /// Draw a highlight ring around the pointer (only with `cursor`).
+    #[serde(default)]
+    pub cursor_ring: bool,
     /// Microphone device name (from `recorder_devices`), or None for no mic.
     #[serde(default)]
     pub mic: Option<String>,
@@ -61,22 +64,58 @@ fn s(x: &str) -> String {
     x.to_string()
 }
 
-/// One recording segment (a new one after every pause): gdigrab → H.264 in Matroska,
+/// How the screen is grabbed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grabber {
+    /// GDI: works everywhere, any monitor layout and single windows, but slow at high resolutions.
+    Gdi,
+    /// Desktop Duplication (GPU): much faster, one monitor only, no single windows.
+    Dda,
+}
+
+/// Desktop Duplication is used for a screen or region when the PC has one monitor
+/// (its coordinates then equal the virtual desktop's). Everything else uses GDI.
+pub fn pick_grabber(source: &Source, monitors: u32) -> Grabber {
+    match source {
+        Source::Screen { x, y, .. } | Source::Region { x, y, .. } if monitors == 1 && *x >= 0 && *y >= 0 => Grabber::Dda,
+        _ => Grabber::Gdi,
+    }
+}
+
+/// One recording segment (a new one after every pause): screen → H.264 in Matroska,
 /// which stays playable even if the app is killed mid-recording. Stdin is kept open:
 /// writing "q" stops ffmpeg cleanly. Progress lines on stdout mark the first frame.
-pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder) -> Vec<String> {
-    let mut a = vec![s("-hide_banner"), s("-y"), s("-f"), s("gdigrab"), s("-framerate"), o.fps.to_string()];
-    a.extend([s("-draw_mouse"), s(if o.cursor { "1" } else { "0" })]);
-    let input = match &o.source {
-        Source::Screen { x, y, width, height } | Source::Region { x, y, width, height } => {
-            a.extend([s("-offset_x"), x.to_string(), s("-offset_y"), y.to_string(), s("-video_size"), format!("{}x{}", width & !1, height & !1)]);
-            s("desktop")
-        }
-        Source::Window { title } => format!("title={title}"),
-    };
-    a.extend([s("-i"), input]);
+pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Grabber) -> Vec<String> {
+    let mut a = vec![s("-hide_banner"), s("-y")];
     // Windows can have odd sizes; 4:2:0 needs even ones.
-    a.extend([s("-vf"), s("scale=trunc(iw/2)*2:trunc(ih/2)*2"), s("-c:v"), s(enc.codec()), s("-pix_fmt"), s(enc.pix_fmt())]);
+    let mut vf = s("scale=trunc(iw/2)*2:trunc(ih/2)*2");
+    match (&o.source, grabber) {
+        (Source::Screen { x, y, width, height } | Source::Region { x, y, width, height }, Grabber::Dda) => {
+            let src = format!(
+                "ddagrab=output_idx=0:framerate={}:draw_mouse={}:offset_x={x}:offset_y={y}:video_size={}x{}",
+                o.fps,
+                u8::from(o.cursor),
+                width & !1,
+                height & !1
+            );
+            a.extend([s("-f"), s("lavfi"), s("-i"), src]);
+            // Frames arrive as GPU textures; bring them to system memory for the encoder.
+            vf = format!("hwdownload,format=bgra,{vf}");
+        }
+        (source, _) => {
+            a.extend([s("-f"), s("gdigrab"), s("-framerate"), o.fps.to_string()]);
+            a.extend([s("-draw_mouse"), s(if o.cursor { "1" } else { "0" })]);
+            let input = match source {
+                Source::Screen { x, y, width, height } | Source::Region { x, y, width, height } => {
+                    a.extend([s("-offset_x"), x.to_string(), s("-offset_y"), y.to_string(), s("-video_size"), format!("{}x{}", width & !1, height & !1)]);
+                    s("desktop")
+                }
+                Source::Window { title } => format!("title={title}"),
+            };
+            a.extend([s("-i"), input]);
+        }
+    }
+    a.extend([s("-vf"), vf, s("-c:v"), s(enc.codec()), s("-pix_fmt"), s(enc.pix_fmt())]);
     if enc == H264Encoder::OpenH264 {
         a.extend([s("-rc_mode"), s("bitrate")]);
     }

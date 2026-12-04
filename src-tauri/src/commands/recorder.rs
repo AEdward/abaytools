@@ -64,6 +64,7 @@ fn allow_preview(app: &AppHandle, path: &std::path::Path) {
 async fn finish(app: &AppHandle, hit_limit: bool) -> AppResult<PathBuf> {
     let rec = app.state::<Recorder>();
     let session = rec.session.lock().await.take().ok_or_else(|| AppError::Other("nothing is being recorded".into()))?;
+    super::cursor_ring::hide(app);
     let result = session.finish().await;
     if let Ok(p) = &result {
         allow_preview(app, p);
@@ -114,8 +115,12 @@ pub async fn start_session(app: AppHandle, opts: RecordOptions, output_dir: Path
         if slot.is_some() {
             return Err(AppError::Other("a recording is already running".into()));
         }
+        let ring = opts.cursor && opts.cursor_ring;
         *slot = Some(Session::start(opts, output_dir, enc).await?);
         *rec.quick.lock().unwrap() = quick;
+        if ring {
+            super::cursor_ring::show(&app);
+        }
     }
     // Ticker: elapsed time for the UI, and the free-version time limit (enforced here, in Rust).
     let app2 = app.clone();

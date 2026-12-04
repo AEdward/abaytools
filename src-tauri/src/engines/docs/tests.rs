@@ -47,6 +47,13 @@ fn soffice_args_and_url() {
 }
 
 #[test]
+fn office_profile_is_kept_in_cache() {
+    let p = office_profile_dir(Some(PathBuf::from("/cache")), Path::new("/work"));
+    assert_eq!(p, Path::new("/cache/abaytools/libreoffice-profile"));
+    assert_eq!(office_profile_dir(None, Path::new("/work")), Path::new("/work/profile"));
+}
+
+#[test]
 fn options_and_libreoffice_path_guard() {
     let o = DocOptions::from_json(&json!({ "format": "pdf" })).unwrap();
     assert_eq!((o.format, o.libreoffice_path), (DocFormat::Pdf, None));

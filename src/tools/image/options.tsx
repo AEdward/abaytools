@@ -153,7 +153,13 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
           <input type="checkbox" checked={value.autoOrient} onChange={(e) => set({ autoOrient: e.target.checked })} className="accent-primary" />
           {t("image.autoOrient")}
         </label>
-        <span className="text-xs text-muted-foreground">{t("image.metadataNote")}</span>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={value.keepMetadata} onChange={(e) => set({ keepMetadata: e.target.checked })} className="accent-primary" />
+          {t("image.keepMetadata")}
+        </label>
+        <span className="text-xs text-muted-foreground">
+          {!value.keepMetadata ? t("image.metadataNote") : ["jpg", "png", "avif"].includes(value.format) ? t("image.metadataKept") : t("image.metadataUnsupported")}
+        </span>
       </div>
     </section>
   );
