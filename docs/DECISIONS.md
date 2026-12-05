@@ -305,3 +305,8 @@ Decisions not covered by DEVELOPER_SPEC.md.
 ## Single-tool licenses in the app (2026-12-05)
 - The website now sells single tools (`products: ["pdf"]`) as well as All-in-One (`["*"]`). The header badge names what is unlocked ("Abay PDF Toolkit – active" in the full app); a standalone app only shows "active" when the license covers its own tool. The license dialog says which tools are unlocked and points to the upgrade (unused days count as credit). Free limits still apply per tool in Rust.
 - The real license server lives in `AEdward/abaytools-web` with the same API as `mock-license-server`.
+
+## Quick wins: join videos, burn subtitles (2026-12-05)
+- **Join** is an option of the Video Converter, not a new tool: one job for the whole list, in list order (drag to reorder). Clips are fitted (scale + pad) to the first clip's size and frame rate (max 60), clips without sound get silence of their length, then the converter's normal encoder settings apply. Trim and subtitles are off while joining.
+- **Subtitles** (.srt/.ass/.ssa/.vtt) are burned with ffmpeg's libass filter. The file is copied into a work folder as `subs.<ext>` and ffmpeg runs there, so no Windows path escaping is needed in the filter. With a trim start, timestamps are shifted so the lines still match. Amharic renders through Windows' Ebrima font (DirectWrite).
+- **GIF maker** needed no new code: the Video Converter already makes GIFs (trim, size, fps) and reads GIFs.

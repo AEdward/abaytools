@@ -52,6 +52,9 @@ pub fn video_runner(limits: Limits) -> Runner {
         let limits = limits.clone();
         Box::pin(async move {
             let opts = VideoOptions::from_json(&ctx.job.options)?;
+            if opts.merge {
+                return video::merge(&ctx.job.inputs, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p)).await;
+            }
             let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
             video::convert(input, &ctx.job.output_dir, &opts, &limits, &|p| ctx.progress(p)).await
         })

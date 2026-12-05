@@ -94,3 +94,45 @@ async fn damaged_input_is_unsupported() {
     std::fs::write(&junk, b"not a video").unwrap();
     assert!(matches!(convert(&junk, d.path(), &opts(json!({ "format": "mp3" })), &Limits::paid(), &|_| {}).await, Err(AppError::Unsupported(_))));
 }
+
+#[tokio::test]
+async fn joins_clips_of_different_sizes_with_and_without_sound() {
+    let d = tempfile::tempdir().unwrap();
+    let a = make_clip(d.path(), "a.mp4", "mp4").await;
+    // A second clip: other size, no sound.
+    let b = d.path().join("b.mkv");
+    let args: Vec<String> = ["-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=15:duration=1", "-c:v", "libopenh264", "-f", "matroska"]
+        .iter().map(|s| s.to_string()).chain([b.to_string_lossy().into_owned()]).collect();
+    sidecar::run_capture("ffmpeg", &args).await.unwrap();
+    let out_dir = d.path().join("out");
+    std::fs::create_dir(&out_dir).unwrap();
+    let o = opts(json!({ "format": "mp4", "merge": true }));
+    let outs = merge(&[a.clone(), b.clone()], &out_dir, &o, &Limits::free(), &|_| {}).await.unwrap();
+    assert_eq!(outs.len(), 1);
+    assert!(outs[0].file_name().unwrap().to_string_lossy().contains("(joined)"));
+    let info = probe(&outs[0]).await.unwrap();
+    let ia = probe(&a).await.unwrap();
+    assert!(info.audio.is_some(), "sound kept");
+    let v = info.video.unwrap();
+    assert_eq!((v.width, v.height), (ia.video.unwrap().width, probe(&a).await.unwrap().video.unwrap().height));
+    let total = ia.duration.unwrap() + 1.0;
+    assert!((info.duration.unwrap() - total).abs() < 0.5, "{:?} vs {total}", info.duration);
+    assert!(no_temp_left(&out_dir));
+}
+
+#[tokio::test]
+async fn burns_subtitles_with_a_tricky_path_and_trim() {
+    let d = tempfile::tempdir().unwrap();
+    let clip = make_clip(d.path(), "clip.mp4", "mp4").await;
+    let sub_dir = d.path().join("it's [subs], 50%");
+    std::fs::create_dir(&sub_dir).unwrap();
+    let srt = sub_dir.join("my subs.srt");
+    std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:03,000\nHello ሰላም\n").unwrap();
+    let out_dir = d.path().join("out");
+    std::fs::create_dir(&out_dir).unwrap();
+    let o = opts(json!({ "format": "mp4", "subtitles": srt, "trim": { "start": 1.0 } }));
+    let outs = convert(&clip, &out_dir, &o, &Limits::free(), &|_| {}).await.unwrap();
+    let info = probe(&outs[0]).await.unwrap();
+    assert!((info.duration.unwrap() - 2.0).abs() < 0.3, "{:?}", info.duration);
+    assert!(no_temp_left(&out_dir));
+}

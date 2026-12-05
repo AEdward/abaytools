@@ -43,10 +43,7 @@ pub fn enqueue_jobs(
     // Validate tool options up front so bad options fail the request, not every job.
     let combine = match tool {
         ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
-        ToolId::Video => {
-            VideoOptions::from_json(&options)?;
-            false
-        }
+        ToolId::Video => VideoOptions::from_json(&options)?.combines_inputs(),
         ToolId::Compress => {
             CompressOptions::from_json(&options)?;
             false

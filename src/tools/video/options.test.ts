@@ -32,6 +32,14 @@ describe("videoOptionsError", () => {
 });
 
 describe("toBackend", () => {
+  it("drops the trim when joining", () => {
+    const r = toBackend({ ...DEFAULT_VIDEO_OPTIONS, merge: true, trim: { start: 5 } });
+    expect(r.trim).toEqual({});
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, merge: true, subtitles: "a.srt" }).subtitles).toBeUndefined();
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", subtitles: "a.srt" }).subtitles).toBeUndefined();
+    expect(r.merge).toBe(true);
+  });
+
   it("drops video-only settings for audio formats", () => {
     const r = toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", removeAudio: true, resolution: "720", fps: 24 });
     expect(r).toMatchObject({ removeAudio: false, resolution: "keep", fps: undefined });

@@ -36,7 +36,16 @@ pub async fn h264_encoder() -> H264Encoder {
 
 /// Runs ffmpeg, streaming progress. Dropping this future kills ffmpeg (`kill_on_drop`).
 pub async fn run_ffmpeg(args: &[String], duration: Option<f64>, progress: &(dyn Fn(f32) + Sync)) -> AppResult<()> {
-    let mut child = sidecar::command("ffmpeg", args)?.spawn()?;
+    run_ffmpeg_in(args, None, duration, progress).await
+}
+
+/// [`run_ffmpeg`] with a working folder (relative paths in filters resolve there).
+pub async fn run_ffmpeg_in(args: &[String], cwd: Option<&Path>, duration: Option<f64>, progress: &(dyn Fn(f32) + Sync)) -> AppResult<()> {
+    let mut cmd = sidecar::command("ffmpeg", args)?;
+    if let Some(dir) = cwd {
+        cmd.current_dir(dir);
+    }
+    let mut child = cmd.spawn()?;
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");
     // Drain stderr concurrently so a full pipe can never stall ffmpeg.
@@ -68,12 +77,55 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, limit
     let duration = ffmpeg::output_duration(&info, &opts.trim);
     let stem = stem_of(input);
     let tmp = TempOutput::new(output_dir, &stem);
+    // Subtitles: copied into a work folder ffmpeg runs in (see ffmpeg::subtitles_filter).
+    let work = match &opts.subtitles {
+        Some(subs) => {
+            crate::fs_utils::validate_input(subs)?;
+            let w = crate::fs_utils::WorkDir::new()?;
+            let ext = ffmpeg::subtitle_ext(subs).ok_or_else(|| AppError::InvalidOptions("unsupported subtitle file".into()))?;
+            std::fs::copy(subs, w.path().join(format!("subs.{ext}")))?;
+            Some(w)
+        }
+        None => None,
+    };
 
     // Hardware encoding is a paid feature (spec §7.3).
     let mut enc = if opts.format.uses_h264() && limits.hardware_encoding { h264_encoder().await } else { H264Encoder::OpenH264 };
     loop {
         let args = ffmpeg::build_convert_args(input, tmp.path(), opts, &EncodeEnv { h264: enc, info: &info });
-        match run_ffmpeg(&args, duration, progress).await {
+        match run_ffmpeg_in(&args, work.as_ref().map(|w| w.path()), duration, progress).await {
+            Ok(()) => break,
+            Err(_) if opts.format.uses_h264() && enc.is_hardware() => enc = H264Encoder::OpenH264,
+            Err(e) => return Err(e),
+        }
+    }
+    progress(1.0);
+    Ok(vec![tmp.persist(output_dir, &stem, opts.format.ext())?])
+}
+
+/// Joins all inputs into one file, in order: "<first name> (joined).<ext>".
+pub async fn merge(inputs: &[PathBuf], output_dir: &Path, opts: &VideoOptions, limits: &Limits, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
+    if inputs.len() < 2 {
+        return Err(AppError::InvalidOptions("choose at least two files to join".into()));
+    }
+    let mut infos = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let info = probe(input).await?;
+        if !opts.format.is_audio_only() && info.video.is_none() {
+            return Err(AppError::Unsupported(format!("{} has no video; join it as audio instead", input.display())));
+        }
+        if opts.format.is_audio_only() && info.audio.is_none() {
+            return Err(AppError::Unsupported(format!("{} has no audio track", input.display())));
+        }
+        infos.push(info);
+    }
+    let duration = infos.iter().map(|i| i.duration).sum::<Option<f64>>();
+    let stem = format!("{} (joined)", stem_of(&inputs[0]));
+    let tmp = TempOutput::new(output_dir, &stem);
+    let pairs: Vec<(&Path, &MediaInfo)> = inputs.iter().map(PathBuf::as_path).zip(infos.iter()).collect();
+    let mut enc = if opts.format.uses_h264() && limits.hardware_encoding { h264_encoder().await } else { H264Encoder::OpenH264 };
+    loop {
+        match run_ffmpeg(&ffmpeg::build_merge_args(&pairs, tmp.path(), opts, enc), duration, progress).await {
             Ok(()) => break,
             Err(_) if opts.format.uses_h264() && enc.is_hardware() => enc = H264Encoder::OpenH264,
             Err(e) => return Err(e),

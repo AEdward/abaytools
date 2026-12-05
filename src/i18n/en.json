@@ -111,6 +111,12 @@
       "bitrate": "Custom bitrate"
     },
     "audioBitrate": "Audio",
+    "subtitles": "Subtitles",
+    "subtitlesAdd": "Add .srt file…",
+    "subtitlesRemove": "Remove",
+    "subtitlesHint": "Burned into the picture of every video in the list. .srt, .ass or .vtt.",
+    "merge": "Join all files into one",
+    "mergeHint": "In list order (drag to reorder). Clips are fitted to the first clip's size.",
     "removeAudio": "Remove audio",
     "trim": "Trim:",
     "start": "From",

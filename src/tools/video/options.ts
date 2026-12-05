@@ -15,6 +15,10 @@ export interface VideoOptions {
   audioKbps: number;
   trim: { start?: number; end?: number };
   removeAudio: boolean;
+  /** Join all files into one, in list order (one output). */
+  merge: boolean;
+  /** Subtitle file burned into the picture (one video at a time). */
+  subtitles?: string;
 }
 
 export const VIDEO_FORMATS: VideoFormat[] = ["mp4", "mkv", "mov", "webm", "avi", "gif"];
@@ -33,6 +37,7 @@ export const DEFAULT_VIDEO_OPTIONS: VideoOptions = {
   audioKbps: 192,
   trim: {},
   removeAudio: false,
+  merge: false,
 };
 
 /**
@@ -67,5 +72,7 @@ export function videoOptionsError(o: VideoOptions): string | null {
 
 /** What is actually sent: drops options that do not apply to the chosen format. */
 export function toBackend(o: VideoOptions): VideoOptions {
-  return isAudioFormat(o.format) ? { ...o, removeAudio: false, resolution: "keep", fps: undefined } : o;
+  // Trimming and subtitles do not apply when joining; subtitles need a picture.
+  const base = o.merge ? { ...o, trim: {}, subtitles: undefined } : o;
+  return isAudioFormat(base.format) ? { ...base, removeAudio: false, resolution: "keep", fps: undefined, subtitles: undefined } : base;
 }

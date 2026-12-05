@@ -187,3 +187,42 @@ fn still_decode_for_heic_avif() {
     let a = still_decode_args(&PathBuf::from("x.avif"), false);
     assert!(a.iter().position(|x| x == "-noautorotate") < a.iter().position(|x| x == "-i"));
 }
+
+#[test]
+fn merge_fits_every_clip_and_fills_missing_sound() {
+    let o = opts(json!({ "format": "mp4", "merge": true }));
+    let a = info(Some((1920, 1081, 29.97)), true, 10.0);
+    let b = info(Some((640, 480, 60.0)), false, 4.5);
+    let args = build_merge_args(&[(Path::new("a.mp4"), &a), (Path::new("b mov.mov"), &b)], Path::new("out.part"), &o, H264Encoder::OpenH264);
+    assert!(has(&args, &["-i", "a.mp4", "-i", "b mov.mov", "-f", "lavfi", "-t", "4.500", "-i", "anullsrc=r=48000:cl=stereo"]));
+    let graph = &args[args.iter().position(|x| x == "-filter_complex").unwrap() + 1];
+    assert!(graph.contains("[1:v:0]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080"), "first clip's even size: {graph}");
+    assert!(graph.contains("[2:a:0]aresample"), "silence stands in for clip 2's sound");
+    assert!(graph.contains("[v0][a0][v1][a1]concat=n=2:v=1:a=1[cv][ca]"));
+    assert!(graph.ends_with("[vout]") && !args.contains(&"-vf".to_string()), "no -vf next to -filter_complex");
+    assert!(has(&args, &["-map", "[vout]", "-map", "[ca]"]) && has(&args, &["-c:a", "aac"]));
+    assert_eq!(merge_canvas(std::slice::from_ref(&b)), ((640, 480), 60.0));
+
+    let audio_only = opts(json!({ "format": "mp3", "merge": true }));
+    let args = build_merge_args(&[(Path::new("a.mp4"), &a), (Path::new("c.mp4"), &a)], Path::new("o"), &audio_only, H264Encoder::OpenH264);
+    assert!(has(&args, &["-map", "[ca]", "-vn", "-c:a", "libmp3lame"]));
+    assert!(opts(json!({ "format": "mp4", "merge": true })).combines_inputs());
+    assert!(VideoOptions::from_json(&json!({ "format": "mp4", "merge": true, "trim": { "start": 1.0 } })).is_err());
+}
+
+#[test]
+fn subtitles_are_burned_from_a_local_copy() {
+    let o = opts(json!({ "format": "mp4", "subtitles": "C:/My Films/talk (en).SRT" }));
+    let a = args(&o, &info(Some((1280, 720, 25.0)), true, 10.0), H264Encoder::OpenH264);
+    let vf = &a[a.iter().position(|x| x == "-vf").unwrap() + 1];
+    assert!(vf.starts_with("subtitles=subs.srt,"), "{vf}");
+    assert_eq!(subtitles_filter("ass", Some(12.5)), "setpts=PTS+12.500/TB,subtitles=subs.ass,setpts=PTS-STARTPTS");
+    assert_eq!(subtitles_filter("srt", Some(0.0)), "subtitles=subs.srt");
+    for bad in [
+        json!({ "format": "mp4", "subtitles": "notes.txt" }),
+        json!({ "format": "mp3", "subtitles": "a.srt" }),
+        json!({ "format": "mp4", "merge": true, "subtitles": "a.srt" }),
+    ] {
+        assert!(VideoOptions::from_json(&bad).is_err(), "{bad}");
+    }
+}

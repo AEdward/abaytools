@@ -116,9 +116,9 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 ## Feature ideas (after the above)
 
 ### Cheap wins (the engines already exist)
-- [ ] Merge videos (Video Converter).
-- [ ] GIF maker: video → GIF and GIF → video, with trim and size.
-- [ ] Burn subtitles (.srt) into video.
+- [x] Merge videos (Video Converter): "Join all files into one", list order, fitted to the first clip, silence for clips without sound.
+- [x] GIF maker: already covered by the Video Converter (GIF output with trim, size, fps; GIF input).
+- [x] Burn subtitles (.srt/.ass/.vtt) into video (Video Converter), Amharic shows via the Windows Ebrima font.
 - [ ] Audio cutter + volume normalise.
 - [ ] Batch watermark + batch rename (Image Converter).
 - [ ] PDF page numbers and headers/footers.

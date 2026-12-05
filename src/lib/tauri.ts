@@ -68,7 +68,8 @@ export interface Timeline {
 }
 
 /** Quick capture. Mirrors Rust `commands::capture`. */
-export type CaptureMode = "image" | "text" | "color" | "record" | "gif" | "pick";
+export type CaptureMode =
+  "image" | "text" | "color" | "record" | "gif" | "pick";
 export interface CaptureMonitor {
   index: number;
   x: number;
@@ -76,7 +77,13 @@ export interface CaptureMonitor {
   width: number;
   height: number;
   image: string;
-  windows: Array<{ title: string; x: number; y: number; width: number; height: number }>;
+  windows: Array<{
+    title: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }>;
 }
 export type CapturePreview =
   | { kind: "image"; path: string; width: number; height: number }
@@ -112,55 +119,86 @@ export interface CaptureSettings {
 export const inTauri = () => isTauri();
 
 export const api = {
-  enqueueJobs: (tool: ToolId, inputs: string[], options: unknown, outputDir: string) =>
-    invoke<string[]>("enqueue_jobs", { tool, inputs, options, outputDir }),
+  enqueueJobs: (
+    tool: ToolId,
+    inputs: string[],
+    options: unknown,
+    outputDir: string,
+  ) => invoke<string[]>("enqueue_jobs", { tool, inputs, options, outputDir }),
   cancelJob: (id: string) => invoke<boolean>("cancel_job", { id }),
   cancelAll: () => invoke<void>("cancel_all"),
   listJobs: () => invoke<Job[]>("list_jobs"),
-  expandInputs: (paths: string[], recursive: boolean) => invoke<string[]>("expand_inputs", { paths, recursive }),
+  expandInputs: (paths: string[], recursive: boolean) =>
+    invoke<string[]>("expand_inputs", { paths, recursive }),
   defaultOutputDir: () => invoke<string>("default_output_dir"),
   probeMedia: (path: string) => invoke<MediaInfo>("probe_media", { path }),
-  detectLibreoffice: (custom: string | null) => invoke<string | null>("detect_libreoffice", { custom }),
+  detectLibreoffice: (custom: string | null) =>
+    invoke<string | null>("detect_libreoffice", { custom }),
   pickSoffice: async (): Promise<string | null> => {
     const r = await open({ directory: false, multiple: false });
     return typeof r === "string" ? r : null;
   },
-  pdfThumbnails: (path: string, width: number) => invoke<string[]>("pdf_thumbnails", { path, width }),
+  pdfThumbnails: (path: string, width: number) =>
+    invoke<string[]>("pdf_thumbnails", { path, width }),
   fileSize: (path: string) => invoke<number>("file_size", { path }),
   licenseInfo: () => invoke<LicenseInfo>("license_info"),
-  activateLicense: (key: string) => invoke<LicenseInfo>("activate_license", { key }),
+  activateLicense: (key: string) =>
+    invoke<LicenseInfo>("activate_license", { key }),
   deactivateLicense: () => invoke<LicenseInfo>("deactivate_license"),
-  signIn: (email: string, password: string) => invoke<LicenseInfo>("sign_in", { email, password }),
+  signIn: (email: string, password: string) =>
+    invoke<LicenseInfo>("sign_in", { email, password }),
   refreshLicense: () => invoke<LicenseInfo>("refresh_license"),
   recorderSources: () => invoke<RecorderSources>("recorder_sources"),
-  recorderStart: (options: RecordOptions, outputDir: string) => invoke<void>("recorder_start", { options, outputDir }),
+  recorderStart: (options: RecordOptions, outputDir: string) =>
+    invoke<void>("recorder_start", { options, outputDir }),
   recorderPause: () => invoke<void>("recorder_pause"),
   recorderResume: () => invoke<void>("recorder_resume"),
   recorderStop: () => invoke<string>("recorder_stop"),
-  recorderTimeline: (path: string) => invoke<Timeline>("recorder_timeline", { path }),
+  recorderTimeline: (path: string) =>
+    invoke<Timeline>("recorder_timeline", { path }),
   captureStart: (mode: CaptureMode) => invoke<void>("capture_start", { mode }),
-  captureInfo: (index: number) => invoke<[CaptureMode, CaptureMonitor]>("capture_info", { index }),
-  captureFinish: (index: number, rect: { x: number; y: number; width: number; height: number }) => invoke<void>("capture_finish", { index, rect }),
+  captureInfo: (index: number) =>
+    invoke<[CaptureMode, CaptureMonitor]>("capture_info", { index }),
+  captureFinish: (
+    index: number,
+    rect: { x: number; y: number; width: number; height: number },
+  ) => invoke<void>("capture_finish", { index, rect }),
   captureCancel: () => invoke<void>("capture_cancel"),
   previewInfo: () => invoke<CapturePreview | null>("preview_info"),
-  previewAction: (action: "copy" | "delete" | "close" | "edit" | "open") => invoke<void>("preview_action", { action }),
-  saveAnnotated: (original: string, pngBase64: string) => invoke<string>("save_annotated", { original, pngBase64 }),
+  previewAction: (action: "copy" | "delete" | "close" | "edit" | "open") =>
+    invoke<void>("preview_action", { action }),
+  saveAnnotated: (original: string, pngBase64: string) =>
+    invoke<string>("save_annotated", { original, pngBase64 }),
   imageDataUrl: (path: string) => invoke<string>("image_data_url", { path }),
   snippingToolOwnsPrtscn: () => invoke<boolean>("snipping_tool_owns_prtscn"),
   openPrtscnSettings: () => invoke<void>("open_prtscn_settings"),
   captureSettings: () => invoke<[CaptureSettings, string]>("capture_settings"),
-  setCaptureSettings: (settings: CaptureSettings) => invoke<Array<[string, boolean]>>("set_capture_settings", { settings }),
+  setCaptureSettings: (settings: CaptureSettings) =>
+    invoke<Array<[string, boolean]>>("set_capture_settings", { settings }),
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
-  setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
+  setAutostart: (enabled: boolean) =>
+    invoke<boolean>("set_autostart", { enabled }),
   appPrefs: () => invoke<AppPrefs>("app_prefs"),
-  setAppPrefs: (prefs: AppPrefs) => invoke<AppPrefs>("set_app_prefs", { prefs }),
+  setAppPrefs: (prefs: AppPrefs) =>
+    invoke<AppPrefs>("set_app_prefs", { prefs }),
   takeIntent: () => invoke<AppIntent | null>("take_intent"),
   captureShortcuts: () => invoke<Array<[string, boolean]>>("capture_shortcuts"),
-  estimateCompress: (path: string, options: unknown) => invoke<CompressPlan>("estimate_compress", { path, options }),
+  estimateCompress: (path: string, options: unknown) =>
+    invoke<CompressPlan>("estimate_compress", { path, options }),
 
   pickFiles: async (): Promise<string[]> => {
     const r = await open({ multiple: true, directory: false });
     return r ? (Array.isArray(r) ? r : [r]) : [];
+  },
+  pickSubtitles: async (): Promise<string | null> => {
+    const r = await open({
+      directory: false,
+      multiple: false,
+      filters: [
+        { name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt"] },
+      ],
+    });
+    return typeof r === "string" ? r : null;
   },
   pickFolder: async (): Promise<string | null> => {
     const r = await open({ directory: true, multiple: false });
@@ -172,11 +210,13 @@ export async function onJobEvents(handlers: {
   progress: (id: string, progress: number) => void;
   status: (id: string, status: JobStatus) => void;
 }): Promise<UnlistenFn> {
-  const un1 = await listen<{ id: string; progress: number }>("job://progress", (e) =>
-    handlers.progress(e.payload.id, e.payload.progress),
+  const un1 = await listen<{ id: string; progress: number }>(
+    "job://progress",
+    (e) => handlers.progress(e.payload.id, e.payload.progress),
   );
-  const un2 = await listen<{ id: string; status: JobStatus }>("job://status", (e) =>
-    handlers.status(e.payload.id, e.payload.status),
+  const un2 = await listen<{ id: string; status: JobStatus }>(
+    "job://status",
+    (e) => handlers.status(e.payload.id, e.payload.status),
   );
   return () => {
     un1();

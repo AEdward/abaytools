@@ -19,6 +19,7 @@ export default function VideoTool() {
         options={toBackend(options)}
         canStart={videoOptionsError(options) === null}
         fileDetail={(p) => <MediaInfoLine path={p} />}
+        reorderable={options.merge}
       >
         <VideoOptionsPanel value={options} onChange={setOptions} />
       </ToolWorkspace>

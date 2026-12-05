@@ -117,6 +117,32 @@ pub struct VideoOptions {
     pub trim: Trim,
     #[serde(default)]
     pub remove_audio: bool,
+    /// Join all selected files into one, in the order given (one job for the batch).
+    #[serde(default)]
+    pub merge: bool,
+    /// Subtitle file (.srt/.ass/.ssa/.vtt) drawn onto the picture.
+    #[serde(default)]
+    pub subtitles: Option<std::path::PathBuf>,
+}
+
+/// Subtitle files we can burn in.
+pub const SUBTITLE_EXTS: &[&str] = &["srt", "ass", "ssa", "vtt"];
+
+/// The subtitle file's extension if it is one we accept (lower case).
+pub fn subtitle_ext(p: &Path) -> Option<String> {
+    let e = p.extension()?.to_string_lossy().to_lowercase();
+    SUBTITLE_EXTS.contains(&e.as_str()).then_some(e)
+}
+
+/// ffmpeg filter paths need heavy escaping on Windows ("C\:/..."), so the subtitle file is
+/// copied next to the job as "subs.<ext>" and ffmpeg runs in that folder.
+pub fn subtitles_filter(ext: &str, trim_start: Option<f64>) -> String {
+    let burn = format!("subtitles=subs.{ext}");
+    match trim_start.filter(|s| *s > 0.0) {
+        // -ss before -i restarts timestamps at 0; shift them back so the subtitles line up.
+        Some(s) => format!("setpts=PTS+{s:.3}/TB,{burn},setpts=PTS-STARTPTS"),
+        None => burn,
+    }
 }
 
 fn keep() -> Resolution {
@@ -163,7 +189,23 @@ impl VideoOptions {
         if self.format.is_audio_only() && self.remove_audio {
             return bad("cannot remove audio when extracting audio");
         }
+        if self.merge && (start.is_some() || end.is_some()) {
+            return bad("trimming is not available when joining files");
+        }
+        if let Some(s) = &self.subtitles {
+            if subtitle_ext(s).is_none() {
+                return bad("subtitles must be an .srt, .ass, .ssa or .vtt file");
+            }
+            if self.merge || self.format.is_audio_only() {
+                return bad("subtitles can only be added when converting one video");
+            }
+        }
         Ok(())
+    }
+
+    /// Joining makes one job (and one output file) for all inputs.
+    pub fn combines_inputs(&self) -> bool {
+        self.merge
     }
 }
 
@@ -383,12 +425,112 @@ pub fn build_convert_args(input: &Path, output: &Path, opts: &VideoOptions, env:
     a
 }
 
+// ---------- joining files ----------
+
+/// Frame size and rate every joined clip is fitted to: the first clip's (even size, at most 60 fps). Pure.
+pub fn merge_canvas(infos: &[MediaInfo]) -> ((u32, u32), f64) {
+    let first = infos.iter().find_map(|i| i.video.as_ref());
+    let size = first.map_or((1280, 720), |v| ((v.width & !1).max(2), (v.height & !1).max(2)));
+    let fps = first.and_then(|v| v.fps).unwrap_or(30.0).clamp(1.0, 60.0);
+    (size, fps)
+}
+
+/// `ffmpeg -i a -i b ... -filter_complex <fit each clip, concat> ... <output>`.
+/// Clips without sound get silence of their own length so sound and picture stay in step.
+/// The encoder settings are the converter's own, applied after the join.
+pub fn build_merge_args(inputs: &[(&Path, &MediaInfo)], output: &Path, opts: &VideoOptions, h264: H264Encoder) -> Vec<String> {
+    let infos: Vec<MediaInfo> = inputs.iter().map(|(_, i)| (*i).clone()).collect();
+    let ((w, h), fps) = merge_canvas(&infos);
+    let f = opts.format;
+    let video = !f.is_audio_only();
+    let audio = f.is_audio_only() || (!opts.remove_audio && f != OutFormat::Gif && infos.iter().any(|i| i.audio.is_some()));
+
+    let mut a = strs(&["-hide_banner", "-nostdin", "-y"]);
+    for (path, _) in inputs {
+        a.extend(["-i".into(), path.to_string_lossy().into_owned()]);
+    }
+    // Silent stand-ins for clips without sound, numbered after the real inputs.
+    let mut silent = std::collections::HashMap::new();
+    if audio {
+        for (i, info) in infos.iter().enumerate() {
+            if info.audio.is_none() {
+                silent.insert(i, inputs.len() + silent.len());
+                a.extend(["-f".into(), "lavfi".into(), "-t".into(), secs(info.duration.unwrap_or(1.0)), "-i".into(), "anullsrc=r=48000:cl=stereo".into()]);
+            }
+        }
+    }
+
+    let mut graph = String::new();
+    let mut pads = String::new();
+    for i in 0..inputs.len() {
+        if video {
+            graph.push_str(&format!(
+                "[{i}:v:0]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p[v{i}];"
+            ));
+            pads.push_str(&format!("[v{i}]"));
+        }
+        if audio {
+            let src = silent.get(&i).map_or(format!("{i}:a:0"), |s| format!("{s}:a:0"));
+            graph.push_str(&format!("[{src}]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}];"));
+            pads.push_str(&format!("[a{i}]"));
+        }
+    }
+    let (v, au) = (u8::from(video), u8::from(audio));
+    let outs = match (video, audio) {
+        (true, true) => "[cv][ca]",
+        (true, false) => "[cv]",
+        _ => "[ca]",
+    };
+    graph.push_str(&format!("{pads}concat=n={}:v={v}:a={au}{outs}", inputs.len()));
+
+    if video {
+        // The converter's own filters and codec, minus its -vf (applied inside the graph instead).
+        let merged = MediaInfo {
+            duration: None,
+            size: None,
+            container: String::new(),
+            video: Some(VideoStream { codec: String::new(), width: w, height: h, fps: Some(fps) }),
+            audio: None,
+        };
+        let mut va = video_args(opts, &EncodeEnv { h264, info: &merged });
+        let vf = va.iter().position(|x| x == "-vf").map(|i| {
+            va.remove(i);
+            va.remove(i)
+        });
+        graph.push_str(&format!(";[cv]{}[vout]", vf.unwrap_or_else(|| "null".into())));
+        a.extend(["-filter_complex".into(), graph, "-map".into(), "[vout]".into()]);
+        if audio {
+            a.extend(strs(&["-map", "[ca]"]));
+        }
+        a.extend(va);
+        if audio {
+            a.extend(audio_codec_args(f, opts.audio_kbps));
+        } else {
+            a.push("-an".into());
+        }
+        if matches!(f, OutFormat::Mp4 | OutFormat::Mov) {
+            a.extend(strs(&["-movflags", "+faststart"]));
+        }
+    } else {
+        a.extend(["-filter_complex".into(), graph, "-map".into(), "[ca]".into(), "-vn".into()]);
+        a.extend(audio_codec_args(f, opts.audio_kbps));
+    }
+    a.extend(["-sn".into(), "-dn".into(), "-f".into(), f.muxer().into()]);
+    a.extend(strs(&["-progress", "pipe:1", "-nostats"]));
+    a.push(output.to_string_lossy().into_owned());
+    a
+}
+
 fn video_args(opts: &VideoOptions, env: &EncodeEnv) -> Vec<String> {
     let src = env.info.video.as_ref();
     let src_size = src.map_or((1920, 1080), |v| (v.width, v.height));
     let src_fps = src.and_then(|v| v.fps).unwrap_or(30.0);
     let mut filters: Vec<String> = Vec::new();
     let target_h = opts.resolution.height().filter(|t| src_size.1 > *t);
+
+    if let Some(ext) = opts.subtitles.as_deref().and_then(subtitle_ext) {
+        filters.push(subtitles_filter(&ext, opts.trim.start));
+    }
 
     if opts.format == OutFormat::Gif {
         let fps = opts.fps.unwrap_or(src_fps.min(15.0));
