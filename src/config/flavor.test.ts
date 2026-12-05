@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveFlavor, toolsForFlavor, appNameForFlavor } from "./flavor";
+import { resolveFlavor, toolsForFlavor, appNameForFlavor, licenseCovers, licensedToolNames } from "./flavor";
 
 describe("flavor", () => {
   it("defaults to suite for unknown values", () => {
@@ -13,5 +13,15 @@ describe("flavor", () => {
     expect(toolsForFlavor("pdf").map((t) => t.id)).toEqual(["pdf"]);
     expect(appNameForFlavor("pdf")).toBe("Abay PDF Toolkit");
     expect(appNameForFlavor("suite")).toBe("Abay All-in-One Tools");
+  });
+
+  it("knows what a license unlocks", () => {
+    expect(licenseCovers(["*"], "video")).toBe(true);
+    expect(licenseCovers(["pdf"], "suite")).toBe(true);
+    expect(licenseCovers(["pdf"], "pdf")).toBe(true);
+    expect(licenseCovers(["pdf"], "video")).toBe(false);
+    expect(licenseCovers([], "suite")).toBe(false);
+    expect(licensedToolNames(["*"])).toBeNull();
+    expect(licensedToolNames(["pdf", "video"])).toBe("Abay Video Converter, Abay PDF Toolkit");
   });
 });

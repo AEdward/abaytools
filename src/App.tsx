@@ -5,7 +5,7 @@ import { api, inTauri } from "@/lib/tauri";
 import { LayoutGrid, Settings } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { brand } from "@/config/brand";
-import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor } from "@/config/flavor";
+import { ENABLED_TOOLS, IS_STANDALONE, FLAVOR, appNameForFlavor, licenseCovers, licensedToolNames } from "@/config/flavor";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useJobEventsBridge } from "@/store/useJobEventsBridge";
@@ -44,7 +44,9 @@ export default function App() {
   useLicenseBridge();
   const [licenseOpen, setLicenseOpen] = useState(false);
   const info = useLicense((s) => s.info);
-  const active = !!info?.active;
+  // A single-tool license (e.g. PDF only) does not make another standalone app active.
+  const active = !!info?.active && licenseCovers(info.products, FLAVOR);
+  const activeName = info && FLAVOR === "suite" ? (licensedToolNames(info.products) ?? appNameForFlavor(FLAVOR)) : appNameForFlavor(FLAVOR);
   return (
     <HashRouter>
       <TrayNavigation />
@@ -75,7 +77,7 @@ export default function App() {
                 focusRing,
               )}
             >
-              {active ? t("app.active").replace("{name}", appNameForFlavor(FLAVOR)) : t("app.free")}
+              {active ? t("app.active").replace("{name}", activeName) : t("app.free")}
             </button>
             <NavLink
               to="/settings"

@@ -3,6 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw, X } from "lucide-react";
 import { api } from "@/lib/tauri";
 import { brand } from "@/config/brand";
+import { licensedToolNames } from "@/config/flavor";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { useLicense } from "./store";
@@ -105,7 +106,12 @@ export function LicenseDialog({ open, onClose }: { open: boolean; onClose: () =>
 
         {info?.active ? (
           <div className="flex flex-col gap-3 text-sm">
-            <p>{t("license.activeFor").replace("{plan}", planName(info.plan))}</p>
+            <p>
+              {t("license.activeFor").replace("{plan}", planName(info.plan))}{" "}
+              {licensedToolNames(info.products) === null
+                ? t("license.unlocksAll")
+                : t("license.unlocksSome").replace("{tools}", licensedToolNames(info.products) ?? "")}
+            </p>
             {left !== null && left <= 7 && (
               <p role="status" className={notice}>
                 {t("license.expiresSoon").replace("{n}", String(left))}{" "}
