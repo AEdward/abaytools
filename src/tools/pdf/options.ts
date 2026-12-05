@@ -1,6 +1,27 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign";
+export type StampCard = "number" | "watermark" | "sign";
+export type Edge = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomCenter" | "bottomRight";
+/** Mirrors Rust `engines::pdf_stamp::StampSpec`. */
+export interface StampSpec {
+  pageNumbers?: {
+    position: Edge;
+    format: string;
+    start: number;
+    skipFirst: boolean;
+  };
+  header?: string;
+  footer?: string;
+  watermark?: { text: string; opacity: number };
+  signature?: {
+    image: string;
+    page: number;
+    x: number;
+    y: number;
+    width: number;
+  };
+}
 export type OcrLang = "eng" | "amh";
 export type Level = "high" | "medium" | "low";
 export type SplitMode = { kind: "every" } | { kind: "everyN"; n: number } | { kind: "ranges"; ranges: string };
@@ -12,13 +33,15 @@ export interface PageEdit {
 export type PdfOptions =
   | { op: "merge" }
   | { op: "split"; mode: SplitMode }
-  | { op: "compress"; level: Level }
+  | { op: "compress"; level: Level; dpi?: number }
   | { op: "pages"; pages: PageEdit[] }
   | { op: "toImages"; format: "png" | "jpg"; dpi: number }
   | { op: "fromImages" }
   | { op: "protect"; password: string }
   | { op: "unlock"; password: string }
-  | { op: "ocr"; languages: OcrLang[]; alsoText: boolean };
+  | { op: "ocr"; languages: OcrLang[]; alsoText: boolean }
+  // Three cards share the backend's "stamp" operation; `card` only steers the UI.
+  | { op: "stamp"; card: StampCard; spec: StampSpec };
 
 export const PDF_EXTS = ["pdf"];
 export const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif"];
@@ -40,6 +63,9 @@ export const OPS: OpInfo[] = [
   { id: "protect", accept: PDF_EXTS },
   { id: "unlock", accept: PDF_EXTS },
   { id: "ocr", accept: [...PDF_EXTS, ...IMAGE_EXTS] },
+  { id: "number", accept: PDF_EXTS },
+  { id: "watermark", accept: PDF_EXTS },
+  { id: "sign", accept: PDF_EXTS },
 ];
 
 export function defaultOptions(op: OpId): PdfOptions {
@@ -57,6 +83,33 @@ export function defaultOptions(op: OpId): PdfOptions {
       return { op, password: "" };
     case "ocr":
       return { op, languages: ["eng", "amh"], alsoText: false };
+    case "number":
+      return {
+        op: "stamp",
+        card: op,
+        spec: {
+          pageNumbers: {
+            position: "bottomCenter",
+            format: "{n}",
+            start: 1,
+            skipFirst: false,
+          },
+        },
+      };
+    case "watermark":
+      return {
+        op: "stamp",
+        card: op,
+        spec: { watermark: { text: "", opacity: 0.15 } },
+      };
+    case "sign":
+      return {
+        op: "stamp",
+        card: op,
+        spec: {
+          signature: { image: "", page: 0, x: 0.62, y: 0.82, width: 0.25 },
+        },
+      };
     default:
       return { op };
   }
@@ -68,6 +121,15 @@ export function defaultOptions(op: OpId): PdfOptions {
  */
 export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string | null {
   switch (o.op) {
+    case "stamp": {
+      const s = o.spec;
+      if (s.pageNumbers && !s.pageNumbers.format.includes("{n}")) return "pdf.stamp.needN";
+      if (s.header !== undefined && !s.header.trim()) return "pdf.stamp.needText";
+      if (s.footer !== undefined && !s.footer.trim()) return "pdf.stamp.needText";
+      if (s.watermark && !s.watermark.text.trim()) return "pdf.stamp.needText";
+      if (s.signature && !s.signature.image) return "pdf.stamp.needSignature";
+      return null;
+    }
     case "split":
       if (o.mode.kind === "everyN" && !(o.mode.n >= 1)) return "pdf.pagesPerFile";
       if (o.mode.kind === "ranges" && o.mode.ranges.trim() === "") return "pdf.rangesHint";

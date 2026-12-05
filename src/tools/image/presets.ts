@@ -16,6 +16,38 @@ export interface ImageOptions {
   pdfMode: "perImage" | "combined";
   autoOrient: boolean;
   keepMetadata: boolean;
+  watermark?: Watermark;
+  /** Output name pattern: {name} = original name, {n} = number. */
+  rename?: string;
+}
+
+export type MarkPosition = "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "center";
+export type Watermark =
+  | {
+      kind: "text";
+      text: string;
+      size: number;
+      opacity: number;
+      position: MarkPosition;
+      color: string;
+    }
+  | {
+      kind: "image";
+      path: string;
+      size: number;
+      opacity: number;
+      position: MarkPosition;
+    };
+
+/** Example output name for the rename pattern (mirrors Rust `mark::rename`). */
+export function renamePreview(pattern: string, original: string, index: number, total: number): string {
+  const width = String(Math.max(total, 1)).length;
+  const out = pattern.split("{name}").join(original).split("{n}").join(String(index + 1).padStart(width, "0"));
+  const clean = Array.from(out, (c) => ('<>:"/\\|?*'.includes(c) || c.charCodeAt(0) < 32 ? "_" : c))
+    .join("")
+    .trim()
+    .replace(/\.+$/, "");
+  return clean || original;
 }
 
 export const IMAGE_FORMATS: ImageFormat[] = ["jpg", "png", "webp", "avif", "bmp", "tiff", "ico", "pdf"];
@@ -40,7 +72,11 @@ export type PresetId = "web" | "email" | "print";
 
 export const PRESETS: Record<PresetId, Partial<ImageOptions>> = {
   web: { format: "webp", quality: 80, resize: { mode: "none" } },
-  email: { format: "jpg", quality: 80, resize: { mode: "max", width: 1600, height: 1600 } },
+  email: {
+    format: "jpg",
+    quality: 80,
+    resize: { mode: "max", width: 1600, height: 1600 },
+  },
   print: { format: "tiff", quality: 100, resize: { mode: "none" } },
 };
 

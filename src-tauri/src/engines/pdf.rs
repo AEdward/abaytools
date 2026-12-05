@@ -2,6 +2,7 @@
 //! rendering pages, the image engine for Images → PDF.
 
 use super::ocr;
+use super::pdf_stamp::StampSpec;
 use super::qpdf::{self, ImageFormat, PdfOptions};
 use super::sidecar::{self, ENGINE_TIMEOUT};
 use crate::engines::image::{self as img_engine, ImageOptions};
@@ -191,6 +192,120 @@ async fn one(out_dir: &Path, name: &str, args: impl FnOnce(&Path) -> Vec<String>
     tmp.persist(out_dir, name, "pdf")
 }
 
+/// Pixel size an image needs to show `points` wide at `dpi`, or None if it is already small enough
+/// (within 20%). Pure.
+pub fn downsample_width(pixels: u32, points: f32, dpi: u32) -> Option<u32> {
+    if points <= 0.0 {
+        return None;
+    }
+    let target = (points / 72.0 * dpi as f32).round().max(1.0) as u32;
+    (pixels as f32 > target as f32 * 1.2).then_some(target)
+}
+
+/// Re-samples every image shown above `dpi` down to `dpi`; text and vector content are untouched.
+/// Blocking.
+fn downsample(input: &Path, out: &Path, dpi: u32) -> AppResult<()> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let fail = |e: PdfiumError| AppError::Other(format!("PDF image resize failed: {e}"));
+    for mut page in doc.pages().iter() {
+        let mut changed = false;
+        for mut obj in page.objects().iter() {
+            let shown_w = match obj.bounds() {
+                Ok(b) => b.width().value,
+                Err(_) => continue,
+            };
+            let Some(img) = obj.as_image_object_mut() else { continue };
+            let Ok(raw) = img.get_raw_image() else { continue };
+            let Some(w) = downsample_width(raw.width(), shown_w, dpi) else { continue };
+            let h = ((raw.height() as f32 * w as f32 / raw.width() as f32).round() as u32).max(1);
+            let resized = raw.resize_exact(w, h, image::imageops::FilterType::Lanczos3);
+            // Opaque images become RGB (much smaller); transparent ones keep their alpha.
+            let resized = if resized.color().has_alpha() { resized } else { image::DynamicImage::ImageRgb8(resized.to_rgb8()) };
+            img.set_image(&resized).map_err(fail)?;
+            changed = true;
+        }
+        if changed {
+            // New image data only reaches the saved file once the page content is rewritten.
+            page.regenerate_content().map_err(fail)?;
+        }
+    }
+    doc.save_to_file(out).map_err(|e| AppError::Other(format!("could not save the PDF: {e}")))?;
+    Ok(())
+}
+
+/// Adds page numbers, header/footer, a diagonal text watermark and/or a signature image,
+/// writing a new PDF to `out`. Blocking.
+fn stamp(input: &Path, out: &Path, spec: &StampSpec) -> AppResult<()> {
+    use super::pdf_stamp::{edge_point, needs_unicode_font, page_label, signature_box, unicode_font, Edge};
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let mut doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let fail = |e: PdfiumError| AppError::Other(format!("PDF edit failed: {e}"));
+    let texts = [spec.header.as_deref(), spec.footer.as_deref(), spec.watermark.as_ref().map(|w| w.text.as_str())];
+    let helv = doc.fonts_mut().helvetica();
+    let font = if texts.iter().flatten().any(|t| needs_unicode_font(t)) {
+        let path = unicode_font().ok_or_else(|| AppError::Unsupported("no font found for this text".into()))?;
+        doc.fonts_mut().load_true_type_from_file(&path, true).map_err(fail)?
+    } else {
+        helv
+    };
+    let sig = match &spec.signature {
+        Some(s) => {
+            crate::fs_utils::validate_input(&s.image)?;
+            Some(image::open(&s.image).map_err(|e| AppError::Unsupported(format!("signature image: {e}")))?)
+        }
+        None => None,
+    };
+    let total = doc.pages().len() as usize;
+    let grey = PdfColor::new(90, 90, 90, 255);
+    for (i, mut page) in doc.pages().iter().enumerate() {
+        let (pw, ph) = (page.width().value, page.height().value);
+        let size = (pw.min(ph) / 60.0).clamp(8.0, 12.0);
+        let mut put = |text: &str, edge: Edge, font: PdfFontToken| -> AppResult<()> {
+            let mut obj = page.objects_mut().create_text_object(PdfPoints::ZERO, PdfPoints::ZERO, text, font, PdfPoints::new(size)).map_err(fail)?;
+            obj.set_fill_color(grey).map_err(fail)?;
+            let (w, h) = (obj.width().map_err(fail)?.value, obj.height().map_err(fail)?.value);
+            let (x, y) = edge_point(edge, (pw, ph), (w, h));
+            obj.translate(PdfPoints::new(x), PdfPoints::new(y)).map_err(fail)?;
+            Ok(())
+        };
+        if let Some(h) = &spec.header {
+            put(h, Edge::TopCenter, font)?;
+        }
+        if let Some(f) = &spec.footer {
+            put(f, Edge::BottomLeft, font)?;
+        }
+        if let Some(label) = spec.page_numbers.as_ref().and_then(|p| page_label(p, i, total)) {
+            put(&label, spec.page_numbers.as_ref().unwrap().position, helv)?;
+        }
+        if let Some(w) = &spec.watermark {
+            let big = pw.min(ph) / (w.text.chars().count().max(4) as f32) * 1.3;
+            let mut obj = page.objects_mut().create_text_object(PdfPoints::ZERO, PdfPoints::ZERO, &w.text, font, PdfPoints::new(big)).map_err(fail)?;
+            obj.set_fill_color(PdfColor::new(120, 120, 120, (w.opacity * 255.0).round() as u8)).map_err(fail)?;
+            let (tw, th) = (obj.width().map_err(fail)?.value, obj.height().map_err(fail)?.value);
+            obj.translate(PdfPoints::new(-tw / 2.0), PdfPoints::new(-th / 2.0)).map_err(fail)?;
+            obj.rotate_counter_clockwise_degrees(45.0).map_err(fail)?;
+            obj.translate(PdfPoints::new(pw / 2.0), PdfPoints::new(ph / 2.0)).map_err(fail)?;
+        }
+        if let (Some(s), Some(img)) = (&spec.signature, &sig) {
+            let target = if s.page == 0 { total } else { s.page as usize };
+            if i + 1 == target {
+                let (x, y, w, h) = signature_box(s, (pw, ph), img.height() as f32 / img.width().max(1) as f32);
+                page.objects_mut()
+                    .create_image_object(PdfPoints::new(x), PdfPoints::new(y), img, Some(PdfPoints::new(w)), Some(PdfPoints::new(h)))
+                    .map_err(fail)?;
+            }
+        }
+    }
+    if let Some(s) = &spec.signature
+        && s.page as usize > total
+    {
+        return Err(AppError::InvalidOptions(format!("this PDF has only {total} pages")));
+    }
+    doc.save_to_file(out).map_err(fail)?;
+    Ok(())
+}
+
 pub async fn run(
     inputs: &[PathBuf],
     out_dir: &Path,
@@ -213,7 +328,18 @@ pub async fn run(
             }
             outs
         }
-        PdfOptions::Compress { level } => vec![one(out_dir, &format!("{stem} (compressed)"), |t| qpdf::compress_args(first, *level, t)).await?],
+        PdfOptions::Compress { level, dpi: None } => vec![one(out_dir, &format!("{stem} (compressed)"), |t| qpdf::compress_args(first, *level, t)).await?],
+        PdfOptions::Compress { level, dpi: Some(dpi) } => {
+            // PDFium shrinks the images into a work copy, then qpdf recompresses and optimizes it.
+            let work = WorkDir::new()?;
+            let small = work.path().join("small.pdf");
+            let (input, out, dpi) = (first.clone(), small.clone(), *dpi);
+            tauri::async_runtime::spawn_blocking(move || downsample(&input, &out, dpi))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            progress(0.6);
+            vec![one(out_dir, &format!("{stem} (compressed)"), |t| qpdf::compress_args(&small, *level, t)).await?]
+        }
         PdfOptions::Pages { pages } => {
             let n = page_count(first).await?;
             if pages.iter().any(|p| p.page > n) {
@@ -227,6 +353,16 @@ pub async fn run(
             let tmp = TempOutput::new(out_dir, &name);
             let args = if protect { qpdf::protect_argfile(first, password, tmp.path()) } else { qpdf::unlock_argfile(first, password, tmp.path()) };
             run_qpdf_argfile(&args).await?;
+            vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::Stamp { spec } => {
+            let suffix = if spec.signature.is_some() { "signed" } else if spec.watermark.is_some() && spec.page_numbers.is_none() { "watermarked" } else { "numbered" };
+            let name = format!("{stem} ({suffix})");
+            let tmp = TempOutput::new(out_dir, &name);
+            let (input, out, spec) = (first.clone(), tmp.path().to_path_buf(), spec.clone());
+            tauri::async_runtime::spawn_blocking(move || stamp(&input, &out, &spec))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
             vec![tmp.persist(out_dir, &name, "pdf")?]
         }
         PdfOptions::Ocr { languages, also_text } => return ocr(first, out_dir, languages, *also_text, limits.ocr_pages, progress, cancelled).await.inspect(|_| progress(1.0)),

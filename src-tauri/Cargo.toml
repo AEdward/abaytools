@@ -47,6 +47,7 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 xcap = "0.9"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
+ab_glyph = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry"] }

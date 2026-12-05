@@ -191,3 +191,45 @@ fn avif_input_via_ffmpeg() {
     assert_eq!((back.width(), back.height()), (40, 20));
     assert_eq!(outs[0], d.path().join("src (1).png"), "never overwrites the original PNG");
 }
+
+#[test]
+fn watermark_placement_and_rename() {
+    use mark::*;
+    assert_eq!(place(Position::BottomRight, (1000, 500), (100, 50)), (885, 435));
+    assert_eq!(place(Position::TopLeft, (1000, 500), (100, 50)), (15, 15));
+    assert_eq!(place(Position::Center, (1000, 500), (100, 50)), (450, 225));
+    assert_eq!(rename("holiday-{n}", "IMG_1", 4, 120), "holiday-005");
+    assert_eq!(rename("{name} small", "cat", 0, 3), "cat small");
+    assert_eq!(rename("a/b:c?{n}", "x", 0, 1), "a_b_c_1");
+    assert_eq!(rename("...", "keep", 0, 1), "keep");
+    assert!(ImageOptions::from_json(&json!({ "format": "png", "watermark": { "kind": "text", "text": "" } })).is_err());
+    assert!(ImageOptions::from_json(&json!({ "format": "png", "watermark": { "kind": "text", "text": "x", "opacity": 2.0 } })).is_err());
+}
+
+#[test]
+fn watermark_and_rename_in_a_batch() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("a.png");
+    RgbaImage::from_pixel(400, 200, Rgba([0, 0, 0, 255])).save(&a).unwrap();
+    let b = d.path().join("b.png");
+    RgbaImage::from_pixel(400, 200, Rgba([0, 0, 0, 255])).save(&b).unwrap();
+    let logo = d.path().join("logo.png");
+    RgbaImage::from_pixel(10, 10, Rgba([255, 0, 0, 255])).save(&logo).unwrap();
+    let out = d.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+
+    let o = opts(json!({ "format": "png", "rename": "trip-{n}", "watermark": { "kind": "text", "text": "© Abay ሰላም", "size": 10, "opacity": 1.0 } }));
+    let outs = convert_job(&[a.clone(), b.clone()], &out, &o, &|_| {}, &|| false).unwrap();
+    let names: Vec<_> = outs.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["trip-1.png", "trip-2.png"]);
+    let img = image::open(&outs[0]).unwrap().to_rgba8();
+    let bright = img.pixels().filter(|p| p[0] > 200).count();
+    assert!(bright > 50, "white text drawn ({bright} px)");
+    assert!(img.get_pixel(5, 5)[0] < 10, "the rest untouched");
+
+    let o = opts(json!({ "format": "png", "watermark": { "kind": "image", "path": logo, "size": 25, "opacity": 1.0, "position": "topLeft" } }));
+    let outs = convert_job(std::slice::from_ref(&a), &out, &o, &|_| {}, &|| false).unwrap();
+    let img = image::open(&outs[0]).unwrap().to_rgba8();
+    assert_eq!(img.get_pixel(20, 20)[0], 255, "logo in the top-left");
+    assert!(img.get_pixel(390, 190)[0] < 10);
+}

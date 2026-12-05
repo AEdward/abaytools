@@ -77,6 +77,33 @@
     "autoOrient": "Rotate using camera orientation",
     "metadataNote": "Photo metadata (EXIF, GPS) is removed.",
     "keepMetadata": "Keep photo info (camera, date, location)",
+    "watermark": {
+      "title": "Watermark",
+      "none": "None",
+      "text": "Text",
+      "logo": "Logo image",
+      "textPlaceholder": "© Your name",
+      "color": "Text colour",
+      "chooseLogo": "Choose logo…",
+      "position": "Where",
+      "size": "Size",
+      "opacity": "Opacity",
+      "positions": {
+        "bottomRight": "Bottom right",
+        "bottomLeft": "Bottom left",
+        "topRight": "Top right",
+        "topLeft": "Top left",
+        "center": "Centre"
+      },
+      "needText": "Type the watermark text.",
+      "needLogo": "Choose a logo image for the watermark."
+    },
+    "rename": {
+      "title": "Rename files",
+      "hint": "{name} = original name, {n} = number.",
+      "example": "Example: {example}",
+      "needPattern": "Type a name pattern."
+    },
     "metadataKept": "Photo info is copied, including GPS location if the photo has it.",
     "metadataUnsupported": "This format cannot keep photo info; it will be removed."
   },
@@ -228,6 +255,18 @@
       "ocr": {
         "name": "OCR",
         "desc": "Make scans searchable (English, Amharic)"
+      },
+      "number": {
+        "name": "Page numbers",
+        "desc": "Add page numbers, a header or a footer."
+      },
+      "watermark": {
+        "name": "Watermark",
+        "desc": "Write a faint word like DRAFT across every page."
+      },
+      "sign": {
+        "name": "Sign",
+        "desc": "Place your signature image on a page."
       }
     },
     "splitMode": "Split into",
@@ -272,7 +311,50 @@
     },
     "ocrAlsoText": "Also save the text (.txt)",
     "ocrNote": "Works on scanned PDFs and photos of documents. Pages are read at 300 DPI, so large files take a while.",
-    "ocrNoLang": "Choose at least one language."
+    "ocrNoLang": "Choose at least one language.",
+    "stamp": {
+      "format": "Number style",
+      "position": "Where",
+      "start": "Start at",
+      "skipFirst": "No number on the first page",
+      "header": "Header",
+      "footer": "Footer",
+      "text": "Text",
+      "opacity": "Strength",
+      "watermarkPlaceholder": "DRAFT",
+      "watermarkHint": "Written diagonally across every page.",
+      "chooseSignature": "Choose signature image…",
+      "signatureHint": "A photo or scan of your signature; PNG with a transparent background looks best.",
+      "page": "Page",
+      "lastPage": "Last page",
+      "firstPage": "First page",
+      "pageNumber": "Page number",
+      "size": "Size",
+      "edges": {
+        "topLeft": "Top left",
+        "topCenter": "Top centre",
+        "topRight": "Top right",
+        "bottomLeft": "Bottom left",
+        "bottomCenter": "Bottom centre",
+        "bottomRight": "Bottom right"
+      },
+      "spots": {
+        "bottomRight": "Bottom right",
+        "bottomLeft": "Bottom left",
+        "bottomCenter": "Bottom centre",
+        "middleRight": "Middle right",
+        "topRight": "Top right"
+      },
+      "needN": "The number style must contain {n}.",
+      "needText": "Type the text.",
+      "needSignature": "Choose a signature image."
+    },
+    "shrinkImages": "Also shrink images",
+    "shrinkOff": "No",
+    "shrink150": "To 150 DPI (print)",
+    "shrink100": "To 100 DPI (screen)",
+    "shrink72": "To 72 DPI (smallest)",
+    "shrinkHint": "Text stays sharp and selectable; only photos get smaller."
   },
   "license": {
     "title": "License",

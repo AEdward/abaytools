@@ -45,13 +45,20 @@ pub enum ImageFormat {
 pub enum PdfOptions {
     Merge,
     Split { mode: SplitMode },
-    Compress { level: Level },
+    /// `dpi`: also shrink images shown at more than this resolution (stronger, keeps text).
+    Compress {
+        level: Level,
+        #[serde(default)]
+        dpi: Option<u32>,
+    },
     /// New page order; pages left out are deleted.
     Pages { pages: Vec<PageEdit> },
     ToImages { format: ImageFormat, dpi: u32 },
     FromImages,
     Protect { password: String },
     Unlock { password: String },
+    /// Page numbers, header/footer, text watermark, signature (PDFium).
+    Stamp { spec: crate::engines::pdf_stamp::StampSpec },
     /// Scans (PDF or images) to a searchable PDF, optionally also plain text.
     #[serde(rename_all = "camelCase")]
     Ocr {
@@ -74,6 +81,8 @@ impl PdfOptions {
             Self::Protect { password } if password.is_empty() => return bad("enter a password"),
             Self::Ocr { languages, .. } if languages.is_empty() => return bad("choose at least one OCR language"),
             Self::Protect { password } | Self::Unlock { password } if password.contains(['\n', '\r']) => return bad("passwords cannot contain line breaks"),
+            Self::Stamp { spec } => spec.validate()?,
+            Self::Compress { dpi: Some(d), .. } if !(50..=300).contains(d) => return bad("image resolution must be 50-300 DPI"),
             _ => {}
         }
         Ok(o)

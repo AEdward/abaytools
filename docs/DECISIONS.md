@@ -313,3 +313,9 @@ Decisions not covered by DEVELOPER_SPEC.md.
 
 ## Level the volume (2026-12-05)
 - The audio cutter already existed (Video Converter trim + audio formats). Added "Level the volume": one-pass `loudnorm` to -16 LUFS / -1.5 dBTP, the usual level for podcasts and streaming. Joined files are levelled as one piece after the join. Checked for real: a quiet tone went from -47.8 to -16.0 LUFS.
+
+## Quick wins: image watermark/rename, PDF stamp, PDF image DPI (2026-12-06)
+- **Image watermark** is drawn in Rust with `ab_glyph` and a system font: Arial first, Ebrima for Amharic, Segoe UI; a soft shadow keeps white text readable on light photos. Logo watermarks are scaled to a % of the image width. Watermarked output is 8-bit RGBA.
+- **Rename** pattern: `{name}` and `{n}` (zero-padded to the batch size); characters Windows forbids become `_`; the usual non-clashing names still apply.
+- **PDF stamp** (one backend op, three cards: Page numbers, Watermark, Sign) uses PDFium: Helvetica for Latin text, Ebrima (as a CID font) when the text needs it, so Amharic headers stay real, searchable text. The watermark is diagonal, grey, with the chosen opacity. The signature is an image at a preset spot; drag-to-place and drawn signatures are left for later.
+- **PDF image DPI**: PDFium re-samples images shown above the chosen DPI (with 20% leeway), the page content is regenerated, then qpdf recompresses as before. Text and vector content are untouched, unlike rasterising whole pages.

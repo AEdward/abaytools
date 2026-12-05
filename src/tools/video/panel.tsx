@@ -16,17 +16,10 @@ import {
   type VideoOptions,
 } from "./options";
 
-const field =
-  "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
+const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 
 /** Free-text time field ("1:30"); keeps what the user typed, reports parsed seconds. */
-function TimeInput({
-  label,
-  onChange,
-}: {
-  label: string;
-  onChange: (secs: number | undefined) => void;
-}) {
+function TimeInput({ label, onChange }: { label: string; onChange: (secs: number | undefined) => void }) {
   const [text, setText] = useState("");
   const invalid = Number.isNaN(parseTime(text));
   return (
@@ -46,31 +39,17 @@ function TimeInput({
   );
 }
 
-export function VideoOptionsPanel({
-  value,
-  onChange,
-}: {
-  value: VideoOptions;
-  onChange: (o: VideoOptions) => void;
-}) {
-  const set = (patch: Partial<VideoOptions>) =>
-    onChange({ ...value, ...patch });
+export function VideoOptionsPanel({ value, onChange }: { value: VideoOptions; onChange: (o: VideoOptions) => void }) {
+  const set = (patch: Partial<VideoOptions>) => onChange({ ...value, ...patch });
   const audioOnly = isAudioFormat(value.format);
   const error = videoOptionsError(value);
 
   return (
-    <section
-      aria-label={t("video.options")}
-      className="flex flex-col gap-3 rounded-xl border border-border p-4"
-    >
+    <section aria-label={t("video.options")} className="flex flex-col gap-3 rounded-xl border border-border p-4">
       <div className="flex flex-wrap items-center gap-4">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">{t("video.format")}</span>
-          <select
-            value={value.format}
-            onChange={(e) => set({ format: e.target.value as OutFormat })}
-            className={field}
-          >
+          <select value={value.format} onChange={(e) => set({ format: e.target.value as OutFormat })} className={field}>
             <optgroup label={t("video.videoFormats")}>
               {VIDEO_FORMATS.map((f) => (
                 <option key={f} value={f}>
@@ -87,19 +66,13 @@ export function VideoOptionsPanel({
             </optgroup>
           </select>
         </label>
-        {audioOnly && (
-          <span className="text-xs text-muted-foreground">
-            {t("video.extractNote")}
-          </span>
-        )}
+        {audioOnly && <span className="text-xs text-muted-foreground">{t("video.extractNote")}</span>}
       </div>
 
       {!audioOnly && (
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">
-              {t("video.resolution")}
-            </span>
+            <span className="text-muted-foreground">{t("video.resolution")}</span>
             <select
               value={value.resolution}
               onChange={(e) =>
@@ -137,21 +110,12 @@ export function VideoOptionsPanel({
           </label>
           {value.format !== "gif" && (
             <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">
-                {t("video.quality")}
-              </span>
+              <span className="text-muted-foreground">{t("video.quality")}</span>
               <select
-                value={
-                  value.quality.mode === "quality"
-                    ? value.quality.level
-                    : "bitrate"
-                }
+                value={value.quality.mode === "quality" ? value.quality.level : "bitrate"}
                 onChange={(e) =>
                   set({
-                    quality:
-                      e.target.value === "bitrate"
-                        ? { mode: "bitrate", kbps: 4000 }
-                        : { mode: "quality", level: e.target.value as Level },
+                    quality: e.target.value === "bitrate" ? { mode: "bitrate", kbps: 4000 } : { mode: "quality", level: e.target.value as Level },
                   })
                 }
                 className={field}
@@ -189,14 +153,8 @@ export function VideoOptionsPanel({
       <div className="flex flex-wrap items-center gap-4">
         {usesAudioBitrate(value.format) && !value.removeAudio && (
           <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">
-              {t("video.audioBitrate")}
-            </span>
-            <select
-              value={value.audioKbps}
-              onChange={(e) => set({ audioKbps: Number(e.target.value) })}
-              className={field}
-            >
+            <span className="text-muted-foreground">{t("video.audioBitrate")}</span>
+            <select value={value.audioKbps} onChange={(e) => set({ audioKbps: Number(e.target.value) })} className={field}>
               {AUDIO_KBPS.map((k) => (
                 <option key={k} value={k}>
                   {k} kbps
@@ -206,27 +164,14 @@ export function VideoOptionsPanel({
           </label>
         )}
         {(audioOnly || (value.format !== "gif" && !value.removeAudio)) && (
-          <label
-            className="flex items-center gap-2 text-sm"
-            title={t("video.normalizeHint")}
-          >
-            <input
-              type="checkbox"
-              checked={value.normalize}
-              onChange={(e) => set({ normalize: e.target.checked })}
-              className="accent-primary"
-            />
+          <label className="flex items-center gap-2 text-sm" title={t("video.normalizeHint")}>
+            <input type="checkbox" checked={value.normalize} onChange={(e) => set({ normalize: e.target.checked })} className="accent-primary" />
             {t("video.normalize")}
           </label>
         )}
         {!audioOnly && value.format !== "gif" && (
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={value.removeAudio}
-              onChange={(e) => set({ removeAudio: e.target.checked })}
-              className="accent-primary"
-            />
+            <input type="checkbox" checked={value.removeAudio} onChange={(e) => set({ removeAudio: e.target.checked })} className="accent-primary" />
             {t("video.removeAudio")}
           </label>
         )}
@@ -237,17 +182,10 @@ export function VideoOptionsPanel({
           <span className="text-muted-foreground">{t("video.subtitles")}</span>
           {value.subtitles ? (
             <>
-              <span
-                className="max-w-xs truncate font-mono text-xs"
-                title={value.subtitles}
-              >
+              <span className="max-w-xs truncate font-mono text-xs" title={value.subtitles}>
                 {value.subtitles.split(/[\\/]/).pop()}
               </span>
-              <button
-                type="button"
-                onClick={() => set({ subtitles: undefined })}
-                className="text-primary underline"
-              >
+              <button type="button" onClick={() => set({ subtitles: undefined })} className="text-primary underline">
                 {t("video.subtitlesRemove")}
               </button>
             </>
@@ -263,41 +201,22 @@ export function VideoOptionsPanel({
               {t("video.subtitlesAdd")}
             </button>
           )}
-          <span className="text-xs text-muted-foreground">
-            {t("video.subtitlesHint")}
-          </span>
+          <span className="text-xs text-muted-foreground">{t("video.subtitlesHint")}</span>
         </div>
       )}
 
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={value.merge}
-          onChange={(e) => set({ merge: e.target.checked })}
-          className="accent-primary"
-        />
+        <input type="checkbox" checked={value.merge} onChange={(e) => set({ merge: e.target.checked })} className="accent-primary" />
         {t("video.merge")}
-        <span className="text-xs text-muted-foreground">
-          {t("video.mergeHint")}
-        </span>
+        <span className="text-xs text-muted-foreground">{t("video.mergeHint")}</span>
       </label>
 
       {!value.merge && (
         <div className="flex flex-wrap items-center gap-4">
-          <span className="text-sm text-muted-foreground">
-            {t("video.trim")}
-          </span>
-          <TimeInput
-            label={t("video.start")}
-            onChange={(start) => set({ trim: { ...value.trim, start } })}
-          />
-          <TimeInput
-            label={t("video.end")}
-            onChange={(end) => set({ trim: { ...value.trim, end } })}
-          />
-          <span className="text-xs text-muted-foreground">
-            {t("video.trimHint")}
-          </span>
+          <span className="text-sm text-muted-foreground">{t("video.trim")}</span>
+          <TimeInput label={t("video.start")} onChange={(start) => set({ trim: { ...value.trim, start } })} />
+          <TimeInput label={t("video.end")} onChange={(end) => set({ trim: { ...value.trim, end } })} />
+          <span className="text-xs text-muted-foreground">{t("video.trimHint")}</span>
         </div>
       )}
 

@@ -5,6 +5,7 @@ pub mod ffmpeg;
 pub mod image;
 pub mod ocr;
 pub mod pdf;
+pub mod pdf_stamp;
 pub mod pdf_write;
 pub mod qpdf;
 pub mod recorder;

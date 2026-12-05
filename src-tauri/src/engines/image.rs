@@ -89,7 +89,15 @@ pub struct ImageOptions {
     /// Written for JPG, PNG and AVIF; other formats cannot carry it here.
     #[serde(default)]
     pub keep_metadata: bool,
+    /// Text or logo drawn on every image.
+    #[serde(default)]
+    pub watermark: Option<mark::Watermark>,
+    /// Output name pattern, e.g. "holiday-{n}" (see `mark::rename`).
+    #[serde(default)]
+    pub rename: Option<String>,
 }
+
+pub mod mark;
 
 fn default_quality() -> u8 {
     85
@@ -130,6 +138,12 @@ impl ImageOptions {
             _ => {}
         }
         parse_hex_color(&self.background)?;
+        if let Some(w) = &self.watermark {
+            w.validate()?;
+        }
+        if let Some(p) = &self.rename {
+            mark::validate_pattern(p)?;
+        }
         Ok(())
     }
 
@@ -369,17 +383,28 @@ pub fn convert_job(
 ) -> AppResult<Vec<PathBuf>> {
     let n = inputs.len().max(1) as f32;
     let check = || if cancelled() { Err(AppError::Cancelled) } else { Ok(()) };
+    if let Some(logo) = opts.watermark.as_ref().and_then(mark::logo_path) {
+        crate::fs_utils::validate_input(logo)?;
+    }
+    let marked = |img: DynamicImage| match &opts.watermark {
+        Some(w) => mark::apply(img, w),
+        None => Ok(img),
+    };
+    let name = |i: usize, input: &Path| match &opts.rename {
+        Some(p) => mark::rename(p, &stem_of(input), i, inputs.len()),
+        None => stem_of(input),
+    };
 
     if opts.combines_inputs() {
         let bg = parse_hex_color(&opts.background)?;
         let mut pages = Vec::with_capacity(inputs.len());
         for (i, input) in inputs.iter().enumerate() {
             check()?;
-            let rgb = flatten(&load_and_transform(input, opts)?, bg);
+            let rgb = flatten(&marked(load_and_transform(input, opts)?)?, bg);
             pages.push(PdfPage { jpeg: jpeg_bytes(&rgb, opts.quality)?, width_px: rgb.width(), height_px: rgb.height() });
             progress((i + 1) as f32 / n * 0.95);
         }
-        let stem = inputs.first().map(|p| stem_of(p)).unwrap_or_else(|| "images".into());
+        let stem = inputs.first().map(|p| name(0, p)).unwrap_or_else(|| "images".into());
         let out = write_output(output_dir, &stem, "pdf", &write_pdf(&pages), cancelled)?;
         progress(1.0);
         return Ok(vec![out]);
@@ -389,10 +414,11 @@ pub fn convert_job(
     for (i, input) in inputs.iter().enumerate() {
         check()?;
         let (img, exif) = load_with_exif(input, opts)?;
+        let img = marked(img)?;
         progress((i as f32 + 0.5) / n);
         check()?;
         let bytes = encode_with_exif(&img, opts, exif)?;
-        outputs.push(write_output(output_dir, &stem_of(input), opts.format.ext(), &bytes, cancelled)?);
+        outputs.push(write_output(output_dir, &name(i, input), opts.format.ext(), &bytes, cancelled)?);
         progress((i + 1) as f32 / n);
     }
     Ok(outputs)

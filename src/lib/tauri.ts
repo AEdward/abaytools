@@ -190,6 +190,10 @@ export const api = {
     const r = await open({ multiple: true, directory: false });
     return r ? (Array.isArray(r) ? r : [r]) : [];
   },
+  pickImage: async (): Promise<string | null> => {
+    const r = await open({ directory: false, multiple: false, filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }] });
+    return typeof r === "string" ? r : null;
+  },
   pickSubtitles: async (): Promise<string | null> => {
     const r = await open({
       directory: false,

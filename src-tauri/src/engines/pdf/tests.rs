@@ -160,3 +160,63 @@ async fn ocr_english_and_amharic() {
     assert!(page_text.contains("Hello"), "no text layer: {page_text}");
     assert!(page_text.contains("ሰላም"), "no Amharic in text layer: {page_text}");
 }
+
+/// All text PDFium extracts from each page.
+fn page_texts(path: &Path) -> Vec<String> {
+    let _g = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium().unwrap().load_pdf_from_file(path, None).unwrap();
+    // PDFium reports spaces in added text as no-break spaces.
+    doc.pages().iter().map(|pg| pg.text().map(|t| t.all()).unwrap_or_default().replace('\u{a0}', " ")).collect()
+}
+
+#[tokio::test]
+async fn page_numbers_header_watermark_and_signature() {
+    let d = tempfile::tempdir().unwrap();
+    let src = sample_pdf(d.path(), "doc.pdf", &[600, 600, 600]);
+    let out = go(std::slice::from_ref(&src), d.path(), json!({ "op": "stamp", "spec": {
+        "pageNumbers": { "format": "Page {n} of {total}", "skipFirst": true },
+        "header": "Annual report ሪፖርት",
+        "watermark": { "text": "DRAFT", "opacity": 0.2 }
+    } })).await.unwrap();
+    assert!(out[0].file_name().unwrap().to_string_lossy().contains("(numbered)"));
+    let texts = page_texts(&out[0]);
+    assert_eq!(texts.len(), 3);
+    assert!(!texts[0].contains("Page"), "cover has no number: {:?}", texts[0]);
+    assert!(texts[1].contains("Page 1 of 2") && texts[2].contains("Page 2 of 2"), "{texts:?}");
+    assert!(texts.iter().all(|t| t.contains("DRAFT") && t.contains("Annual report")), "{texts:?}");
+    assert!(texts[0].contains("ሪፖርት"), "Amharic header kept as text: {:?}", texts[0]);
+    assert_eq!(page_sizes(&out[0], None).len(), 3);
+
+    let sig = d.path().join("sig.png");
+    image::RgbaImage::from_pixel(200, 80, image::Rgba([0, 0, 200, 255])).save(&sig).unwrap();
+    let signed = go(std::slice::from_ref(&src), d.path(), json!({ "op": "stamp", "spec": { "signature": { "image": sig, "x": 0.5, "y": 0.5, "width": 0.3 } } })).await.unwrap();
+    assert!(signed[0].file_name().unwrap().to_string_lossy().contains("(signed)"));
+    let _g = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium().unwrap().load_pdf_from_file(&signed[0], None).unwrap();
+    let images = |i: usize| doc.pages().get(i as i32).unwrap().objects().iter().filter(|o| o.as_image_object().is_some()).count();
+    assert_eq!((images(0), images(2)), (1, 2), "signature only on the last page");
+}
+
+#[test]
+fn downsample_math() {
+    assert_eq!(downsample_width(2400, 600.0, 100), Some(833), "288 DPI -> 100 DPI");
+    assert_eq!(downsample_width(900, 600.0, 100), None, "already close to 100 DPI");
+    assert_eq!(downsample_width(100, 0.0, 100), None);
+}
+
+#[tokio::test]
+async fn compress_with_dpi_shrinks_images_and_keeps_pages() {
+    let d = tempfile::tempdir().unwrap();
+    // One noisy 2400x1600 photo shown at 96 DPI (the writer's page size): 50 DPI halves each side.
+    let img = image::RgbImage::from_fn(2400, 1600, |x, y| image::Rgb([(x * 7 % 251) as u8, (y * 13 % 241) as u8, ((x ^ y) % 239) as u8]));
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92).encode_image(&img).unwrap();
+    let src = d.path().join("photo.pdf");
+    std::fs::write(&src, write_pdf(&[PdfPage { jpeg, width_px: 2400, height_px: 1600 }])).unwrap();
+    let plain = go(std::slice::from_ref(&src), d.path(), json!({ "op": "compress", "level": "medium" })).await.unwrap();
+    let strong = go(std::slice::from_ref(&src), d.path(), json!({ "op": "compress", "level": "medium", "dpi": 50 })).await.unwrap();
+    let size = |p: &Path| std::fs::metadata(p).unwrap().len();
+    assert!(size(&strong[0]) * 2 < size(&plain[0]), "{} vs {}", size(&strong[0]), size(&plain[0]));
+    assert_eq!(page_sizes(&strong[0], None), page_sizes(&src, None), "page size unchanged");
+    assert!(PdfOptions::from_json(&json!({ "op": "compress", "level": "low", "dpi": 20 })).is_err());
+}

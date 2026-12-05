@@ -1,17 +1,7 @@
 import { t } from "@/i18n";
+import { BatchExtras, extrasError } from "./BatchExtras";
 import { cn } from "@/lib/utils";
-import {
-  IMAGE_FORMATS,
-  LOSSY,
-  NO_ALPHA,
-  PRESETS,
-  activePreset,
-  applyPreset,
-  type Fit,
-  type ImageOptions,
-  type PresetId,
-  type Resize,
-} from "./presets";
+import { IMAGE_FORMATS, LOSSY, NO_ALPHA, PRESETS, activePreset, applyPreset, type Fit, type ImageOptions, type PresetId, type Resize } from "./presets";
 
 const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const num = (v: string) => (v === "" ? undefined : Math.max(1, Math.floor(Number(v))));
@@ -70,7 +60,7 @@ function defaultResize(mode: Resize["mode"]): Resize {
 
 /** True if the options can be sent (e.g. "max" needs at least one side). */
 export function imageOptionsValid(o: ImageOptions): boolean {
-  return !(o.resize.mode === "max" && !o.resize.width && !o.resize.height);
+  return !(o.resize.mode === "max" && !o.resize.width && !o.resize.height) && extrasError(o) === null;
 }
 
 export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; onChange: (o: ImageOptions) => void }) {
@@ -120,7 +110,12 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
         {NO_ALPHA.has(value.format) && (
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">{t("image.background")}</span>
-            <input type="color" value={value.background} onChange={(e) => set({ background: e.target.value })} className="h-7 w-10 cursor-pointer rounded border border-border-strong" />
+            <input
+              type="color"
+              value={value.background}
+              onChange={(e) => set({ background: e.target.value })}
+              className="h-7 w-10 cursor-pointer rounded border border-border-strong"
+            />
           </label>
         )}
       </div>
@@ -158,9 +153,14 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
           {t("image.keepMetadata")}
         </label>
         <span className="text-xs text-muted-foreground">
-          {!value.keepMetadata ? t("image.metadataNote") : ["jpg", "png", "avif"].includes(value.format) ? t("image.metadataKept") : t("image.metadataUnsupported")}
+          {!value.keepMetadata
+            ? t("image.metadataNote")
+            : ["jpg", "png", "avif"].includes(value.format)
+              ? t("image.metadataKept")
+              : t("image.metadataUnsupported")}
         </span>
       </div>
+      <BatchExtras value={value} set={set} />
     </section>
   );
 }

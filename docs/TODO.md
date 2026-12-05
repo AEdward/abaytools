@@ -120,10 +120,10 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] GIF maker: already covered by the Video Converter (GIF output with trim, size, fps; GIF input).
 - [x] Burn subtitles (.srt/.ass/.vtt) into video (Video Converter), Amharic shows via the Windows Ebrima font.
 - [x] Audio cutter + volume normalise: cutting = Video Converter trim to any audio format; new "Level the volume" option (loudnorm, -16 LUFS), also for joined files.
-- [ ] Batch watermark + batch rename (Image Converter).
-- [ ] PDF page numbers and headers/footers.
-- [ ] PDF compress by lowering image DPI (stronger than quality-only).
-- [ ] PDF Sign (place a drawn or uploaded signature) and Watermark: spec items 9–10.
+- [x] Batch watermark (text or logo, Amharic via Ebrima) + batch rename (`{name}`, `{n}`) in the Image Converter.
+- [x] PDF page numbers and headers/footers (new "Page numbers" card).
+- [x] PDF compress by lowering image DPI ("Also shrink images": 150/100/72 DPI, text untouched).
+- [x] PDF Sign (uploaded signature image, preset positions) and text Watermark: spec items 9–10. Drag-to-place and drawn signatures: later.
 
 ### Bigger features
 - [ ] **Automatic subtitles** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.

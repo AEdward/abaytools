@@ -46,3 +46,15 @@ describe("ocr options", () => {
     expect(pdfBlocker(defaultOptions("ocr"), ["scan.jpg"])).toBeNull();
   });
 });
+
+describe("stamp cards", () => {
+  it("block until the needed input is there", async () => {
+    const { defaultOptions, pdfBlocker } = await import("./options");
+    const n = defaultOptions("number");
+    expect(n.op).toBe("stamp");
+    expect(pdfBlocker(n, ["a.pdf"])).toBeNull();
+    expect(pdfBlocker(defaultOptions("watermark"), ["a.pdf"])).toBe("pdf.stamp.needText");
+    expect(pdfBlocker(defaultOptions("sign"), ["a.pdf"])).toBe("pdf.stamp.needSignature");
+    if (n.op === "stamp") expect(pdfBlocker({ ...n, spec: { ...n.spec, header: " " } }, ["a.pdf"])).toBe("pdf.stamp.needText");
+  });
+});
