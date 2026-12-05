@@ -205,6 +205,20 @@ export function VideoOptionsPanel({
             </select>
           </label>
         )}
+        {(audioOnly || (value.format !== "gif" && !value.removeAudio)) && (
+          <label
+            className="flex items-center gap-2 text-sm"
+            title={t("video.normalizeHint")}
+          >
+            <input
+              type="checkbox"
+              checked={value.normalize}
+              onChange={(e) => set({ normalize: e.target.checked })}
+              className="accent-primary"
+            />
+            {t("video.normalize")}
+          </label>
+        )}
         {!audioOnly && value.format !== "gif" && (
           <label className="flex items-center gap-2 text-sm">
             <input

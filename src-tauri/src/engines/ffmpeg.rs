@@ -123,7 +123,13 @@ pub struct VideoOptions {
     /// Subtitle file (.srt/.ass/.ssa/.vtt) drawn onto the picture.
     #[serde(default)]
     pub subtitles: Option<std::path::PathBuf>,
+    /// Even out loudness (EBU R128, -16 LUFS: the level of podcasts and streaming).
+    #[serde(default)]
+    pub normalize: bool,
 }
+
+/// One-pass loudness normalisation.
+pub const LOUDNORM: &str = "loudnorm=I=-16:TP=-1.5:LRA=11";
 
 /// Subtitle files we can burn in.
 pub const SUBTITLE_EXTS: &[&str] = &["srt", "ass", "ssa", "vtt"];
@@ -402,6 +408,9 @@ pub fn build_convert_args(input: &Path, output: &Path, opts: &VideoOptions, env:
     let f = opts.format;
     if f.is_audio_only() {
         a.extend(strs(&["-map", "0:a:0", "-vn"]));
+        if opts.normalize {
+            a.extend(["-af".into(), LOUDNORM.into()]);
+        }
         a.extend(audio_codec_args(f, opts.audio_kbps));
     } else {
         a.extend(strs(&["-map", "0:v:0"]));
@@ -411,6 +420,9 @@ pub fn build_convert_args(input: &Path, output: &Path, opts: &VideoOptions, env:
         }
         a.extend(video_args(opts, env));
         if with_audio {
+            if opts.normalize {
+                a.extend(["-af".into(), LOUDNORM.into()]);
+            }
             a.extend(audio_codec_args(f, opts.audio_kbps));
         } else {
             a.push("-an".into());
@@ -482,6 +494,11 @@ pub fn build_merge_args(inputs: &[(&Path, &MediaInfo)], output: &Path, opts: &Vi
         _ => "[ca]",
     };
     graph.push_str(&format!("{pads}concat=n={}:v={v}:a={au}{outs}", inputs.len()));
+    if audio && opts.normalize {
+        // Level the joined sound as one piece; [ca] keeps its name for the mapping below.
+        graph = graph.replacen("[ca]", "[cr]", 1);
+        graph.push_str(&format!(";[cr]{LOUDNORM}[ca]"));
+    }
 
     if video {
         // The converter's own filters and codec, minus its -vf (applied inside the graph instead).

@@ -310,3 +310,6 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **Join** is an option of the Video Converter, not a new tool: one job for the whole list, in list order (drag to reorder). Clips are fitted (scale + pad) to the first clip's size and frame rate (max 60), clips without sound get silence of their length, then the converter's normal encoder settings apply. Trim and subtitles are off while joining.
 - **Subtitles** (.srt/.ass/.ssa/.vtt) are burned with ffmpeg's libass filter. The file is copied into a work folder as `subs.<ext>` and ffmpeg runs there, so no Windows path escaping is needed in the filter. With a trim start, timestamps are shifted so the lines still match. Amharic renders through Windows' Ebrima font (DirectWrite).
 - **GIF maker** needed no new code: the Video Converter already makes GIFs (trim, size, fps) and reads GIFs.
+
+## Level the volume (2026-12-05)
+- The audio cutter already existed (Video Converter trim + audio formats). Added "Level the volume": one-pass `loudnorm` to -16 LUFS / -1.5 dBTP, the usual level for podcasts and streaming. Joined files are levelled as one piece after the join. Checked for real: a quiet tone went from -47.8 to -16.0 LUFS.

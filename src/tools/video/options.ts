@@ -19,6 +19,8 @@ export interface VideoOptions {
   merge: boolean;
   /** Subtitle file burned into the picture (one video at a time). */
   subtitles?: string;
+  /** Even out the loudness. */
+  normalize: boolean;
 }
 
 export const VIDEO_FORMATS: VideoFormat[] = ["mp4", "mkv", "mov", "webm", "avi", "gif"];
@@ -38,6 +40,7 @@ export const DEFAULT_VIDEO_OPTIONS: VideoOptions = {
   trim: {},
   removeAudio: false,
   merge: false,
+  normalize: false,
 };
 
 /**

@@ -226,3 +226,17 @@ fn subtitles_are_burned_from_a_local_copy() {
         assert!(VideoOptions::from_json(&bad).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn normalize_levels_the_sound() {
+    let i = info(Some((640, 360, 25.0)), true, 5.0);
+    let a = args(&opts(json!({ "format": "mp3", "normalize": true, "trim": { "start": 1.0, "end": 3.0 } })), &i, H264Encoder::OpenH264);
+    assert!(has(&a, &["-vn", "-af", LOUDNORM, "-c:a", "libmp3lame"]));
+    let v = args(&opts(json!({ "format": "mp4", "normalize": true })), &i, H264Encoder::OpenH264);
+    assert!(has(&v, &["-af", LOUDNORM, "-c:a", "aac"]));
+    let silent = args(&opts(json!({ "format": "mp4", "normalize": true, "removeAudio": true })), &i, H264Encoder::OpenH264);
+    assert!(!silent.contains(&LOUDNORM.to_string()), "no sound, nothing to level");
+    let m = build_merge_args(&[(Path::new("a"), &i), (Path::new("b"), &i)], Path::new("o"), &opts(json!({ "format": "mp3", "merge": true, "normalize": true })), H264Encoder::OpenH264);
+    let g = &m[m.iter().position(|x| x == "-filter_complex").unwrap() + 1];
+    assert!(g.contains("concat=n=2:v=0:a=1[cr];[cr]loudnorm=I=-16:TP=-1.5:LRA=11[ca]"), "{g}");
+}

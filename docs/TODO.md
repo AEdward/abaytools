@@ -119,7 +119,7 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Merge videos (Video Converter): "Join all files into one", list order, fitted to the first clip, silence for clips without sound.
 - [x] GIF maker: already covered by the Video Converter (GIF output with trim, size, fps; GIF input).
 - [x] Burn subtitles (.srt/.ass/.vtt) into video (Video Converter), Amharic shows via the Windows Ebrima font.
-- [ ] Audio cutter + volume normalise.
+- [x] Audio cutter + volume normalise: cutting = Video Converter trim to any audio format; new "Level the volume" option (loudnorm, -16 LUFS), also for joined files.
 - [ ] Batch watermark + batch rename (Image Converter).
 - [ ] PDF page numbers and headers/footers.
 - [ ] PDF compress by lowering image DPI (stronger than quality-only).

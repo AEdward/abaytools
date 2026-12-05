@@ -111,6 +111,8 @@
       "bitrate": "Custom bitrate"
     },
     "audioBitrate": "Audio",
+    "normalize": "Level the volume",
+    "normalizeHint": "Makes quiet and loud recordings sound equally loud (-16 LUFS, like podcasts).",
     "subtitles": "Subtitles",
     "subtitlesAdd": "Add .srt file…",
     "subtitlesRemove": "Remove",
