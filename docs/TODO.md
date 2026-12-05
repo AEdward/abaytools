@@ -149,6 +149,7 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 
 Goal: people find Abay All-in-One Tools, pay a subscription, download the desktop app and activate it.
 Built after or alongside desktop polish; the desktop app cannot be sold without it.
+**Repo: AEdward/abaytools-web (Laravel 12).** Done 2026-12-05: mockup of every page, USD prices + currency switcher, single tools + bundle, accounts, account pages, checkout (test payments), license API. Decisions in that repo's `docs/DECISIONS.md`.
 
 ### Public pages
 - [ ] Home: what Abay All-in-One Tools does, screenshots/video, "Download free" + "See pricing".
@@ -158,10 +159,10 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] FAQ, contact/support, privacy policy ("your files never leave your PC"), terms, refund policy.
 
 ### Account
-- [ ] Sign up / log in (email + password; phone/OTP optional).
-- [ ] Dashboard: subscription status and end date, license key (copy), renew/upgrade.
-- [ ] Devices: list computers using the key, remove one (frees a slot; app's "manage devices" link points here).
-- [ ] Invoices/receipts.
+- [x] Sign up / log in (email + password; phone/OTP optional).
+- [x] Dashboard: subscription status and end date, license key (copy), renew/upgrade.
+- [x] Devices: list computers using the key, remove one (frees a slot; app's "manage devices" link points here).
+- [x] Invoices/receipts.
 
 ### Payments
 - [ ] Ethiopian payments: Telebirr and/or Chapa **(decide)**; card later if needed.
@@ -170,31 +171,31 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] Reminder emails before the subscription ends.
 
 ### License server (real version of `mock-license-server/`)
-- [ ] Same API as the mock: `POST /api/activate`, `/api/validate`, `/api/deactivate`, same JSON and error codes (spec §7).
+- [x] Same API as the mock: `POST /api/activate`, `/api/validate`, `/api/deactivate`, same JSON and error codes (spec §7).
 - [ ] Ed25519 signing with the production private key (kept secret on the server); the public key goes into release builds via `ABAY_LICENSE_PUBLIC_KEY`.
 - [ ] License JSON: `app: "allinone"`, `plan: 1m|3m|6m|1y`, `products: ["*"]`, `expires_at`, `device_id`, `issued_at`, `validate_after` (+7 days).
-- [ ] 2 devices per subscription; revoke (refunds/abuse).
+- [x] 2 devices per subscription; revoke (refunds/abuse).
 - [ ] Rate limiting, HTTPS only, logs without personal file data.
 
 ### Activation: key AND account sign-in (both)
 - [x] App: "Sign in" tab (email + password) and "License key" tab in the License dialog. *(built, works with the mock server)*
 - [ ] Server: `POST /api/login` {email, password, device_id, device_name, app_version, flavor}: finds the account's active subscription, applies the device limit, returns the same signed license as activate. Errors: `invalid_credentials` (401), `no_subscription` (404), plus the activate errors.
-- [ ] Every subscription has exactly one license key (shown in the account, emailed after payment).
-- [ ] "Forgot password" page at `/forgot-password` (the app links to it).
-- [ ] Login rate limiting / lockout against password guessing.
+- [x] Every subscription has exactly one license key (shown in the account, emailed after payment).
+- [x] "Forgot password" page at `/forgot-password` (the app links to it).
+- [x] Login rate limiting / lockout against password guessing.
 
 ### Renewal
-- [ ] Renewal rule: renew **before** the end, so the new time is added on top of the current end date (no days lost); renew **after** the end, so the new period starts from the payment date.
+- [x] Renewal rule: renew **before** the end, so the new time is added on top of the current end date (no days lost); renew **after** the end, so the new period starts from the payment date.
 - [ ] Any length can be chosen when renewing (e.g. 1 month, then 1 year).
-- [ ] Renewal keeps the **same key**; the app picks it up at startup or via "Check my subscription".
-- [ ] `/api/validate` on an ended, not-renewed key answers `expired` (the app keeps showing "ended" and keeps the key for later).
+- [x] Renewal keeps the **same key**; the app picks it up at startup or via "Check my subscription".
+- [x] `/api/validate` on an ended, not-renewed key answers `expired` (the app keeps showing "ended" and keeps the key for later).
 - [ ] Reminder emails 7 days, 3 days and 1 day before the end and on the end day, each with a Renew link.
 - [ ] Manual renewal (Telebirr/Chapa have no reliable automatic monthly charging); automatic renewal only if card payments are added later.
 - [ ] Longer plans cheaper per month (e.g. 3 months = pay 2.5, 1 year = pay 9-10). **(decide prices)**
 - [x] App: "Check my subscription" button, "subscription ended" state in the dialog + banner with Renew, 7-day reminder. *(built)*
 
 ### Multiple products (future apps)
-- [ ] Database built as **products → plans → subscriptions** from day one (not hard-wired to one product); adding a product = adding a row.
+- [x] Database built as **products → plans → subscriptions** from day one (not hard-wired to one product); adding a product = adding a row.
 - [ ] Separate subscription per product: each has its own pricing page, plans, prices and license key (license `app` field, e.g. `allinone`, `invoice`); an app only accepts its own product's license.
 - [ ] One account holds many subscriptions; dashboard lists each product (Active until … / Buy / Renew); sign-in in any app returns that app's license.
 - [ ] **Later, once there are 2+ products:** a bundle subscription that unlocks every product, cheaper than buying them separately.
@@ -206,11 +207,11 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] Host installers (and the auto-updater's `latest.json` + signatures) on the website or a storage bucket.
 
 ### Decisions needed **(decide)**
-- [ ] Stack: Laravel (as the spec says) or another.
+- [x] Stack: Laravel (as the spec says) or another.
 - [ ] Hosting: Yegara cPanel (like WaliaGifts/Creative Lab) or a VPS.
-- [ ] Payments: Telebirr, Chapa, or both.
-- [ ] Prices for 1/3/6/12 months (ETB, and USD for foreign buyers?).
-- [ ] Separate repository (e.g. `AEdward/abaytools-web`).
+- [x] Payments: card, crypto (USD), Telebirr + Chapa (ETB). **(decide: which card and crypto providers)**
+- [ ] Prices: set in USD; single tool + bundle (samples $3.99/$35.99 and $7.99–$71.99). **(decide final numbers)**
+- [x] Separate repository: `AEdward/abaytools-web`.
 
 ---
 
