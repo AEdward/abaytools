@@ -43,6 +43,9 @@ export function Editor({ path }: { path: string }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [time, setTime] = useState(0);
   const [quality, setQuality] = useState<"high" | "medium" | "low">("medium");
+  const [intro, setIntro] = useState("");
+  const [outro, setOutro] = useState("");
+  const [cardSecs, setCardSecs] = useState(3);
   const video = useRef<HTMLVideoElement>(null);
   const outputDir = useOutputDir();
   const free = isFree(useLimits("recorder"));
@@ -101,7 +104,7 @@ export function Editor({ path }: { path: string }) {
     if (!outputDir) return;
     setError(null);
     try {
-      await api.enqueueJobs("recorder", [path], { segments: toExport(segs), quality }, outputDir);
+      await api.enqueueJobs("recorder", [path], { segments: toExport(segs), quality, ...titleCards(intro, outro, cardSecs) }, outputDir);
       useJobs.getState().sync(await api.listJobs());
     } catch (e) {
       setError(friendlyError(e));
@@ -205,6 +208,24 @@ export function Editor({ path }: { path: string }) {
         {!sel && <span className="text-xs text-muted-foreground">{t("recorder.selectHint")}</span>}
       </div>
 
+      <div className="flex flex-col gap-2 border-t border-border pt-3 text-sm">
+        <span className="font-semibold">{t("recorder.cards.title")}</span>
+        <div className="flex flex-wrap items-start gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground">{t("recorder.cards.intro")}</span>
+            <textarea value={intro} rows={2} maxLength={200} placeholder={t("recorder.cards.introPlaceholder")} onChange={(e) => setIntro(e.target.value)} className={cn(field, "w-64")} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground">{t("recorder.cards.outro")}</span>
+            <textarea value={outro} rows={2} maxLength={200} placeholder={t("recorder.cards.outroPlaceholder")} onChange={(e) => setOutro(e.target.value)} className={cn(field, "w-64")} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground">{t("recorder.cards.seconds")}</span>
+            <input type="number" min={1} max={10} value={cardSecs} onChange={(e) => setCardSecs(Math.min(10, Math.max(1, Number(e.target.value) || 3)))} className={cn(field, "w-20")} />
+          </label>
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">{t("recorder.quality")}</span>
@@ -242,4 +263,10 @@ export function Editor({ path }: { path: string }) {
       )}
     </section>
   );
+}
+
+/** Title cards for the export: only those with text, at most 4 lines. */
+export function titleCards(intro: string, outro: string, seconds: number) {
+  const card = (text: string) => (text.trim() ? { text: text.trim().split(/\r?\n/).slice(0, 4).join("\n"), seconds } : undefined);
+  return { intro: card(intro), outro: card(outro) };
 }

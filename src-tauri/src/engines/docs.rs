@@ -127,6 +127,9 @@ pub fn pandoc_args(input: &Path, output: &Path, from: &str, to: DocFormat) -> Ve
     let mut a: Vec<String> = vec!["-f".into(), from.into(), "-t".into(), to.writer().into()];
     // Full documents, not fragments; HTML carries its images inside so it stands alone.
     a.push("--standalone".into());
+    // Pandoc may only read the input (and its own data): a document from someone else cannot
+    // pull other files from this computer into the output.
+    a.push("--sandbox".into());
     if to == DocFormat::Html {
         a.push("--embed-resources".into());
     }
@@ -140,7 +143,7 @@ pub fn pandoc_args(input: &Path, output: &Path, from: &str, to: DocFormat) -> Ve
 /// Step 1 without LibreOffice: Pandoc writes a Typst document, pulling images out next to it.
 /// (Pandoc's own --pdf-engine needs the program to be named exactly "typst"; ours is not.)
 pub fn pandoc_typst_args(input: &Path, typ: &Path, media: &Path, from: &str) -> Vec<String> {
-    let mut a: Vec<String> = vec!["-f".into(), from.into(), "-t".into(), "typst".into(), "--standalone".into()];
+    let mut a: Vec<String> = vec!["-f".into(), from.into(), "-t".into(), "typst".into(), "--standalone".into(), "--sandbox".into()];
     a.push(format!("--extract-media={}", media.to_string_lossy()));
     a.extend(["-V".into(), "papersize=a4".into()]);
     if let Some(dir) = input.parent() {

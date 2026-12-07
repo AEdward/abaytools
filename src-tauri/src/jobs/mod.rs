@@ -86,6 +86,9 @@ pub type JobFuture = Pin<Box<dyn Future<Output = JobResult> + Send>>;
 /// Does the actual work for one job. Chosen per tool.
 pub type Runner = Arc<dyn Fn(JobCtx) -> JobFuture + Send + Sync>;
 
+/// Jobs kept in memory before finished ones are dropped.
+const MAX_KEPT_JOBS: usize = 500;
+
 struct Inner {
     jobs: Mutex<HashMap<Uuid, (Job, CancellationToken)>>,
     permits: Arc<Semaphore>,
@@ -188,7 +191,14 @@ impl JobQueue {
         let job = Job { id: Uuid::new_v4(), tool, inputs, output_dir, options, status: JobStatus::Queued };
         let id = job.id;
         let token = CancellationToken::new();
-        self.inner.jobs.lock().unwrap().insert(id, (job.clone(), token.clone()));
+        {
+            let mut jobs = self.inner.jobs.lock().unwrap();
+            // Finished jobs are history only; forget them once the list gets long.
+            if jobs.len() >= MAX_KEPT_JOBS {
+                jobs.retain(|_, (j, _)| !j.status.is_finished());
+            }
+            jobs.insert(id, (job.clone(), token.clone()));
+        }
         tauri::async_runtime::spawn(run_job(self.inner.clone(), job, token, runner));
         id
     }

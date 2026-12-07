@@ -10,5 +10,9 @@ fn main() {
     if std::env::var("PROFILE").as_deref() == Ok("release") && std::env::var("ABAY_LICENSE_PUBLIC_KEY").is_err() {
         println!("cargo:warning=ABAY_LICENSE_PUBLIC_KEY is not set: this release build trusts the mock server DEV key. Do not ship it.");
     }
+    // A "production" key that is really the dev key would trust licenses anyone can sign.
+    if std::env::var("ABAY_LICENSE_PUBLIC_KEY").is_ok_and(|k| k.trim() == "sqte8fhxQ9SHSrbng+lsnvStE9eUH3PivXGKUMubjZw=") {
+        panic!("ABAY_LICENSE_PUBLIC_KEY is the development key; set the production key");
+    }
     tauri_build::build()
 }

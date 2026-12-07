@@ -150,4 +150,45 @@ async fn export_cut_speed_mute_watermark() {
     let dur = info.duration.unwrap();
     assert!((dur - 5.0).abs() < 0.3, "expected ~5 s, got {dur}");
     assert!(info.audio.is_some() && info.video.unwrap().width == 640);
+
+    // Same edit with an opening and a closing card (Amharic text included): 2 + 5 + 2 = 9 s.
+    let o = ExportOptions::from_json(&json!({ "segments": [
+        { "start": 1, "end": 4 },
+        { "start": 6, "end": 10, "speed": 2, "muted": true }
+    ], "intro": { "text": "My tutorial: \"part 1\"\nሰላም", "seconds": 2 }, "outro": { "text": "Thanks, 100%", "seconds": 2 } }))
+    .unwrap();
+    let out = export(&src, d.path(), &o, &Limits::paid(), &|_| {}).await.unwrap();
+    let info = crate::engines::video::probe(&out[0]).await.unwrap();
+    let dur = info.duration.unwrap();
+    assert!((dur - 9.0).abs() < 0.4, "expected ~9 s with cards, got {dur}");
+    assert!(info.audio.is_some());
+}
+
+#[test]
+fn webcam_overlay_and_camera_list() {
+    let o = RecordOptions::from_json(&json!({ "source": { "kind": "screen", "x": 0, "y": 0, "width": 1920, "height": 1080 }, "camera": "Integrated Camera" })).unwrap();
+    let a = capture_args(&o, Path::new("o.mkv"), H264Encoder::OpenH264, Grabber::Gdi);
+    assert!(has(&a, &["-f", "dshow", "-rtbufsize", "256M", "-i", "video=Integrated Camera"]));
+    let g = &a[a.iter().position(|x| x == "-filter_complex").unwrap() + 1];
+    assert!(g.contains("[1:v]scale=-2:270") && g.contains("overlay=W-w-24:H-h-24") && g.ends_with("[v]"), "{g}");
+    assert!(!a.contains(&"-vf".to_string()));
+    assert!(RecordOptions::from_json(&json!({ "source": { "kind": "screen", "x": 0, "y": 0, "width": 800, "height": 600 }, "camera": "bad\"name" })).is_err());
+    let list = "[dshow @ 0x1] \"Integrated Camera\" (video)\n[dshow @ 0x1]   Alternative name \"@device_pnp_x\"\n[dshow @ 0x1] \"Microphone (Realtek)\" (audio)\n[dshow @ 0x1] \"OBS Virtual Camera\" (video)\n";
+    assert_eq!(parse_cameras(list), ["Integrated Camera", "OBS Virtual Camera"]);
+}
+
+#[test]
+fn title_cards_wrap_the_edit() {
+    let info = MediaInfo { duration: Some(10.0), size: None, container: "mkv".into(), video: Some(ffmpeg::VideoStream { codec: "h264".into(), width: 1280, height: 720, fps: Some(30.0) }), audio: Some(ffmpeg::AudioStream { codec: "aac".into(), channels: 2, sample_rate: 48000 }) };
+    let o = ExportOptions::from_json(&json!({ "segments": [{ "start": 0, "end": 5, "speed": 1 }], "intro": { "text": "My tutorial" }, "outro": { "text": "Thanks", "seconds": 2 } })).unwrap();
+    assert!((o.duration() - 10.0).abs() < 1e-9, "5 s + 3 s + 2 s");
+    let a = export_args_with_font(Path::new("in.mkv"), Path::new("out.part"), &o, &info, H264Encoder::OpenH264, None, Some(Path::new("C:/Windows/Fonts/arial.ttf")));
+    assert!(has(&a, &["-f", "lavfi", "-t", "3.000", "-i", "color=c=0x0B1524:s=1280x720:r=30"]));
+    let g = &a[a.iter().position(|x| x == "-filter_complex").unwrap() + 1];
+    assert!(g.contains("textfile=intro.txt") && g.contains("textfile=outro.txt") && !g.contains("fontfile='C/Windows/Fonts/arial.ttf'"), "{g}");
+    assert!(g.contains(r"fontfile='C\:/Windows/Fonts/arial.ttf'"), "{g}");
+    assert!(g.contains("[introv][introa][mainv][maina][outrov][outroa]concat=n=3:v=1:a=1[vc][aout]"), "{g}");
+    assert!(g.ends_with("[vc]null[vout]"));
+    assert!(ExportOptions::from_json(&json!({ "segments": [{ "start": 0, "end": 5, "speed": 1 }], "intro": { "text": " " } })).is_err());
+    assert!(ExportOptions::from_json(&json!({ "segments": [{ "start": 0, "end": 5, "speed": 1 }], "outro": { "text": "x", "seconds": 30 } })).is_err());
 }

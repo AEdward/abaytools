@@ -34,6 +34,26 @@ pub struct RecordOptions {
     pub mic: Option<String>,
     #[serde(default)]
     pub system_audio: bool,
+    /// Webcam (DirectShow device name from `recorder_sources`) shown in the bottom-right corner.
+    #[serde(default)]
+    pub camera: Option<String>,
+}
+
+/// Webcam overlay: camera scaled to a quarter of the recording height, 24 px from the bottom-right
+/// corner. `screen_h` is the recording height when known (screen/region), else a fixed size. Pure.
+pub fn camera_overlay(screen_vf: &str, screen_h: Option<u32>) -> String {
+    let cam_h = screen_h.map_or(240, |h| ((h / 4) & !1).max(96));
+    format!("[0:v]{screen_vf}[scr];[1:v]scale=-2:{cam_h},format=yuv420p[cam];[scr][cam]overlay=W-w-24:H-h-24:shortest=1[v]")
+}
+
+/// DirectShow video devices from `ffmpeg -list_devices true -f dshow -i dummy` (printed on stderr). Pure.
+pub fn parse_cameras(stderr: &str) -> Vec<String> {
+    stderr
+        .lines()
+        .filter(|l| l.trim_end().ends_with("(video)"))
+        .filter_map(|l| l.split('"').nth(1).map(str::to_string))
+        .filter(|n| !n.is_empty())
+        .collect()
 }
 
 fn thirty() -> u32 {
@@ -54,6 +74,9 @@ impl RecordOptions {
                 return Err(AppError::InvalidOptions("the recording area is too small".into()));
             }
             Source::Window { title } if title.trim().is_empty() => return Err(AppError::InvalidOptions("choose a window".into())),
+            _ if o.camera.as_deref().is_some_and(|c| c.trim().is_empty() || c.len() > 200 || c.contains(['"', '\n'])) => {
+                return Err(AppError::InvalidOptions("choose a camera from the list".into()));
+            }
             _ => {}
         }
         Ok(o)
@@ -115,7 +138,19 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
             a.extend([s("-i"), input]);
         }
     }
-    a.extend([s("-vf"), vf, s("-c:v"), s(enc.codec()), s("-pix_fmt"), s(enc.pix_fmt())]);
+    match &o.camera {
+        Some(cam) => {
+            // The camera is a second input; the screen filters move into the graph with the overlay.
+            a.extend([s("-f"), s("dshow"), s("-rtbufsize"), s("256M"), s("-i"), format!("video={cam}")]);
+            let screen_h = match &o.source {
+                Source::Screen { height, .. } | Source::Region { height, .. } => Some(*height),
+                Source::Window { .. } => None,
+            };
+            a.extend([s("-filter_complex"), camera_overlay(&vf, screen_h), s("-map"), s("[v]")]);
+        }
+        None => a.extend([s("-vf"), vf]),
+    }
+    a.extend([s("-c:v"), s(enc.codec()), s("-pix_fmt"), s(enc.pix_fmt())]);
     if enc == H264Encoder::OpenH264 {
         a.extend([s("-rc_mode"), s("bitrate")]);
     }
@@ -127,6 +162,17 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
 
 fn p(x: &Path) -> String {
     x.to_string_lossy().into_owned()
+}
+
+/// Arial for Latin text, Ebrima when the card has Ethiopic (Amharic) or other characters Arial lacks.
+pub fn card_font(text: &str) -> Option<PathBuf> {
+    if text.chars().any(|c| c as u32 > 0x024F) {
+        let ebrima = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts").join("ebrima.ttf"));
+        if let Some(f) = ebrima.filter(|f| f.is_file()) {
+            return Some(f);
+        }
+    }
+    ffmpeg::watermark_font()
 }
 
 /// Lines for ffmpeg's concat demuxer list file.
@@ -181,6 +227,25 @@ pub struct ExportOptions {
     pub segments: Vec<Segment>,
     #[serde(default = "medium")]
     pub quality: Level,
+    /// Title card before the recording.
+    #[serde(default)]
+    pub intro: Option<TitleCard>,
+    /// Title card after the recording.
+    #[serde(default)]
+    pub outro: Option<TitleCard>,
+}
+
+/// A plain card with centred text (the app's dark brand colour), e.g. a title or "Thanks for watching".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TitleCard {
+    pub text: String,
+    #[serde(default = "three")]
+    pub seconds: f64,
+}
+
+fn three() -> f64 {
+    3.0
 }
 
 fn medium() -> Level {
@@ -193,6 +258,14 @@ impl ExportOptions {
         if o.segments.is_empty() {
             return Err(AppError::InvalidOptions("keep at least one part of the recording".into()));
         }
+        for card in [&o.intro, &o.outro].into_iter().flatten() {
+            if card.text.trim().is_empty() || card.text.chars().count() > 200 || card.text.lines().count() > 4 {
+                return Err(AppError::InvalidOptions("a title card needs 1-200 characters on up to 4 lines".into()));
+            }
+            if !(1.0..=10.0).contains(&card.seconds) {
+                return Err(AppError::InvalidOptions("a title card lasts 1-10 seconds".into()));
+            }
+        }
         for seg in &o.segments {
             let ok = seg.start.is_finite() && seg.end.is_finite() && seg.start >= 0.0 && seg.end - seg.start >= 0.05;
             if !ok || !(0.5..=2.0).contains(&seg.speed) {
@@ -202,9 +275,10 @@ impl ExportOptions {
         Ok(o)
     }
 
-    /// Length of the exported video in seconds.
+    /// Length of the exported video in seconds (title cards included).
     pub fn duration(&self) -> f64 {
-        self.segments.iter().map(|seg| (seg.end - seg.start) / seg.speed).sum()
+        let cards: f64 = [&self.intro, &self.outro].into_iter().flatten().map(|c| c.seconds).sum();
+        self.segments.iter().map(|seg| (seg.end - seg.start) / seg.speed).sum::<f64>() + cards
     }
 }
 
@@ -240,12 +314,70 @@ pub fn export_filter(segs: &[Segment], has_audio: bool, watermark: Option<&str>)
     g.join(";")
 }
 
+/// Title cards are read from text files next to the job ("intro.txt", "outro.txt"), so the text needs
+/// no escaping; ffmpeg runs in that folder. `font`: a font file that has the card's characters.
+pub fn card_filter(idx: usize, file: &str, font: Option<&Path>, (w, h): (u32, u32), label: &str) -> String {
+    let font = font.map(|f| format!("fontfile='{}':", f.to_string_lossy().replace('\\', "/").replace(':', r"\:"))).unwrap_or_default();
+    format!("[{idx}:v]drawtext={font}textfile={file}:fontcolor=white:fontsize=h/12:line_spacing=h/40:x=(w-text_w)/2:y=(h-text_h)/2,scale={w}:{h},setsar=1,format=yuv420p[{label}]")
+}
+
+#[cfg(test)]
 pub fn export_args(input: &Path, out: &Path, o: &ExportOptions, info: &MediaInfo, enc: H264Encoder, watermark: Option<&str>) -> Vec<String> {
+    export_args_with_font(input, out, o, info, enc, watermark, ffmpeg::watermark_font().as_deref())
+}
+
+#[allow(clippy::explicit_counter_loop)]
+pub fn export_args_with_font(input: &Path, out: &Path, o: &ExportOptions, info: &MediaInfo, enc: H264Encoder, watermark: Option<&str>, card_font: Option<&Path>) -> Vec<String> {
     let has_audio = info.audio.is_some();
     let size = info.video.as_ref().map_or((1920, 1080), |v| (v.width & !1, v.height & !1));
     let fps = info.video.as_ref().and_then(|v| v.fps).unwrap_or(30.0);
     let mut a = vec![s("-hide_banner"), s("-nostdin"), s("-y"), s("-i"), p(input)];
-    a.extend([s("-filter_complex"), export_filter(&o.segments, has_audio, watermark), s("-map"), s("[vout]")]);
+    let cards: Vec<(&str, &TitleCard)> = [("intro", &o.intro), ("outro", &o.outro)].into_iter().filter_map(|(n, c)| c.as_ref().map(|c| (n, c))).collect();
+    if cards.is_empty() {
+        a.extend([s("-filter_complex"), export_filter(&o.segments, has_audio, watermark), s("-map"), s("[vout]")]);
+    } else {
+        // Each card: a dark colour clip (+ silence) as extra inputs, text drawn on, joined around the edit.
+        let mut graph = export_filter(&o.segments, has_audio, None).replace("[vout]", "[main]");
+        // Input index of the next extra clip: a card adds one or two inputs.
+        let mut next = 1;
+        let mut parts: Vec<(String, Option<String>)> = Vec::new();
+        for (name, card) in &cards {
+            let secs = format!("{:.3}", card.seconds);
+            a.extend([s("-f"), s("lavfi"), s("-t"), secs.clone(), s("-i"), format!("color=c=0x0B1524:s={}x{}:r={fps}", size.0, size.1)]);
+            let v = next;
+            next += 1;
+            let aud = has_audio.then(|| {
+                a.extend([s("-f"), s("lavfi"), s("-t"), secs.clone(), s("-i"), s("anullsrc=r=48000:cl=stereo")]);
+                next += 1;
+                next - 1
+            });
+            graph.push_str(&format!(";{}", card_filter(v, &format!("{name}.txt"), card_font, size, &format!("{name}v"))));
+            if let Some(ai) = aud {
+                graph.push_str(&format!(";[{ai}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[{name}a]"));
+            }
+            parts.push((format!("[{name}v]"), aud.map(|_| format!("[{name}a]"))));
+        }
+        // The edited recording, made the same size and format as the cards.
+        graph.push_str(&format!(";[main]scale={}:{},setsar=1,format=yuv420p[mainv]", size.0, size.1));
+        if has_audio {
+            graph = graph.replacen("[aout]", "[mainraw]", 1);
+            graph.push_str(";[mainraw]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[maina]");
+        }
+        let mut order: Vec<(String, Option<String>)> = Vec::new();
+        if o.intro.is_some() {
+            order.push(parts.remove(0));
+        }
+        order.push(("[mainv]".into(), has_audio.then(|| "[maina]".into())));
+        order.extend(parts);
+        let pads: String = order.iter().map(|(v, au)| format!("{v}{}", au.clone().unwrap_or_default())).collect();
+        let outs = if has_audio { "[vc][aout]" } else { "[vc]" };
+        graph.push_str(&format!(";{pads}concat=n={}:v=1:a={}{outs}", order.len(), u8::from(has_audio)));
+        graph.push_str(&match watermark {
+            Some(w) => format!(";[vc]{w}[vout]"),
+            None => ";[vc]null[vout]".into(),
+        });
+        a.extend([s("-filter_complex"), graph, s("-map"), s("[vout]")]);
+    }
     if has_audio {
         a.extend([s("-map"), s("[aout]"), s("-c:a"), s("aac"), s("-b:a"), s("192k")]);
     }
@@ -316,9 +448,18 @@ pub async fn export(input: &Path, out_dir: &Path, o: &ExportOptions, limits: &cr
     let stem = crate::fs_utils::stem_of(input);
     let name = format!("{stem} (edited)");
     let tmp = crate::fs_utils::TempOutput::new(out_dir, &name);
+    // Card texts go into files in a work folder that ffmpeg runs in (no escaping of the text).
+    let work = crate::fs_utils::WorkDir::new()?;
+    for (name, card) in [("intro", &o.intro), ("outro", &o.outro)] {
+        if let Some(c) = card {
+            std::fs::write(work.path().join(format!("{name}.txt")), c.text.trim())?;
+        }
+    }
+    let card_text: String = [&o.intro, &o.outro].into_iter().flatten().map(|c| c.text.as_str()).collect();
+    let font = card_font(&card_text);
     loop {
-        let args = export_args(input, tmp.path(), o, &info, enc, watermark.as_deref());
-        match super::video::run_ffmpeg(&args, Some(o.duration()), progress).await {
+        let args = export_args_with_font(input, tmp.path(), o, &info, enc, watermark.as_deref(), font.as_deref());
+        match super::video::run_ffmpeg_in(&args, Some(work.path()), Some(o.duration()), progress).await {
             Ok(()) => break,
             Err(_) if enc.is_hardware() => enc = H264Encoder::OpenH264,
             Err(e) => return Err(e),

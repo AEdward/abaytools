@@ -6,6 +6,7 @@ pub mod image;
 pub mod lo_install;
 pub mod ocr;
 pub mod pdf;
+pub mod pdf_form;
 pub mod pdf_stamp;
 pub mod pdf_write;
 pub mod qpdf;

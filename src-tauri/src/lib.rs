@@ -43,7 +43,7 @@ pub fn run() {
                 let _ = handle.emit(name, event);
             });
             app.manage(JobQueue::new(FREE_MAX_PARALLEL, emit));
-            app.manage(license::LicenseManager::new(license::device_id()));
+            app.manage(license::LicenseManager::with_seen(license::device_id(), license::store::load_seen().unwrap_or(chrono::DateTime::<chrono::Utc>::MIN_UTC)));
             app.manage(commands::recorder::Recorder::default());
             app.manage(commands::capture::Capture::default());
             app.manage(commands::background::PendingIntent::default());
@@ -81,6 +81,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::enqueue_jobs,
             commands::install_libreoffice,
+            commands::pdf_form_fields,
             commands::cancel_job,
             commands::cancel_all,
             commands::list_jobs,

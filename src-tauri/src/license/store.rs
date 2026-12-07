@@ -27,3 +27,18 @@ pub fn clear() -> AppResult<()> {
         Err(e) => Err(AppError::Other(format!("could not remove the license: {e}"))),
     }
 }
+
+const CLOCK: &str = "clock";
+
+/// The latest time the app has seen (RFC 3339), so turning the computer clock back does not
+/// turn back license time. Best effort: no keychain = no memory, never an error.
+pub fn load_seen() -> Option<chrono::DateTime<chrono::Utc>> {
+    let t = keyring::Entry::new(SERVICE, CLOCK).ok()?.get_password().ok()?;
+    chrono::DateTime::parse_from_rfc3339(&t).ok().map(|d| d.with_timezone(&chrono::Utc))
+}
+
+pub fn save_seen(t: chrono::DateTime<chrono::Utc>) {
+    if let Ok(e) = keyring::Entry::new(SERVICE, CLOCK) {
+        let _ = e.set_password(&t.to_rfc3339());
+    }
+}

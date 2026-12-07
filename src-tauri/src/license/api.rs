@@ -20,6 +20,8 @@ pub enum ApiError {
     InvalidCredentials,
     #[error("This account has no active subscription. Buy or renew one on the website.")]
     NoSubscription,
+    #[error("This is a Teams key. Sign in with the email your team invited instead of typing the key.")]
+    TeamSignIn,
     #[error("Could not reach the license server. Check your internet connection.")]
     Offline,
     #[error("The license server answered unexpectedly: {0}")]
@@ -48,6 +50,7 @@ pub fn map_error(status: u16, body: &str) -> ApiError {
             "revoked" => ApiError::Revoked,
             "invalid_credentials" => ApiError::InvalidCredentials,
             "no_subscription" => ApiError::NoSubscription,
+            "team_sign_in" => ApiError::TeamSignIn,
             other => ApiError::Unexpected(format!("{status} {other}")),
         },
         Err(_) => ApiError::Unexpected(format!("HTTP {status}")),
@@ -110,6 +113,7 @@ mod tests {
         assert_eq!(map_error(404, r#"{"error":"invalid_key"}"#), ApiError::InvalidKey);
         assert_eq!(map_error(401, r#"{"error":"invalid_credentials"}"#), ApiError::InvalidCredentials);
         assert_eq!(map_error(404, r#"{"error":"no_subscription"}"#), ApiError::NoSubscription);
+        assert_eq!(map_error(403, r#"{"error":"team_sign_in"}"#), ApiError::TeamSignIn);
         assert_eq!(map_error(403, r#"{"error":"expired"}"#), ApiError::Expired);
         assert_eq!(
             map_error(409, r#"{"error":"device_limit","manage_url":"https://abaytools.com/account/devices"}"#),

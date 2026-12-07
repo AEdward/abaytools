@@ -279,6 +279,10 @@
       "sign": {
         "name": "Sign",
         "desc": "Place your signature image on a page."
+      },
+      "fill": {
+        "name": "Fill & add text",
+        "desc": "Fill in PDF forms, or write text anywhere on a page."
       }
     },
     "splitMode": "Split into",
@@ -366,7 +370,36 @@
     "shrink150": "To 150 DPI (print)",
     "shrink100": "To 100 DPI (screen)",
     "shrink72": "To 72 DPI (smallest)",
-    "shrinkHint": "Text stays sharp and selectable; only photos get smaller."
+    "shrinkHint": "Text stays sharp and selectable; only photos get smaller.",
+    "fill": {
+      "fields": "Form fields",
+      "noFields": "This PDF has no form fields. You can still add text below.",
+      "loading": "Reading the form…",
+      "readOnly": "Dropdowns cannot be changed here yet.",
+      "yes": "Checked",
+      "addText": "Add text",
+      "text": "Text",
+      "page": "Page",
+      "where": "Where",
+      "size": "Size",
+      "color": "Colour",
+      "remove": "Remove",
+      "nothing": "Fill in a field or add some text.",
+      "spots": {
+        "topLeft": "Top left",
+        "topCenter": "Top centre",
+        "topRight": "Top right",
+        "middleLeft": "Middle left",
+        "center": "Centre",
+        "middleRight": "Middle right",
+        "bottomLeft": "Bottom left",
+        "bottomCenter": "Bottom centre",
+        "bottomRight": "Bottom right",
+        "custom": "Custom (%)"
+      },
+      "across": "Across %",
+      "down": "Down %"
+    }
   },
   "license": {
     "title": "License",
@@ -473,7 +506,17 @@
     },
     "export": "Export MP4",
     "exportNote": "The original recording is kept. The edit is saved as \"<name> (edited).mp4\".",
-    "watermarkNote": "The free version adds a small \"Made with Abay Tools\" watermark."
+    "watermarkNote": "The free version adds a small \"Made with Abay Tools\" watermark.",
+    "camera": "Webcam",
+    "noCamera": "No webcam",
+    "cards": {
+      "title": "Title cards",
+      "intro": "Opening card",
+      "outro": "Closing card",
+      "introPlaceholder": "e.g. How to merge PDFs",
+      "outroPlaceholder": "e.g. Thanks for watching",
+      "seconds": "Seconds each"
+    }
   },
   "tools": {
     "video": {

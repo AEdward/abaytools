@@ -58,3 +58,18 @@ describe("stamp cards", () => {
     if (n.op === "stamp") expect(pdfBlocker({ ...n, spec: { ...n.spec, header: " " } }, ["a.pdf"])).toBe("pdf.stamp.needText");
   });
 });
+
+describe("fill card", () => {
+  it("needs one file and something to change", async () => {
+    const { defaultOptions, pdfBlocker } = await import("./options");
+    const o = defaultOptions("fill");
+    expect(o.op).toBe("fill");
+    expect(pdfBlocker(o, [])).toBe("pdf.pickOne");
+    expect(pdfBlocker(o, ["a.pdf", "b.pdf"])).toBe("pdf.onlyOne");
+    expect(pdfBlocker(o, ["a.pdf"])).toBe("pdf.fill.nothing");
+    if (o.op === "fill") {
+      expect(pdfBlocker({ ...o, spec: { values: { name: "A" }, texts: [] } }, ["a.pdf"])).toBeNull();
+      expect(pdfBlocker({ ...o, spec: { values: {}, texts: [{ page: 1, x: 0.1, y: 0.1, text: " ", size: 12, color: "#000000" }] } }, ["a.pdf"])).toBe("pdf.stamp.needText");
+    }
+  });
+});

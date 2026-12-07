@@ -40,6 +40,9 @@ pub fn enqueue_jobs(
     let limits = prefs.get().apply(licenses.limits_for(tool, chrono::Utc::now()));
     let sizes = inputs.iter().map(|p| std::fs::metadata(p).map(|m| m.len())).collect::<Result<Vec<_>, _>>()?;
     limits.check_batch(&sizes)?;
+    // Remember license time between runs (off the UI thread; the keychain can be slow).
+    let seen = licenses.seen();
+    std::thread::spawn(move || crate::license::store::save_seen(seen));
     // Validate tool options up front so bad options fail the request, not every job.
     let combine = match tool {
         ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
@@ -136,6 +139,15 @@ pub async fn install_libreoffice(app: tauri::AppHandle) -> AppResult<Option<Path
     })
     .await?;
     Ok(docs::detect_libreoffice(None))
+}
+
+/// PDF "Fill & add text": the form fields of a PDF.
+#[tauri::command]
+pub async fn pdf_form_fields(path: PathBuf) -> AppResult<Vec<crate::engines::pdf_form::FormField>> {
+    fs_utils::validate_input(&path)?;
+    tauri::async_runtime::spawn_blocking(move || pdf::form_fields(&path))
+        .await
+        .map_err(|e| crate::error::AppError::Other(format!("worker crashed: {e}")))?
 }
 
 /// PDF page editor: a JPEG data URL per page (up to 500 pages), rendered off the UI thread.

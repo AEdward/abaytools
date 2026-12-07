@@ -308,6 +308,7 @@ async fn start_quick_recording(app: AppHandle, shot: &MonitorShot, rect: Rect, g
         fps: 30,
         cursor: true,
         cursor_ring: false,
+        camera: None,
         mic: None,
         system_audio: !gif, // a GIF has no sound
     };

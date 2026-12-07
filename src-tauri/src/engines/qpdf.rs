@@ -57,6 +57,8 @@ pub enum PdfOptions {
     FromImages,
     Protect { password: String },
     Unlock { password: String },
+    /// Fill form fields and add text to pages (PDFium).
+    Fill { spec: crate::engines::pdf_form::FillSpec },
     /// Page numbers, header/footer, text watermark, signature (PDFium).
     Stamp { spec: crate::engines::pdf_stamp::StampSpec },
     /// Scans (PDF or images) to a searchable PDF, optionally also plain text.
@@ -82,6 +84,7 @@ impl PdfOptions {
             Self::Ocr { languages, .. } if languages.is_empty() => return bad("choose at least one OCR language"),
             Self::Protect { password } | Self::Unlock { password } if password.contains(['\n', '\r']) => return bad("passwords cannot contain line breaks"),
             Self::Stamp { spec } => spec.validate()?,
+            Self::Fill { spec } => spec.validate()?,
             Self::Compress { dpi: Some(d), .. } if !(50..=300).contains(d) => return bad("image resolution must be 50-300 DPI"),
             _ => {}
         }

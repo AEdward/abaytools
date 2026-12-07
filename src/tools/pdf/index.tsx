@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Droplets, FileImage, FileStack, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors } from "lucide-react";
+import { ArrowLeft, Droplets, FileImage, FileStack, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput } from "lucide-react";
 import { ToolWorkspace } from "@/components/ToolWorkspace";
 import { api, inTauri, type Job } from "@/lib/tauri";
 import { formatSize, percentSaved } from "@/lib/format";
@@ -8,6 +8,7 @@ import { t } from "@/i18n";
 import { OPS, defaultOptions, pdfBlocker, type Level, type OcrLang, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
 import { PageEditor } from "./PageEditor";
 import { StampPanel } from "./StampPanel";
+import { FillPanel } from "./FillPanel";
 
 const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const ICONS: Record<OpId, typeof FileStack> = {
@@ -23,6 +24,7 @@ const ICONS: Record<OpId, typeof FileStack> = {
   number: Hash,
   watermark: Droplets,
   sign: PenLine,
+  fill: TextCursorInput,
 };
 
 function Cards({ onPick }: { onPick: (op: OpId) => void }) {
@@ -227,6 +229,8 @@ function OpPanel({
     }
     case "stamp":
       return <StampPanel o={o} set={set} />;
+    case "fill":
+      return <FillPanel o={o} set={set} file={files.length === 1 ? files[0] : null} />;
     case "protect":
     case "unlock":
       return (

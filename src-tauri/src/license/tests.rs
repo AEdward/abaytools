@@ -123,9 +123,23 @@ fn expired_mock_license_is_remembered_as_ended() {
     let ended = info.ended.expect("ended subscription shown");
     assert_eq!((ended.plan.as_str(), ended.key_hint.as_str()), ("3m", "TEST-3M"));
     assert_eq!(m.limits_for(ToolId::Video, later), Limits::free());
-    // Renewed: a valid license replaces the ended state.
+    // Turning the clock back afterwards does not bring it back.
+    assert_eq!(m.apply(&s, t(NOW)), Err(LicenseError::Expired));
+    // Renewed (a fresh run in its valid time): a valid license replaces the ended state.
+    let m = LicenseManager::new("fixture-device".into());
     assert!(m.apply(&s, t(NOW)).is_ok());
     assert!(m.info(t(NOW)).ended.is_none());
+}
+
+#[test]
+fn license_time_never_runs_backwards() {
+    let (a, b) = (t("2026-12-01T00:00:00Z"), t("2027-06-01T00:00:00Z"));
+    assert_eq!(trusted_now(a, b, None), b, "the clock was turned back: keep the later time");
+    assert_eq!(trusted_now(b, a, None), b);
+    assert_eq!(trusted_now(a, a, Some(b)), b, "never before the license was signed");
+    // Remembered from an earlier run.
+    let m = LicenseManager::with_seen(DEVICE.into(), b);
+    assert!(m.clock(a) >= b);
 }
 
 #[test]

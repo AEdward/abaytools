@@ -192,6 +192,113 @@ async fn one(out_dir: &Path, name: &str, args: impl FnOnce(&Path) -> Vec<String>
     tmp.persist(out_dir, name, "pdf")
 }
 
+/// The form fields of a PDF, in page order; radio buttons with one name are one field. Blocking.
+pub fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
+    use super::pdf_form::FormField;
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(path, None).map_err(open_err)?;
+    let mut out: Vec<FormField> = Vec::new();
+    for (i, page) in doc.pages().iter().enumerate() {
+        for annotation in page.annotations().iter() {
+            let Some(field) = annotation.as_form_field() else { continue };
+            let Some(name) = field.name() else { continue };
+            let (kind, value, option) = match field.field_type() {
+                PdfFormFieldType::Text => ("text", field.as_text_field().and_then(|f| f.value()), None),
+                PdfFormFieldType::Checkbox => ("checkbox", field.as_checkbox_field().map(|f| f.is_checked().unwrap_or(false).to_string()), None),
+                PdfFormFieldType::RadioButton => {
+                    let r = field.as_radio_button_field();
+                    let opt = r.and_then(|r| r.group_value());
+                    let on = r.is_some_and(|r| r.is_checked().unwrap_or(false));
+                    ("radio", if on { opt.clone() } else { None }, opt)
+                }
+                PdfFormFieldType::ComboBox => ("choice", field.as_combo_box_field().and_then(|f| f.value()), None),
+                PdfFormFieldType::ListBox => ("choice", field.as_list_box_field().and_then(|f| f.value()), None),
+                _ => continue, // buttons and signature fields
+            };
+            if let Some(existing) = out.iter_mut().find(|f| f.name == name) {
+                // More widgets of the same field (radio options, or the same field on another page).
+                if let Some(o) = option.filter(|o| !existing.options.contains(o)) {
+                    existing.options.push(o);
+                }
+                if existing.value.is_none() {
+                    existing.value = value;
+                }
+                continue;
+            }
+            let mut options: Vec<String> = option.into_iter().collect();
+            if kind == "choice" {
+                let opts = field.as_combo_box_field().map(|f| f.options()).or_else(|| field.as_list_box_field().map(|f| f.options()));
+                if let Some(opts) = opts {
+                    options = opts.iter().filter_map(|o| o.label().cloned()).collect();
+                }
+            }
+            out.push(FormField { name, kind: kind.into(), value, options, page: i + 1 });
+        }
+    }
+    Ok(out)
+}
+
+/// Fills form fields and places new text on pages, writing a new PDF to `out`. Blocking.
+fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult<()> {
+    use super::pdf_form::text_origin;
+    use super::pdf_stamp::{needs_unicode_font, unicode_font};
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let mut doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let fail = |e: PdfiumError| AppError::Other(format!("PDF edit failed: {e}"));
+    let total = doc.pages().len() as usize;
+    if let Some(t) = spec.texts.iter().find(|t| t.page > total) {
+        return Err(AppError::InvalidOptions(format!("page {} does not exist; this PDF has {total} pages", t.page)));
+    }
+    let font = if spec.texts.iter().any(|t| needs_unicode_font(&t.text)) {
+        let path = unicode_font().ok_or_else(|| AppError::Unsupported("no font found for this text".into()))?;
+        doc.fonts_mut().load_true_type_from_file(&path, true).map_err(fail)?
+    } else {
+        doc.fonts_mut().helvetica()
+    };
+    for (i, mut page) in doc.pages().iter().enumerate() {
+        for mut annotation in page.annotations().iter() {
+            let Some(field) = annotation.as_form_field_mut() else { continue };
+            let Some(value) = field.name().and_then(|n| spec.values.get(&n)) else { continue };
+            match field.field_type() {
+                PdfFormFieldType::Text => {
+                    if let Some(f) = field.as_text_field_mut() {
+                        f.set_value(value).map_err(fail)?;
+                    }
+                }
+                PdfFormFieldType::Checkbox => {
+                    if let Some(f) = field.as_checkbox_field_mut() {
+                        f.set_checked(value == "true").map_err(fail)?;
+                    }
+                }
+                PdfFormFieldType::RadioButton => {
+                    if let Some(f) = field.as_radio_button_field_mut()
+                        && f.group_value().as_deref() == Some(value.as_str())
+                    {
+                        f.set_checked().map_err(fail)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let (pw, ph) = (page.width().value, page.height().value);
+        for t in spec.texts.iter().filter(|t| t.page == i + 1) {
+            let [r, g, b] = crate::engines::image::parse_hex_color(&t.color)?;
+            // One text object per line, so multi-line notes keep their line breaks.
+            for (n, line) in t.text.lines().enumerate() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                let mut obj = page.objects_mut().create_text_object(PdfPoints::ZERO, PdfPoints::ZERO, line, font, PdfPoints::new(t.size)).map_err(fail)?;
+                obj.set_fill_color(PdfColor::new(r, g, b, 255)).map_err(fail)?;
+                let (x, y) = text_origin(t.x, t.y, (pw, ph), t.size * 0.8);
+                obj.translate(PdfPoints::new(x), PdfPoints::new(y - n as f32 * t.size * 1.25)).map_err(fail)?;
+            }
+        }
+    }
+    doc.save_to_file(out).map_err(fail)?;
+    Ok(())
+}
+
 /// Pixel size an image needs to show `points` wide at `dpi`, or None if it is already small enough
 /// (within 20%). Pure.
 pub fn downsample_width(pixels: u32, points: f32, dpi: u32) -> Option<u32> {
@@ -353,6 +460,15 @@ pub async fn run(
             let tmp = TempOutput::new(out_dir, &name);
             let args = if protect { qpdf::protect_argfile(first, password, tmp.path()) } else { qpdf::unlock_argfile(first, password, tmp.path()) };
             run_qpdf_argfile(&args).await?;
+            vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::Fill { spec } => {
+            let name = format!("{stem} (filled)");
+            let tmp = TempOutput::new(out_dir, &name);
+            let (input, out, spec) = (first.clone(), tmp.path().to_path_buf(), spec.clone());
+            tauri::async_runtime::spawn_blocking(move || fill(&input, &out, &spec))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
             vec![tmp.persist(out_dir, &name, "pdf")?]
         }
         PdfOptions::Stamp { spec } => {

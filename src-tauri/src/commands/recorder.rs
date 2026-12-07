@@ -29,6 +29,22 @@ pub struct Sources {
     pub supported: bool,
     pub microphones: Vec<String>,
     pub windows: Vec<String>,
+    /// Webcams for the overlay (DirectShow names).
+    pub cameras: Vec<String>,
+}
+
+/// Webcams ffmpeg can open on Windows (from its DirectShow device list).
+async fn cameras() -> Vec<String> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let args: Vec<String> = ["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"].map(String::from).to_vec();
+    let Ok(mut cmd) = sidecar::command("ffmpeg", &args) else { return Vec::new() };
+    // ffmpeg prints the list on stderr and exits with an error; both are expected here.
+    match tokio::time::timeout(Duration::from_secs(10), cmd.output()).await {
+        Ok(Ok(out)) => recorder::parse_cameras(&String::from_utf8_lossy(&out.stderr)),
+        _ => Vec::new(),
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -51,9 +67,12 @@ struct Finished {
 
 #[tauri::command]
 pub async fn recorder_sources() -> Sources {
-    tauri::async_runtime::spawn_blocking(|| Sources { supported: cfg!(windows), microphones: capture::microphones(), windows: capture::windows() })
+    let cams = cameras().await;
+    let mut s = tauri::async_runtime::spawn_blocking(|| Sources { supported: cfg!(windows), microphones: capture::microphones(), windows: capture::windows(), cameras: vec![] })
         .await
-        .unwrap_or(Sources { supported: false, microphones: vec![], windows: vec![] })
+        .unwrap_or(Sources { supported: false, microphones: vec![], windows: vec![], cameras: vec![] });
+    s.cameras = cams;
+    s
 }
 
 /// Lets the editor's <video> element read this one file (asset protocol, nothing else).

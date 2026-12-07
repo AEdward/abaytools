@@ -31,6 +31,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
   const [cursor, setCursor] = useState(true);
   const [cursorRing, setCursorRing] = useState(false);
   const [mic, setMic] = useState<string | null>(null);
+  const [camera, setCamera] = useState<string | null>(null);
   const [systemAudio, setSystemAudio] = useState(true);
   const [hide, setHide] = useState(true);
   const [phase, setPhase] = useState<Phase>({ at: "setup" });
@@ -89,7 +90,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
       setPhase({ at: "countdown", n });
       await new Promise((r) => setTimeout(r, 1000));
     }
-    const opts: RecordOptions = { source: src, fps, cursor, cursorRing: cursor && cursorRing, mic, systemAudio };
+    const opts: RecordOptions = { source: src, fps, cursor, cursorRing: cursor && cursorRing, mic, systemAudio, camera };
     try {
       if (hide) await getCurrentWindow().minimize();
       await register(HOTKEY_PAUSE, (e) => e.state === "Pressed" && togglePause()).catch(() => {});
@@ -215,6 +216,19 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
           <input type="checkbox" checked={systemAudio} onChange={(e) => setSystemAudio(e.target.checked)} className="accent-primary" />
           {t("recorder.systemAudio")}
         </label>
+        {sources && sources.cameras.length > 0 && (
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("recorder.camera")}</span>
+            <select value={camera ?? ""} onChange={(e) => setCamera(e.target.value || null)} className={cn(field, "max-w-xs")}>
+              <option value="">{t("recorder.noCamera")}</option>
+              {sources.cameras.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">

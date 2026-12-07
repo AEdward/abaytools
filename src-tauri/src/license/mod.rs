@@ -217,6 +217,15 @@ pub struct LicenseManager {
     ended: RwLock<Option<Ended>>,
     /// Shown to the user when a stored license could not be used (e.g. needs validation).
     problem: RwLock<Option<String>>,
+    /// License time never runs backwards: the latest time seen (stored between runs), moved
+    /// forward by how long this run has lasted, whatever the computer clock says.
+    seen: RwLock<(DateTime<Utc>, std::time::Instant)>,
+}
+
+/// The time license checks use: never before what was already seen, nor before the license was
+/// signed. Pure.
+pub fn trusted_now(now: DateTime<Utc>, seen: DateTime<Utc>, issued_at: Option<DateTime<Utc>>) -> DateTime<Utc> {
+    now.max(seen).max(issued_at.unwrap_or(now))
 }
 
 /// Sent to the UI.
@@ -261,8 +270,35 @@ pub fn unlocks(d: &LicenseData, tool: ToolId) -> bool {
 }
 
 impl LicenseManager {
+    #[cfg(test)]
     pub fn new(device_id: String) -> Self {
-        Self { device_id, current: RwLock::new(None), ended: RwLock::new(None), problem: RwLock::new(None) }
+        Self::with_seen(device_id, DateTime::<Utc>::MIN_UTC)
+    }
+
+    /// `seen` = the latest time remembered from earlier runs (see `store::load_seen`).
+    pub fn with_seen(device_id: String, seen: DateTime<Utc>) -> Self {
+        Self {
+            device_id,
+            current: RwLock::new(None),
+            ended: RwLock::new(None),
+            problem: RwLock::new(None),
+            seen: RwLock::new((seen, std::time::Instant::now())),
+        }
+    }
+
+    /// `now` corrected so that turning the clock back does not help (see `trusted_now`).
+    pub fn clock(&self, now: DateTime<Utc>) -> DateTime<Utc> {
+        let (seen, since) = *self.seen.read().unwrap();
+        let ran = Duration::from_std(since.elapsed()).unwrap_or_default();
+        let issued = self.current.read().unwrap().as_ref().map(|d| d.issued_at);
+        let t = trusted_now(now, seen.checked_add_signed(ran).unwrap_or(seen), issued);
+        *self.seen.write().unwrap() = (t, std::time::Instant::now());
+        t
+    }
+
+    /// The latest trusted time, to store between runs.
+    pub fn seen(&self) -> DateTime<Utc> {
+        self.seen.read().unwrap().0
     }
 
     pub fn device_id(&self) -> &str {
@@ -271,6 +307,9 @@ impl LicenseManager {
 
     /// Accepts a signed license if it verifies for this device; otherwise records why not.
     pub fn apply(&self, s: &SignedLicense, now: DateTime<Utc>) -> Result<LicenseData, LicenseError> {
+        // A license signed "in the future" of a clock that was turned back moves time forward.
+        let issued = serde_json::from_str::<LicenseData>(&s.license).ok().map(|d| d.issued_at);
+        let now = trusted_now(self.clock(now), DateTime::<Utc>::MIN_UTC, issued);
         match verify(s, public_key::public_key_b64(), &self.device_id, now) {
             Ok(d) => {
                 *self.ended.write().unwrap() = None;
@@ -314,6 +353,7 @@ impl LicenseManager {
 
     /// True if `tool` gets paid limits right now.
     pub fn is_unlocked(&self, tool: ToolId, now: DateTime<Utc>) -> bool {
+        let now = self.clock(now);
         self.current().is_some_and(|d| unlocks(&d, tool) && d.expires_at.is_none_or(|e| now < e) && validation(&d, now) != Validation::Overdue)
     }
 
@@ -330,6 +370,7 @@ impl LicenseManager {
     }
 
     pub fn info(&self, now: DateTime<Utc>) -> LicenseInfo {
+        let now = self.clock(now);
         let d = self.current();
         let active = d.as_ref().is_some_and(|d| ToolId::ALL.iter().any(|t| unlocks(d, *t))) && ToolId::ALL.iter().any(|t| self.is_unlocked(*t, now));
         LicenseInfo {

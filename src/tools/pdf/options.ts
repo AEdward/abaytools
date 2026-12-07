@@ -1,6 +1,6 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill";
 export type StampCard = "number" | "watermark" | "sign";
 export type Edge = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomCenter" | "bottomRight";
 /** Mirrors Rust `engines::pdf_stamp::StampSpec`. */
@@ -41,7 +41,29 @@ export type PdfOptions =
   | { op: "unlock"; password: string }
   | { op: "ocr"; languages: OcrLang[]; alsoText: boolean }
   // Three cards share the backend's "stamp" operation; `card` only steers the UI.
-  | { op: "stamp"; card: StampCard; spec: StampSpec };
+  | { op: "stamp"; card: StampCard; spec: StampSpec }
+  | { op: "fill"; spec: FillSpec };
+
+/** Mirrors Rust `engines::pdf_form`. */
+export interface FormField {
+  name: string;
+  kind: "text" | "checkbox" | "radio" | "choice";
+  value: string | null;
+  options: string[];
+  page: number;
+}
+export interface TextBox {
+  page: number;
+  x: number;
+  y: number;
+  text: string;
+  size: number;
+  color: string;
+}
+export interface FillSpec {
+  values: Record<string, string>;
+  texts: TextBox[];
+}
 
 export const PDF_EXTS = ["pdf"];
 export const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif"];
@@ -66,6 +88,7 @@ export const OPS: OpInfo[] = [
   { id: "number", accept: PDF_EXTS },
   { id: "watermark", accept: PDF_EXTS },
   { id: "sign", accept: PDF_EXTS },
+  { id: "fill", accept: PDF_EXTS },
 ];
 
 export function defaultOptions(op: OpId): PdfOptions {
@@ -110,6 +133,8 @@ export function defaultOptions(op: OpId): PdfOptions {
           signature: { image: "", page: 0, x: 0.62, y: 0.82, width: 0.25 },
         },
       };
+    case "fill":
+      return { op, spec: { values: {}, texts: [] } };
     default:
       return { op };
   }
@@ -121,6 +146,11 @@ export function defaultOptions(op: OpId): PdfOptions {
  */
 export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string | null {
   switch (o.op) {
+    case "fill":
+      if (files.length !== 1) return files.length ? "pdf.onlyOne" : "pdf.pickOne";
+      if (Object.keys(o.spec.values).length === 0 && o.spec.texts.length === 0) return "pdf.fill.nothing";
+      if (o.spec.texts.some((t) => !t.text.trim())) return "pdf.stamp.needText";
+      return null;
     case "stamp": {
       const s = o.spec;
       if (s.pageNumbers && !s.pageNumbers.format.includes("{n}")) return "pdf.stamp.needN";

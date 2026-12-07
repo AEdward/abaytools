@@ -45,6 +45,7 @@ export interface RecorderSources {
   supported: boolean;
   microphones: string[];
   windows: string[];
+  cameras: string[];
 }
 export type RecordSource =
   | { kind: "screen"; x: number; y: number; width: number; height: number }
@@ -57,6 +58,7 @@ export interface RecordOptions {
   mic: string | null;
   systemAudio: boolean;
   cursorRing?: boolean;
+  camera?: string | null;
 }
 export interface Timeline {
   duration: number;
@@ -135,6 +137,7 @@ export const api = {
   detectLibreoffice: (custom: string | null) =>
     invoke<string | null>("detect_libreoffice", { custom }),
   installLibreoffice: () => invoke<string | null>("install_libreoffice"),
+  pdfFormFields: (path: string) => invoke<import("@/tools/pdf/options").FormField[]>("pdf_form_fields", { path }),
   pickSoffice: async (): Promise<string | null> => {
     const r = await open({ directory: false, multiple: false });
     return typeof r === "string" ? r : null;
