@@ -13,6 +13,59 @@ Items marked **(decide)** need an answer from the owner first.
 
 ---
 
+## Pricing & monetization plan (from the plan PDF, 2026-12-07) — not built yet
+
+Decided: every plan includes all 7 tools, the apps and the website; no paying per tool.
+**Pending answers:** Lifetime cap (first 500 buyers or a time window); keep Telebirr/Chapa/crypto or Lemon Squeezy only.
+
+### Plans (replace single-tool + bundle)
+| | Free | Basic | Pro | Lifetime |
+|---|---|---|---|---|
+| Price | $0 | $4.99/mo, $39/yr | $12.99/mo, $79/yr | $149 once (limited) |
+| Files per batch | 10 | 50 | Unlimited | Unlimited |
+| File size | 500 MB | 2 GB | Unlimited | Unlimited |
+| Recording length | 15 min | 60 min | Unlimited | Unlimited |
+| Watermark on recordings | Yes | No | No | No |
+| OCR pages per run | 10 | 100 | Unlimited | Unlimited |
+| Parallel jobs | 1 | 2 | 4 | 4 |
+| Hardware speed-up | No | Yes | Yes | Yes |
+| Website ads | Yes | No | No | No |
+| Computers | - | 2 | 3 | 3 |
+| AI features | No | No | Yes | Yes |
+| Priority support | No | No | Yes | Yes |
+
+- [ ] **Desktop**: license gets a level (`tier`: basic / pro); Rust limits per level (Free / Basic / Pro); new Free numbers (10 files, 500 MB, 15 min, OCR 10); no watermark on compressed videos (recordings only); UI shows "Basic" / "Pro" / "Lifetime"; upgrade links to the pricing page.
+- [ ] **Website**: remove single-tool plans and upgrade credit; products Basic + Pro (monthly, yearly) + Lifetime; device limit per level (2 / 3); Basic → Pro upgrade with pro-rated credit.
+- [ ] **Website**: Lifetime counter and cap; stop selling when the cap is reached; existing keys keep working.
+- [ ] **Pricing page** as in the plan: headline "Free for everyday use. Pro when you need more."; Monthly / Yearly toggle (Yearly default, "Save" badge); cards Free · Basic · Pro (highlighted, "Most popular"); Lifetime banner; row with the 9 app logos; comparison table; FAQ (cancel anytime, Windows and Mac, files, refunds, offline); trust line.
+- [ ] **Automatic renewal** instead of manual: cancel anytime keeps access until the paid period ends; reminder emails become "renews on …" notices; "Manage subscription" link to the payment provider's portal.
+- [ ] **Refunds**: 14-day money-back (update refund page, terms, FAQ).
+- [ ] **Payment provider**: Lemon Squeezy (or Paddle) as merchant of record, cards + PayPal, worldwide tax. Webhook `/webhooks/payments`: paid → create/extend license; renewal → move end date; cancellation → keep until period end; refund → revoke. **(integration)**
+- [ ] Currency: show USD on our pages and let the provider's checkout localise; remove our exchange-rate code if Lemon Squeezy is chosen. **(decide with payments)**
+- [ ] **Teams** (later, months 6-12): $49 per seat per year, minimum 3 seats; one admin manages seats.
+
+### Ads on the website
+- [ ] Ad-slot component in the agreed places: below the tool (never over the upload button), on the "converting…" and download screens, sidebar on desktop, between paragraphs in guides. No pop-ups, no fake download buttons.
+- [ ] No ads for signed-in Basic / Pro / Lifetime users.
+- [ ] Apply to Google AdSense after launch (needs real content, privacy, about and contact pages); later Ezoic, then Mediavine/Raptive. **(integration)**
+- [ ] About page (AdSense asks for it).
+
+### Online tools and Google growth
+- [ ] Online tools on the website that run in the browser (WebAssembly), files never uploaded: start with image convert/resize, PDF merge/split/compress, MP4→MP3, video compress.
+- [ ] One working page per conversion and task (e.g. `/mp4-to-mp3`, `/compress-video-for-discord`), generated from templates; 100+ at launch, 200-500 later.
+- [ ] Free online tools need no sign-up; Free limits apply; ads shown.
+- [ ] Structured data (SoftwareApplication, FAQ, HowTo) on tool pages; sitemap includes every tool page.
+- [ ] Guides section (blog-style help articles), one or two a week.
+- [ ] Google Search Console from day one. **(integration)**
+- [ ] Free directory listings: AlternativeTo, Product Hunt, Softpedia, FileHippo, Uptodown, MajorGeeks. **(manual, after launch)**
+
+### Later (from the plan's roadmap)
+- [ ] Developer API (year 2+).
+- [ ] Mobile apps (year 2+).
+- [ ] Apple Developer account (~$99/year) for the signed Mac app.
+
+---
+
 ## Phase 9: Screenshot & quick capture (background mode)
 
 9a (done): tray, autostart, shortcuts, overlay, save/clipboard/preview, OCR text, Screenshot page.
