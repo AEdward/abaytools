@@ -29,7 +29,7 @@ Decided: every plan includes all 7 tools, the apps and the website; no paying pe
 | OCR pages per run | 10 | 100 | Unlimited | Unlimited |
 | Parallel jobs | 1 | 2 | 4 | 4 |
 | Hardware speed-up | No | Yes | Yes | Yes |
-| Website ads | Yes | No | No | No |
+| Ads (website tool pages only) | Yes | No | No | No |
 | Computers | - | 2 | 3 | 3 |
 | AI features | No | No | Yes | Yes |
 | Priority support | No | No | Yes | Yes |
@@ -44,10 +44,16 @@ Decided: every plan includes all 7 tools, the apps and the website; no paying pe
 - [ ] Currency: show USD on our pages and let the provider's checkout localise; remove our exchange-rate code if Lemon Squeezy is chosen. **(decide with payments)**
 - [ ] **Teams** (later, months 6-12): $49 per seat per year, minimum 3 seats; one admin manages seats.
 
-### Ads on the website
-- [ ] Ad-slot component in the agreed places: below the tool (never over the upload button), on the "converting…" and download screens, sidebar on desktop, between paragraphs in guides. No pop-ups, no fake download buttons.
-- [ ] No ads for signed-in Basic / Pro / Lifetime users.
-- [ ] Apply to Google AdSense after launch (needs real content, privacy, about and contact pages); later Ezoic, then Mediavine/Raptive. **(integration)**
+### Ads (final plan, 2026-12-07)
+Ads are on the website only. The desktop apps stay completely ad-free: no ads and no ad panel. Free app users see the normal limits and an "Upgrade" button.
+- [ ] Ads only on **website tool pages**, at most 3 fixed slots per page:
+  1. side panel (desktop screens only),
+  2. banner below the tool,
+  3. box on the "Converting…" / "Your file is ready" screen.
+- [ ] **No ads** on the homepage, pricing, checkout, account, legal or guide-index pages.
+- [ ] **Auto ads off**: no pop-ups, no full-screen ads, nothing opens on click; never over the upload/download buttons; no fake download buttons; pages stay fast (lazy-load slots, reserve their space so nothing jumps).
+- [ ] No ads for signed-in **Basic, Pro or Lifetime** users (slot component renders nothing).
+- [ ] Apply to Google AdSense after launch (needs real content + privacy, about and contact pages); later Ezoic, then Mediavine/Raptive. **(integration)**
 - [ ] About page (AdSense asks for it).
 
 ### Online tools and Google growth
