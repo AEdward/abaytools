@@ -192,8 +192,8 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 ### Bigger features
 - [ ] **Automatic subtitles** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.
 - [ ] Remove image background (small AI model, about 40 MB).
-- [ ] PDF form filling and simple text edits.
-- [ ] Webcam overlay and text/title cards in the recorder (spec "later").
+- [x] PDF form filling and simple text edits (2026-12-07).
+- [x] Webcam overlay and text/title cards in the recorder (2026-12-07).
 
 ### Not planned
 - YouTube/TikTok downloaders (legal risk, break often).
