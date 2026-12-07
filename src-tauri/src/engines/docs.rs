@@ -83,7 +83,7 @@ pub fn pandoc_reader(ext: &str) -> Option<&'static str> {
 const OFFICE_INPUTS: &[&str] = &["doc", "docx", "odt", "rtf", "txt", "html", "htm", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
 
 
-pub const NEEDS_LIBREOFFICE: &str = "PDF output needs LibreOffice, which is not installed. Install it free from libreoffice.org, or set its location in Settings.";
+pub const NEEDS_LIBREOFFICE: &str = "Excel, PowerPoint and .doc files need LibreOffice to become PDFs. Install it with one click on the Document Converter page, or set its location in Settings.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -91,6 +91,9 @@ pub enum Route {
     Office,
     /// Markdown/EPUB -> DOCX with Pandoc, then DOCX -> PDF with LibreOffice.
     PandocThenOffice { from: &'static str },
+    /// No LibreOffice: Pandoc lays the document out with the bundled Typst engine. Fine for
+    /// ordinary documents; complex Word layouts may differ.
+    PandocTypst { from: &'static str },
 }
 
 pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResult<Route> {
@@ -101,7 +104,10 @@ pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResul
     }
     if out == DocFormat::Pdf {
         if !has_libreoffice {
-            return Err(AppError::Unsupported(NEEDS_LIBREOFFICE.into()));
+            // Word, ODT, RTF, Markdown, HTML, EPUB, TXT still work without LibreOffice.
+            return pandoc_reader(&ext)
+                .map(|from| Route::PandocTypst { from })
+                .ok_or_else(|| AppError::Unsupported(NEEDS_LIBREOFFICE.into()));
         }
         if OFFICE_INPUTS.contains(&ext.as_str()) {
             return Ok(Route::Office);
@@ -129,6 +135,24 @@ pub fn pandoc_args(input: &Path, output: &Path, from: &str, to: DocFormat) -> Ve
     }
     a.extend(["-o".into(), output.to_string_lossy().into_owned(), input.to_string_lossy().into_owned()]);
     a
+}
+
+/// Step 1 without LibreOffice: Pandoc writes a Typst document, pulling images out next to it.
+/// (Pandoc's own --pdf-engine needs the program to be named exactly "typst"; ours is not.)
+pub fn pandoc_typst_args(input: &Path, typ: &Path, media: &Path, from: &str) -> Vec<String> {
+    let mut a: Vec<String> = vec!["-f".into(), from.into(), "-t".into(), "typst".into(), "--standalone".into()];
+    a.push(format!("--extract-media={}", media.to_string_lossy()));
+    a.extend(["-V".into(), "papersize=a4".into()]);
+    if let Some(dir) = input.parent() {
+        a.push(format!("--resource-path={}", dir.to_string_lossy()));
+    }
+    a.extend(["-o".into(), typ.to_string_lossy().into_owned(), input.to_string_lossy().into_owned()]);
+    a
+}
+
+/// Step 2: Typst lays the document out as a PDF. `root` limits what the document may read.
+pub fn typst_args(typ: &Path, pdf: &Path, root: &Path) -> Vec<String> {
+    vec!["compile".into(), "--root".into(), root.to_string_lossy().into_owned(), typ.to_string_lossy().into_owned(), pdf.to_string_lossy().into_owned()]
 }
 
 /// `file:///C:/Users/me/x%20y`: LibreOffice wants its profile location as a URL.
@@ -235,6 +259,17 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progres
         Route::Office => {
             let work = WorkDir::new()?;
             office_to_pdf(soffice.as_deref().expect("route checked"), input, tmp.path(), &work).await?;
+        }
+        Route::PandocTypst { from } => {
+            // Pandoc picks PDF output from the ".pdf" name, so it writes into a work folder first.
+            let work = WorkDir::new()?;
+            let (typ, pdf) = (work.path().join("doc.typ"), work.path().join("doc.pdf"));
+            let cmd = sidecar::command("pandoc", &pandoc_typst_args(input, &typ, &work.path().join("media"), from))?;
+            sidecar::run_with_timeout(cmd, "Pandoc", ENGINE_TIMEOUT).await?;
+            progress(0.5);
+            let cmd = sidecar::command("typst", &typst_args(&typ, &pdf, work.path()))?;
+            sidecar::run_with_timeout(cmd, "Typst", ENGINE_TIMEOUT).await?;
+            fs::copy(&pdf, tmp.path())?;
         }
         Route::PandocThenOffice { from } => {
             let work = WorkDir::new()?;

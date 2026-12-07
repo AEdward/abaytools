@@ -134,6 +134,7 @@ export const api = {
   probeMedia: (path: string) => invoke<MediaInfo>("probe_media", { path }),
   detectLibreoffice: (custom: string | null) =>
     invoke<string | null>("detect_libreoffice", { custom }),
+  installLibreoffice: () => invoke<string | null>("install_libreoffice"),
   pickSoffice: async (): Promise<string | null> => {
     const r = await open({ directory: false, multiple: false });
     return typeof r === "string" ? r : null;

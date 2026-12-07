@@ -3,7 +3,8 @@ import { docsBlocker, isSofficePath } from "./options";
 
 describe("docsBlocker", () => {
   it("needs LibreOffice for PDF", () => {
-    expect(docsBlocker(["a.docx"], "pdf", false)).toBe("docs.loMissing");
+    expect(docsBlocker(["a.docx"], "pdf", false)).toBeNull(); // built-in engine
+    expect(docsBlocker(["a.docx", "b.pptx"], "pdf", false)).toBe("docs.needsLo");
     expect(docsBlocker(["a.docx"], "pdf", true)).toBeNull();
   });
   it("Office-only inputs must go to PDF", () => {

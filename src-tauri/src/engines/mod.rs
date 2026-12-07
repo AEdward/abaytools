@@ -3,6 +3,7 @@ pub mod compress;
 pub mod docs;
 pub mod ffmpeg;
 pub mod image;
+pub mod lo_install;
 pub mod ocr;
 pub mod pdf;
 pub mod pdf_stamp;

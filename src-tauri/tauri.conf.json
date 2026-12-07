@@ -42,7 +42,8 @@
     "externalBin": [
       "binaries/ffmpeg",
       "binaries/ffprobe",
-      "binaries/pandoc"
+      "binaries/pandoc",
+      "binaries/typst"
     ],
     "resources": {
       "binaries/qpdf/": "qpdf/",

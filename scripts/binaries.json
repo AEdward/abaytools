@@ -146,6 +146,33 @@
       "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/amh.traineddata",
       "sha256": "e29d8041115f924c8fb0ad11c42034fa0f5d76cd974903b56816e06e73767974",
       "dest": "tesseract/tessdata/amh.traineddata"
+    },
+    {
+      "id": "typst-0.15.1-win64",
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-pc-windows-msvc.zip",
+      "sha256": "19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736",
+      "files": {
+        "typst": "typst.exe"
+      }
+    },
+    {
+      "id": "typst-0.15.1-macos-x64",
+      "triple": "x86_64-apple-darwin",
+      "url": "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-apple-darwin.tar.xz",
+      "sha256": "7f9fdd9584866245de9a79e0add8f9236fae6f40a8a45e2c4771ccc14db4e0fa",
+      "files": {
+        "typst": "typst"
+      }
+    },
+    {
+      "id": "typst-0.15.1-macos-arm64",
+      "triple": "aarch64-apple-darwin",
+      "url": "https://github.com/typst/typst/releases/download/v0.15.1/typst-aarch64-apple-darwin.tar.xz",
+      "sha256": "48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a",
+      "files": {
+        "typst": "typst"
+      }
     }
   ],
   "tools": {

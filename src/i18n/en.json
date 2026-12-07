@@ -213,13 +213,20 @@
       "pdf": "PDF"
     },
     "loFound": "LibreOffice found: PDF output and Excel/PowerPoint files are available.",
-    "loMissing": "LibreOffice is not installed. PDF output and Excel/PowerPoint files need it.",
+    "loMissing": "LibreOffice is not installed. Word and other documents still become PDFs with the built-in engine (complex layouts may look different); Excel and PowerPoint need LibreOffice.",
     "loGet": "Get LibreOffice (free)",
     "loChoose": "Choose soffice…",
     "loReset": "Use automatic",
     "loInvalid": "Pick the soffice program from your LibreOffice folder.",
     "officeOnlyPdf": "Excel, PowerPoint and .doc files can only be converted to PDF.",
-    "sameFormat": "Files already in the chosen format will be skipped with an error."
+    "sameFormat": "Files already in the chosen format will be skipped with an error.",
+    "loInstall": "Install LibreOffice for me (free, about 350 MB)",
+    "loInstallWhy": "Best-quality PDFs, and Excel and PowerPoint files. Downloaded from libreoffice.org and checked before installing.",
+    "loDownloading": "Downloading LibreOffice… {done} of {total}",
+    "loVerifying": "Checking the download…",
+    "loInstalling": "Installing… Windows may ask for permission.",
+    "loInstalled": "LibreOffice is installed.",
+    "needsLo": "Excel, PowerPoint and old .doc files need LibreOffice to become PDFs. Install it with the button above."
   },
   "pdf": {
     "choose": "What do you want to do?",

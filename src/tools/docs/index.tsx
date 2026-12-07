@@ -12,7 +12,7 @@ export default function DocsTool() {
   const [format, setFormat] = useState<DocFormat>("pdf");
   const [files, setFiles] = useState<string[]>([]);
   const custom = useSettings((s) => s.libreofficePath);
-  const found = useLibreoffice(custom);
+  const [found, recheck] = useLibreoffice(custom);
   const blocker = docsBlocker(files, format, !!found);
 
   return (
@@ -39,8 +39,8 @@ export default function DocsTool() {
               ))}
             </select>
           </label>
-          <LibreofficeStatus found={found} />
-          {blocker && blocker !== "docs.loMissing" && (
+          <LibreofficeStatus found={found} onInstalled={recheck} pdf={format === "pdf"} />
+          {blocker && (
             <p role="alert" className="text-sm text-red-600">
               {t(blocker)}
             </p>

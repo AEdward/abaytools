@@ -36,7 +36,7 @@ export default function SettingsPage({ onOpenLicense }: { onOpenLicense: () => v
   const theme = useSettings((s) => s.theme);
   const setTheme = useSettings((s) => s.setTheme);
   const loPath = useSettings((s) => s.libreofficePath);
-  const lo = useLibreoffice(loPath);
+  const [lo, recheckLo] = useLibreoffice(loPath);
   const info = useLicense((s) => s.info);
   const [prefs, setPrefs] = useState<AppPrefs | null>(null);
   const [version, setVersion] = useState("");
@@ -121,7 +121,7 @@ export default function SettingsPage({ onOpenLicense }: { onOpenLicense: () => v
       {hasDocs && (
         <Section title={t("settings.documents")}>
           <p className="text-muted-foreground">{t("settings.libreofficeHelp")}</p>
-          <LibreofficeStatus found={lo} />
+          <LibreofficeStatus found={lo} onInstalled={recheckLo} pdf />
         </Section>
       )}
 

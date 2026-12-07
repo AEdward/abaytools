@@ -17,7 +17,11 @@ fn routes() {
 fn route_errors_are_clear() {
     use DocFormat::*;
     let msg = |r: AppResult<Route>| r.unwrap_err().to_string();
-    assert!(msg(route("docx", Pdf, false)).contains("needs LibreOffice"));
+    // Without LibreOffice, documents still become PDFs through Pandoc + Typst; spreadsheets and slides cannot.
+    assert_eq!(route("docx", Pdf, false).unwrap(), Route::PandocTypst { from: "docx" });
+    assert_eq!(route("md", Pdf, false).unwrap(), Route::PandocTypst { from: "markdown" });
+    assert!(msg(route("xlsx", Pdf, false)).contains("need LibreOffice"));
+    assert!(msg(route("pptx", Pdf, false)).contains("need LibreOffice"));
     assert!(msg(route("xlsx", Docx, true)).contains("only be converted to PDF"));
     assert!(msg(route("docx", Docx, true)).contains("already DOCX"));
     assert!(msg(route("markdown", Md, true)).contains("already"));
@@ -118,4 +122,14 @@ mod real {
             }
         }
     }
+}
+
+#[test]
+fn pdf_without_libreoffice_uses_pandoc_then_typst() {
+    let a = pandoc_typst_args(Path::new("C:/d/report.docx"), Path::new("C:/w/doc.typ"), Path::new("C:/w/media"), "docx");
+    assert_eq!(&a[..5], ["-f", "docx", "-t", "typst", "--standalone"]);
+    assert!(a.contains(&"--extract-media=C:/w/media".to_string()));
+    assert!(a.windows(2).any(|w| w == ["-o", "C:/w/doc.typ"]));
+    assert_eq!(a.last().unwrap(), "C:/d/report.docx");
+    assert_eq!(typst_args(Path::new("C:/w/doc.typ"), Path::new("C:/w/doc.pdf"), Path::new("C:/w")), ["compile", "--root", "C:/w", "C:/w/doc.typ", "C:/w/doc.pdf"]);
 }

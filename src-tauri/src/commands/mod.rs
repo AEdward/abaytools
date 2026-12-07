@@ -112,6 +112,32 @@ pub fn detect_libreoffice(custom: Option<PathBuf>) -> Option<PathBuf> {
     docs::detect_libreoffice(custom.as_deref())
 }
 
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LoProgress {
+    phase: crate::engines::lo_install::Phase,
+    done: u64,
+    total: u64,
+}
+
+/// Document Converter: download, verify and install LibreOffice, then return where it is.
+/// Progress goes out as "libreoffice://progress" events.
+#[tauri::command]
+pub async fn install_libreoffice(app: tauri::AppHandle) -> AppResult<Option<PathBuf>> {
+    use tauri::Emitter;
+    let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    crate::engines::lo_install::install(&|phase, done, total| {
+        // At most ~10 events a second during the download.
+        let mut l = last.lock().unwrap();
+        if l.elapsed() >= std::time::Duration::from_millis(100) || done == total {
+            *l = std::time::Instant::now();
+            let _ = app.emit("libreoffice://progress", LoProgress { phase, done, total });
+        }
+    })
+    .await?;
+    Ok(docs::detect_libreoffice(None))
+}
+
 /// PDF page editor: a JPEG data URL per page (up to 500 pages), rendered off the UI thread.
 #[tauri::command]
 pub async fn pdf_thumbnails(path: PathBuf, width: u16) -> AppResult<Vec<String>> {

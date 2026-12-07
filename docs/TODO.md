@@ -34,34 +34,35 @@ Decided: every plan includes all 7 tools, the apps and the website; no paying pe
 | AI features | No | No | Yes | Yes |
 | Priority support | No | No | Yes | Yes |
 
-- [ ] **Desktop**: license gets a level (`tier`: basic / pro); Rust limits per level (Free / Basic / Pro); new Free numbers (10 files, 500 MB, 15 min, OCR 10); no watermark on compressed videos (recordings only); UI shows "Basic" / "Pro" / "Lifetime"; upgrade links to the pricing page.
-- [ ] **Website**: remove single-tool plans and upgrade credit; products Basic + Pro (monthly, yearly) + Lifetime; device limit per level (2 / 3); Basic → Pro upgrade with pro-rated credit.
-- [ ] **Website**: Lifetime counter and cap; stop selling when the cap is reached; existing keys keep working.
-- [ ] **Pricing page** as in the plan: headline "Free for everyday use. Pro when you need more."; Monthly / Yearly toggle (Yearly default, "Save" badge); cards Free · Basic · Pro (highlighted, "Most popular"); Lifetime banner; row with the 9 app logos; comparison table; FAQ (cancel anytime, Windows and Mac, files, refunds, offline); trust line.
-- [ ] **Automatic renewal** instead of manual: cancel anytime keeps access until the paid period ends; reminder emails become "renews on …" notices; "Manage subscription" link to the payment provider's portal.
-- [ ] **Refunds**: 14-day money-back (update refund page, terms, FAQ).
+- [x] **Desktop**: license gets a level (`tier`: basic / pro); Rust limits per level (Free / Basic / Pro); new Free numbers (10 files, 500 MB, 15 min, OCR 10); no watermark on compressed videos (recordings only); UI shows "Basic" / "Pro" / "Lifetime"; upgrade links to the pricing page.
+- [x] **Website**: remove single-tool plans and upgrade credit; products Basic + Pro (monthly, yearly) + Lifetime; device limit per level (2 / 3); Basic → Pro upgrade with pro-rated credit.
+- [x] **Website**: Lifetime counter and cap; stop selling when the cap is reached; existing keys keep working.
+- [x] **Pricing page** as in the plan: headline "Free for everyday use. Pro when you need more."; Monthly / Yearly toggle (Yearly default, "Save" badge); cards Free · Basic · Pro (highlighted, "Most popular"); Lifetime banner; row with the 9 app logos; comparison table; FAQ (cancel anytime, Windows and Mac, files, refunds, offline); trust line.
+- [x] **Automatic renewal** instead of manual: cancel anytime keeps access until the paid period ends; reminder emails become "renews on …" notices; "Manage subscription" link to the payment provider's portal.
+- [x] **Refunds**: 14-day money-back (update refund page, terms, FAQ).
 - [ ] **Payment provider**: Lemon Squeezy (or Paddle) as merchant of record, cards + PayPal, worldwide tax. Webhook `/webhooks/payments`: paid → create/extend license; renewal → move end date; cancellation → keep until period end; refund → revoke. **(integration)**
 - [ ] Currency: show USD on our pages and let the provider's checkout localise; remove our exchange-rate code if Lemon Squeezy is chosen. **(decide with payments)**
-- [ ] **Teams** (later, months 6-12): $49 per seat per year, minimum 3 seats; one admin manages seats.
+- [x] **Teams** (later, months 6-12): $49 per seat per year, minimum 3 seats; one admin manages seats.
 
 ### Ads (final plan, 2026-12-07)
 Ads are on the website only. The desktop apps stay completely ad-free: no ads and no ad panel. Free app users see the normal limits and an "Upgrade" button.
-- [ ] Ads only on **website tool pages**, at most 3 fixed slots per page:
+- [x] Ads only on **website tool pages**, at most 3 fixed slots per page:
   1. side panel (desktop screens only),
   2. banner below the tool,
   3. box on the "Converting…" / "Your file is ready" screen.
-- [ ] **No ads** on the homepage, pricing, checkout, account, legal or guide-index pages.
-- [ ] **Auto ads off**: no pop-ups, no full-screen ads, nothing opens on click; never over the upload/download buttons; no fake download buttons; pages stay fast (lazy-load slots, reserve their space so nothing jumps).
-- [ ] No ads for signed-in **Basic, Pro or Lifetime** users (slot component renders nothing).
+- [x] **No ads** on the homepage, pricing, checkout, account, legal or guide-index pages.
+- [x] **Auto ads off**: no pop-ups, no full-screen ads, nothing opens on click; never over the upload/download buttons; no fake download buttons; pages stay fast (lazy-load slots, reserve their space so nothing jumps).
+- [x] No ads for signed-in **Basic, Pro or Lifetime** users (slot component renders nothing).
 - [ ] Apply to Google AdSense after launch (needs real content + privacy, about and contact pages); later Ezoic, then Mediavine/Raptive. **(integration)**
-- [ ] About page (AdSense asks for it).
+- [x] About page (AdSense asks for it).
 
 ### Online tools and Google growth
-- [ ] Online tools on the website that run in the browser (WebAssembly), files never uploaded: start with image convert/resize, PDF merge/split/compress, MP4→MP3, video compress.
-- [ ] One working page per conversion and task (e.g. `/mp4-to-mp3`, `/compress-video-for-discord`), generated from templates; 100+ at launch, 200-500 later.
-- [ ] Free online tools need no sign-up; Free limits apply; ads shown.
-- [ ] Structured data (SoftwareApplication, FAQ, HowTo) on tool pages; sitemap includes every tool page.
-- [ ] Guides section (blog-style help articles), one or two a week.
+- [x] (157 pages, 2026-12-07) Online tools on the website that run in the browser (WebAssembly), files never uploaded: start with image convert/resize, PDF merge/split/compress, MP4→MP3, video compress.
+- [x] One working page per conversion and task (e.g. `/mp4-to-mp3`, `/compress-video-for-discord`), generated from templates; 100+ at launch, 200-500 later.
+- [x] Free online tools need no sign-up; Free limits apply; ads shown. **Online tools are for Free users; paying users are sent to the desktop app** (owner, 2026-12-07).
+- [x] Word / Excel / PowerPoint → PDF pages point to the desktop app (no LibreOffice on the server).
+- [x] Structured data (SoftwareApplication, FAQ, HowTo) on tool pages; sitemap includes every tool page.
+- [x] Guides section (blog-style help articles), one or two a week.
 - [ ] Google Search Console from day one. **(integration)**
 - [ ] Free directory listings: AlternativeTo, Product Hunt, Softpedia, FileHippo, Uptodown, MajorGeeks. **(manual, after launch)**
 
@@ -172,6 +173,10 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 
 ---
 
+## Document Converter without LibreOffice (2026-12-07)
+- [x] A: one-click "Install LibreOffice for me" (official installer from download.documentfoundation.org, SHA-256 + Document Foundation signature checked, progress shown).
+- [x] C: Word / ODT / RTF / Markdown / HTML / EPUB / TXT → PDF without LibreOffice via Pandoc + bundled Typst; Excel / PowerPoint / .doc still need LibreOffice.
+
 ## Feature ideas (after the above)
 
 ### Cheap wins (the engines already exist)
@@ -211,11 +216,11 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 **Repo: AEdward/abaytools-web (Laravel 12).** Done 2026-12-05: mockup of every page, USD prices + currency switcher, single tools + bundle, accounts, account pages, checkout (test payments), license API. Decisions in that repo's `docs/DECISIONS.md`.
 
 ### Public pages
-- [ ] Home: what Abay All-in-One Tools does, screenshots/video, "Download free" + "See pricing".
-- [ ] One page per tool (Video, Image, Docs, PDF, Compressor, Recorder, Screenshot), good for Google search.
-- [ ] Pricing: one subscription for every tool, 1 / 3 / 6 / 12 months; free version limits explained.
-- [ ] Download page: Windows installer (macOS when ready), version, system requirements, changelog.
-- [ ] FAQ, contact/support, privacy policy ("your files never leave your PC"), terms, refund policy.
+- [x] Home: what Abay All-in-One Tools does, screenshots/video, "Download free" + "See pricing".
+- [x] One page per tool (Video, Image, Docs, PDF, Compressor, Recorder, Screenshot), good for Google search.
+- [~] (replaced by the 2026-12-07 pricing plan) Pricing: one subscription for every tool, 1 / 3 / 6 / 12 months; free version limits explained.
+- [x] Download page: Windows installer (macOS when ready), version, system requirements, changelog.
+- [x] FAQ, contact/support, privacy policy ("your files never leave your PC"), terms, refund policy.
 
 ### Account
 - [x] Sign up / log in (email + password; phone/OTP optional).
@@ -224,33 +229,33 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] Invoices/receipts.
 
 ### Payments
-- [ ] Ethiopian payments: Telebirr and/or Chapa **(decide)**; card later if needed.
-- [ ] Buy and renew for 1/3/6/12 months; renewal extends the same key (the app picks it up automatically).
-- [ ] Payment webhook → create/extend subscription → email the license key.
-- [ ] Reminder emails before the subscription ends.
+- [~] (replaced by the 2026-12-07 pricing plan) Ethiopian payments: Telebirr and/or Chapa **(decide)**; card later if needed.
+- [~] (replaced by the 2026-12-07 pricing plan) Buy and renew for 1/3/6/12 months; renewal extends the same key (the app picks it up automatically).
+- [x] Payment webhook → create/extend subscription → email the license key.
+- [x] Reminder emails before the subscription ends.
 
 ### License server (real version of `mock-license-server/`)
 - [x] Same API as the mock: `POST /api/activate`, `/api/validate`, `/api/deactivate`, same JSON and error codes (spec §7).
-- [ ] Ed25519 signing with the production private key (kept secret on the server); the public key goes into release builds via `ABAY_LICENSE_PUBLIC_KEY`.
-- [ ] License JSON: `app: "allinone"`, `plan: 1m|3m|6m|1y`, `products: ["*"]`, `expires_at`, `device_id`, `issued_at`, `validate_after` (+7 days).
+- [x] Ed25519 signing (code done; **create the production key at deploy:** `php artisan abay:license-keygen`) with the production private key (kept secret on the server); the public key goes into release builds via `ABAY_LICENSE_PUBLIC_KEY`.
+- [x] License JSON: `app: "allinone"`, `plan: 1m|3m|6m|1y`, `products: ["*"]`, `expires_at`, `device_id`, `issued_at`, `validate_after` (+7 days).
 - [x] 2 devices per subscription; revoke (refunds/abuse).
-- [ ] Rate limiting, HTTPS only, logs without personal file data.
+- [x] Rate limiting, HTTPS only, logs without personal file data.
 
 ### Activation: key AND account sign-in (both)
 - [x] App: "Sign in" tab (email + password) and "License key" tab in the License dialog. *(built, works with the mock server)*
-- [ ] Server: `POST /api/login` {email, password, device_id, device_name, app_version, flavor}: finds the account's active subscription, applies the device limit, returns the same signed license as activate. Errors: `invalid_credentials` (401), `no_subscription` (404), plus the activate errors.
+- [x] Server: `POST /api/login` {email, password, device_id, device_name, app_version, flavor}: finds the account's active subscription, applies the device limit, returns the same signed license as activate. Errors: `invalid_credentials` (401), `no_subscription` (404), plus the activate errors.
 - [x] Every subscription has exactly one license key (shown in the account, emailed after payment).
 - [x] "Forgot password" page at `/forgot-password` (the app links to it).
 - [x] Login rate limiting / lockout against password guessing.
 
 ### Renewal
 - [x] Renewal rule: renew **before** the end, so the new time is added on top of the current end date (no days lost); renew **after** the end, so the new period starts from the payment date.
-- [ ] Any length can be chosen when renewing (e.g. 1 month, then 1 year).
+- [x] Any length can be chosen when renewing (e.g. 1 month, then 1 year).
 - [x] Renewal keeps the **same key**; the app picks it up at startup or via "Check my subscription".
 - [x] `/api/validate` on an ended, not-renewed key answers `expired` (the app keeps showing "ended" and keeps the key for later).
-- [ ] Reminder emails 7 days, 3 days and 1 day before the end and on the end day, each with a Renew link.
-- [ ] Manual renewal (Telebirr/Chapa have no reliable automatic monthly charging); automatic renewal only if card payments are added later.
-- [ ] Longer plans cheaper per month (e.g. 3 months = pay 2.5, 1 year = pay 9-10). **(decide prices)**
+- [x] Reminder emails 7 days, 3 days and 1 day before the end and on the end day, each with a Renew link.
+- [~] (replaced by the 2026-12-07 pricing plan) Manual renewal (Telebirr/Chapa have no reliable automatic monthly charging); automatic renewal only if card payments are added later.
+- [~] (replaced by the 2026-12-07 pricing plan) Longer plans cheaper per month (e.g. 3 months = pay 2.5, 1 year = pay 9-10). **(decide prices)**
 - [x] App: "Check my subscription" button, "subscription ended" state in the dialog + banner with Renew, 7-day reminder. *(built)*
 
 ### Multiple products (future apps)
@@ -260,7 +265,7 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] **Later, once there are 2+ products:** a bundle subscription that unlocks every product, cheaper than buying them separately.
 
 ### Admin
-- [ ] Customers, subscriptions, payments, licenses, devices; manual extend/revoke; simple sales stats.
+- [x] Customers, subscriptions, payments, licenses, devices; manual extend/revoke; simple sales stats.
 
 ### Downloads & updates
 - [ ] Host installers (and the auto-updater's `latest.json` + signatures) on the website or a storage bucket.
@@ -269,15 +274,15 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] Stack: Laravel (as the spec says) or another.
 - [ ] Hosting: Yegara cPanel (like WaliaGifts/Creative Lab) or a VPS.
 - [x] Payments: card, crypto (USD), Telebirr + Chapa (ETB). **(decide: which card and crypto providers)**
-- [ ] Prices: set in USD; single tool + bundle (samples $3.99/$35.99 and $7.99–$71.99). **(decide final numbers)**
+- [~] (replaced by the 2026-12-07 pricing plan) Prices: set in USD; single tool + bundle (samples $3.99/$35.99 and $7.99–$71.99). **(decide final numbers)**
 - [x] Separate repository: `AEdward/abaytools-web`.
 
 ---
 
 ## Online version (last)
-- [ ] Browser tools on abaytools.com, mostly running in the browser (WebAssembly), so files are not uploaded and server cost stays near zero.
-- [ ] First PDF + image tools, then OCR, then light video; DOCX→PDF would need a server.
-- [ ] Free with limits; the same subscription removes the limits; every page promotes the desktop app.
+- [~] (replaced by the 2026-12-07 pricing plan) Browser tools on abaytools.com, mostly running in the browser (WebAssembly), so files are not uploaded and server cost stays near zero.
+- [~] (replaced by the 2026-12-07 pricing plan) First PDF + image tools, then OCR, then light video; DOCX→PDF would need a server.
+- [~] (replaced by the 2026-12-07 pricing plan) Free with limits; the same subscription removes the limits; every page promotes the desktop app.
 
 ## Mobile app (later, not planned yet)
 - Separate product (e.g. "Abay Scan & PDF"): camera scan → PDF, OCR from photos, image/PDF tools, video compress for Telegram. Android first; Flutter or React Native.

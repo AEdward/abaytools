@@ -14,10 +14,12 @@ export const DOC_INPUT_EXTS = ["docx", "doc", "odt", "md", "markdown", "html", "
 /** Inputs only LibreOffice reads, so they can only become PDFs. */
 export const OFFICE_ONLY_EXTS = ["doc", "xlsx", "xls", "ods", "pptx", "ppt", "odp"];
 
-/** True if the chosen settings cannot work: PDF without LibreOffice, or Office-only files to a non-PDF. */
+/** These need LibreOffice for PDF; other documents use the built-in engine when it is missing. */
+export const NEEDS_LO_EXTS = ["doc", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
+
 export function docsBlocker(files: string[], format: DocFormat, hasLibreoffice: boolean): string | null {
-  if (format === "pdf" && !hasLibreoffice) return "docs.loMissing";
   const ext = (p: string) => p.split(".").pop()?.toLowerCase() ?? "";
+  if (format === "pdf" && !hasLibreoffice && files.some((f) => NEEDS_LO_EXTS.includes(ext(f)))) return "docs.needsLo";
   if (format !== "pdf" && files.some((f) => OFFICE_ONLY_EXTS.includes(ext(f)))) return "docs.officeOnlyPdf";
   return null;
 }

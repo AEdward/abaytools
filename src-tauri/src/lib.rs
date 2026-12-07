@@ -80,6 +80,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::enqueue_jobs,
+            commands::install_libreoffice,
             commands::cancel_job,
             commands::cancel_all,
             commands::list_jobs,

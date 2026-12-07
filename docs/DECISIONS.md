@@ -326,3 +326,8 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - The free watermark is on recordings only; compressed videos are no longer watermarked.
 - Limit errors say "Plan limit: your plan …" (not "free version"), and the UI tells Free from paid by the watermark flag, since Basic also has file limits.
 - The header badge shows Basic, Pro or Lifetime. The mock server has TEST-BASIC and TEST-LIFETIME keys.
+
+## Document Converter without LibreOffice (2026-12-07)
+- **A: one-click install.** "Install LibreOffice for me" finds the newest stable version in the official listing (download.documentfoundation.org), downloads the 64-bit MSI with progress, checks it against the official `.sha256` **and** that Windows reports a valid Authenticode signature from "The Document Foundation" (the path reaches PowerShell through an environment variable, never inside the script), then runs `msiexec /i … /passive /norestart` (Windows asks for permission). Cancelled = no error; another install running = clear message.
+- **C: built-in fallback.** Without LibreOffice, Word / ODT / RTF / Markdown / HTML / EPUB / TXT still become PDFs: Pandoc writes a Typst document (images extracted into the work folder), then the bundled **Typst 0.15.1** (Apache-2.0, ~50 MB, pinned by SHA-256) makes the PDF with `--root` limited to the work folder. Pandoc's own `--pdf-engine` was not usable because it insists the program is named exactly "typst". Amharic renders via the system fonts. Excel, PowerPoint and old .doc still need LibreOffice; the UI blocks only those.
+- Typst ships in the full app and in Abay Document Converter.
