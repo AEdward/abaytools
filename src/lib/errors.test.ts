@@ -10,7 +10,7 @@ describe("friendlyError", () => {
   });
   it("keeps our own short messages, without the technical prefix", () => {
     expect(friendlyError("Invalid options: delay must be 0, 3, 5 or 10 seconds")).toBe("delay must be 0, 3, 5 or 10 seconds");
-    expect(friendlyError("Free version limit: up to 3 files at a time")).toBe("up to 3 files at a time");
+    expect(friendlyError("Plan limit: up to 10 files at a time")).toBe("up to 10 files at a time");
   });
   it("hides long engine logs behind a generic sentence", () => {
     const log = "ffmpeg exited with 1\n[h264 @ 0x1] error while decoding\n...";

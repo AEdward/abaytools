@@ -37,6 +37,22 @@ pub struct LicenseData {
     pub issued_at: DateTime<Utc>,
     /// After this, the app re-checks with the server (in the background).
     pub validate_after: Option<DateTime<Utc>>,
+    /// Plan level: "basic" or "pro". Missing (older keys) = pro. Lifetime keys are pro with no end date.
+    #[serde(default)]
+    pub tier: Option<String>,
+}
+
+/// Paid plan levels (Free is "no license").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tier {
+    Basic,
+    Pro,
+}
+
+impl LicenseData {
+    pub fn tier(&self) -> Tier {
+        if self.tier.as_deref() == Some("basic") { Tier::Basic } else { Tier::Pro }
+    }
 }
 
 /// This app's id in licenses. abaytools.com sells several products; a key for another one
@@ -116,23 +132,45 @@ pub struct Limits {
     /// Full annotate tools (blur/pixelate, pen, highlighter, steps...). Free gets arrow, box, text.
     /// Enforced in the UI only: the editor's output is just a picture.
     pub annotate_full: bool,
+    /// AI features (automatic subtitles, background removal): Pro and Lifetime.
+    pub ai: bool,
 }
 
 impl Limits {
+    /// Free: generous everyday limits (pricing plan, 2026-12-07).
     pub fn free() -> Self {
         Self {
-            max_files: Some(3),
-            max_input_bytes: Some(200 * 1024 * 1024),
+            max_files: Some(10),
+            max_input_bytes: Some(500 * 1024 * 1024),
             max_parallel: 1,
-            recorder_secs: Some(5 * 60),
+            recorder_secs: Some(15 * 60),
             watermark: true,
-            ocr_pages: Some(3),
+            ocr_pages: Some(10),
             hardware_encoding: false,
             capture_ocr: false,
             annotate_full: false,
+            ai: false,
         }
     }
 
+    /// Basic: bigger limits, no watermark, graphics-card speed-up.
+    pub fn basic() -> Self {
+        let cpus = std::thread::available_parallelism().map_or(2, |n| n.get());
+        Self {
+            max_files: Some(50),
+            max_input_bytes: Some(2 * 1024 * 1024 * 1024),
+            max_parallel: (cpus / 2).clamp(1, 2),
+            recorder_secs: Some(60 * 60),
+            watermark: false,
+            ocr_pages: Some(100),
+            hardware_encoding: true,
+            capture_ocr: true,
+            annotate_full: true,
+            ai: false,
+        }
+    }
+
+    /// Pro and Lifetime: no limits, AI features.
     pub fn paid() -> Self {
         let cpus = std::thread::available_parallelism().map_or(2, |n| n.get());
         Self {
@@ -145,6 +183,14 @@ impl Limits {
             hardware_encoding: true,
             capture_ocr: true,
             annotate_full: true,
+            ai: true,
+        }
+    }
+
+    pub fn for_tier(t: Tier) -> Self {
+        match t {
+            Tier::Basic => Self::basic(),
+            Tier::Pro => Self::paid(),
         }
     }
 
@@ -153,12 +199,12 @@ impl Limits {
         if let Some(max) = self.max_files
             && sizes.len() > max
         {
-            return Err(AppError::Limit(format!("the free version converts up to {max} files at a time")));
+            return Err(AppError::Limit(format!("your plan converts up to {max} files at a time")));
         }
         if let Some(max) = self.max_input_bytes
             && sizes.iter().any(|s| *s > max)
         {
-            return Err(AppError::Limit(format!("the free version handles files up to {} MB", max / (1024 * 1024))));
+            return Err(AppError::Limit(format!("your plan handles files up to {} MB", max / (1024 * 1024))));
         }
         Ok(())
     }
@@ -179,6 +225,8 @@ pub struct LicenseManager {
 pub struct LicenseInfo {
     pub active: bool,
     pub plan: Option<String>,
+    /// "basic", "pro" or "lifetime" (pro without an end date); None for Free.
+    pub tier: Option<String>,
     pub products: Vec<String>,
     pub expires_at: Option<DateTime<Utc>>,
     /// "ABAY-****-****-2M7P"
@@ -270,7 +318,10 @@ impl LicenseManager {
     }
 
     pub fn limits_for(&self, tool: ToolId, now: DateTime<Utc>) -> Limits {
-        if self.is_unlocked(tool, now) { Limits::paid() } else { Limits::free() }
+        match self.current.read().unwrap().as_ref() {
+            Some(d) if self.is_unlocked(tool, now) => Limits::for_tier(d.tier()),
+            _ => Limits::free(),
+        }
     }
 
     /// Parallel jobs for the whole queue: paid if any tool is unlocked.
@@ -284,6 +335,11 @@ impl LicenseManager {
         LicenseInfo {
             active,
             plan: d.as_ref().map(|d| d.plan.clone()),
+            tier: d.as_ref().filter(|_| active).map(|d| match (d.tier(), d.expires_at) {
+                (Tier::Basic, _) => "basic".into(),
+                (Tier::Pro, None) => "lifetime".into(),
+                (Tier::Pro, Some(_)) => "pro".into(),
+            }),
             products: d.as_ref().map(|d| d.products.clone()).unwrap_or_default(),
             expires_at: d.as_ref().and_then(|d| d.expires_at),
             key_hint: d.as_ref().map(|d| mask_key(&d.key)),

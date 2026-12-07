@@ -198,7 +198,8 @@ pub async fn estimate(input: &Path, o: &CompressOptions) -> AppResult<CompressPl
 }
 
 pub async fn compress(input: &Path, output_dir: &Path, o: &CompressOptions, limits: &Limits, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
-    let watermark = limits.watermark.then(|| ffmpeg::watermark_filter(ffmpeg::watermark_font().as_deref()));
+    // The free-version watermark is for recordings only (pricing plan 2026-12-07); compressed videos stay clean.
+    let watermark: Option<String> = None;
     let wm = watermark.as_deref();
     let info = video::probe(input).await?;
     let mut p = plan(&info, o)?;

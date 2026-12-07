@@ -77,7 +77,7 @@ export default function App() {
                 focusRing,
               )}
             >
-              {active ? t("app.active").replace("{name}", activeName) : t("app.free")}
+              {active ? t(`app.tiers.${info?.tier ?? "pro"}`).replace("{name}", activeName) : t("app.free")}
             </button>
             <NavLink
               to="/settings"

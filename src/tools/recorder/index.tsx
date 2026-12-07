@@ -1,3 +1,4 @@
+import { useLimits } from "@/license/store";
 import { useCallback, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { FilmIcon, Plus } from "lucide-react";
@@ -26,7 +27,8 @@ export default function RecorderTool() {
     setEditing(path);
     setNotice((n) => n ?? t("recorder.saved").replace("{name}", baseName(path)));
   }, []);
-  const onLimit = useCallback(() => setNotice(t("recorder.hitLimit")), []);
+  const recorderSecs = useLimits("recorder").recorderSecs;
+  const onLimit = useCallback(() => setNotice(t("recorder.hitLimit").replace("{n}", String(Math.round((recorderSecs ?? 900) / 60)))), [recorderSecs]);
 
   const openVideo = async () => {
     const [file] = await api.pickFiles();

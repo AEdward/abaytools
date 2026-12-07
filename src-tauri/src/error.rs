@@ -14,7 +14,7 @@ pub enum AppError {
     #[error("Unsupported or damaged file: {0}")]
     Unsupported(String),
     /// A free-version limit; the UI offers an upgrade.
-    #[error("Free version limit: {0}")]
+    #[error("Plan limit: {0}")]
     Limit(String),
     #[error("Cancelled")]
     Cancelled,

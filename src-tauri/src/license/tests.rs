@@ -80,13 +80,18 @@ fn products_unlock_only_their_tools() {
 #[test]
 fn free_limits_are_enforced() {
     let free = Limits::free();
-    assert!(free.check_batch(&[1, 2, 3]).is_ok());
-    let e = free.check_batch(&[1, 2, 3, 4]).unwrap_err();
-    assert!(matches!(e, AppError::Limit(_)) && e.to_string().contains("up to 3 files"), "{e}");
-    let e = free.check_batch(&[201 * 1024 * 1024]).unwrap_err();
-    assert!(e.to_string().contains("200 MB"), "{e}");
-    assert_eq!((free.max_parallel, free.ocr_pages, free.watermark, free.hardware_encoding), (1, Some(3), true, false));
-    assert!(!free.capture_ocr && !free.annotate_full && Limits::paid().capture_ocr && Limits::paid().annotate_full);
+    assert!(free.check_batch(&[1; 10]).is_ok());
+    let e = free.check_batch(&[1; 11]).unwrap_err();
+    assert!(matches!(e, AppError::Limit(_)) && e.to_string().contains("up to 10 files"), "{e}");
+    let e = free.check_batch(&[501 * 1024 * 1024]).unwrap_err();
+    assert!(e.to_string().contains("500 MB"), "{e}");
+    assert_eq!((free.max_parallel, free.ocr_pages, free.recorder_secs, free.watermark, free.hardware_encoding), (1, Some(10), Some(900), true, false));
+    assert!(!free.capture_ocr && !free.annotate_full && !free.ai && Limits::paid().capture_ocr && Limits::paid().annotate_full);
+    let basic = Limits::basic();
+    assert_eq!((basic.max_files, basic.recorder_secs, basic.ocr_pages, basic.watermark, basic.ai), (Some(50), Some(3600), Some(100), false, false));
+    assert!(basic.hardware_encoding && (1..=2).contains(&basic.max_parallel));
+    assert!(basic.check_batch(&[3 * 1024 * 1024 * 1024]).is_err(), "Basic stops at 2 GB");
+    assert!(Limits::paid().ai && Limits::for_tier(Tier::Basic) == basic);
     let paid = Limits::paid();
     assert!(paid.check_batch(&vec![u64::MAX; 500]).is_ok());
     assert!((1..=4).contains(&paid.max_parallel));
@@ -139,4 +144,14 @@ fn mock_server_signature_verifies_with_dev_key() {
     assert_eq!((d.app.as_str(), d.plan.as_str(), d.products.as_slice()), ("allinone", "3m", ["*".to_string()].as_slice()));
     assert!(ToolId::ALL.iter().all(|tool| unlocks(&d, *tool)), "one subscription unlocks every tool");
     assert_eq!(verify(&s, public_key::DEV_PUBLIC_KEY, "someone-else", t(NOW)), Err(LicenseError::WrongDevice));
+}
+
+#[test]
+fn tier_from_license() {
+    let mut d = verify(&license(r#"["*"]"#, Some("2027-11-30T00:00:00Z"), None), &pub_b64(), DEVICE, t(NOW)).unwrap();
+    assert_eq!(d.tier(), Tier::Pro, "older keys without a tier are Pro");
+    d.tier = Some("basic".into());
+    assert_eq!(d.tier(), Tier::Basic);
+    d.tier = Some("pro".into());
+    assert_eq!(d.tier(), Tier::Pro);
 }

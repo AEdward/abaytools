@@ -4,7 +4,12 @@
     "settings": "Settings",
     "toolsNav": "Tools",
     "getAllTools": "Get all tools: {name}",
-    "active": "{name} – active"
+    "active": "{name} – active",
+    "tiers": {
+      "basic": "Basic",
+      "pro": "Pro",
+      "lifetime": "Lifetime"
+    }
   },
   "placeholder": {
     "demo": "Preview: this tool runs a demo job that only shows progress. Real conversion comes in a later update."
@@ -440,7 +445,7 @@
     "saving": "Saving the recording…",
     "hotkeys": "Shortcuts: Ctrl+Shift+P pause or resume · Ctrl+Shift+S stop",
     "limitLeft": "{left} left in the free version",
-    "hitLimit": "The free version records up to 5 minutes, so the recording stopped there.",
+    "hitLimit": "Your plan records up to {n} minutes, so the recording stopped there. Upgrade for longer recordings.",
     "saved": "Saved: {name}",
     "openVideo": "Edit a video…",
     "newRecording": "New recording",

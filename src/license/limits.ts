@@ -12,11 +12,15 @@ export interface Limits {
   hardwareEncoding: boolean;
   captureOcr: boolean;
   annotateFull: boolean;
+  /** AI features (subtitles, background removal): Pro and Lifetime. */
+  ai: boolean;
 }
 
 export interface LicenseInfo {
   active: boolean;
   plan: string | null;
+  /** "basic" | "pro" | "lifetime"; null for Free. */
+  tier: "basic" | "pro" | "lifetime" | null;
   products: string[];
   expiresAt: string | null;
   keyHint: string | null;
@@ -28,21 +32,23 @@ export interface LicenseInfo {
 
 /** Same values as Rust `Limits::free()`: used before the backend answers and in tests. */
 export const FREE_LIMITS: Limits = {
-  maxFiles: 3,
-  maxInputBytes: 200 * 1024 * 1024,
+  maxFiles: 10,
+  maxInputBytes: 500 * 1024 * 1024,
   maxParallel: 1,
-  recorderSecs: 300,
+  recorderSecs: 900,
   watermark: true,
-  ocrPages: 3,
+  ocrPages: 10,
   hardwareEncoding: false,
   captureOcr: false,
   annotateFull: false,
+  ai: false,
 };
 
-export const isFree = (l: Limits) => l.maxFiles !== null;
+/** Only the Free version watermarks recordings, so this tells Free from Basic/Pro. */
+export const isFree = (l: Limits) => l.watermark;
 
-/** Backend errors for free-version limits start with this (Rust `AppError::Limit`). */
-export const LIMIT_PREFIX = "Free version limit:";
+/** Backend errors for plan limits start with this (Rust `AppError::Limit`). */
+export const LIMIT_PREFIX = "Plan limit:";
 export const isLimitError = (e: string) => e.startsWith(LIMIT_PREFIX);
 
 /** i18n key + values if the selected files are over the limits, else null. */

@@ -319,3 +319,10 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **Rename** pattern: `{name}` and `{n}` (zero-padded to the batch size); characters Windows forbids become `_`; the usual non-clashing names still apply.
 - **PDF stamp** (one backend op, three cards: Page numbers, Watermark, Sign) uses PDFium: Helvetica for Latin text, Ebrima (as a CID font) when the text needs it, so Amharic headers stay real, searchable text. The watermark is diagonal, grey, with the chosen opacity. The signature is an image at a preset spot; drag-to-place and drawn signatures are left for later.
 - **PDF image DPI**: PDFium re-samples images shown above the chosen DPI (with 20% leeway), the page content is regenerated, then qpdf recompresses as before. Text and vector content are untouched, unlike rasterising whole pages.
+
+## Plan levels in the app (2026-12-07)
+- Licenses may carry `tier` ("basic" / "pro"); missing = Pro, so older keys keep working. Lifetime = Pro with no end date.
+- Limits: Free 10 files / 500 MB / 15 min recordings / OCR 10 pages / 1 job / watermark on recordings; Basic 50 files / 2 GB / 60 min / OCR 100 / 2 jobs / no watermark / hardware speed-up; Pro unlimited, up to 4 jobs, AI features. Rust enforces them as before.
+- The free watermark is on recordings only; compressed videos are no longer watermarked.
+- Limit errors say "Plan limit: your plan …" (not "free version"), and the UI tells Free from paid by the watermark flag, since Basic also has file limits.
+- The header badge shows Basic, Pro or Lifetime. The mock server has TEST-BASIC and TEST-LIFETIME keys.

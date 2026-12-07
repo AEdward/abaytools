@@ -4,7 +4,9 @@
 //
 // One subscription unlocks every tool in Abay All-in-One Tools. Plans: 1, 3, 6, 12 months.
 // Test keys:
-//   TEST-1M / TEST-3M / TEST-6M / TEST-1Y   active subscriptions of that length
+//   TEST-1M / TEST-3M / TEST-6M / TEST-1Y   active Pro subscriptions of that length
+//   TEST-BASIC     active Basic subscription (1 year)
+//   TEST-LIFETIME  Pro with no end date
 //   TEST-SHORT     ends 2 minutes after activation (try "ended" + renew quickly)
 //   TEST-EXPIRED   refused: expired
 //   TEST-REVOKED   refused: revoked
@@ -33,6 +35,8 @@ const KEYS = {
   "TEST-3M": { plan: "3m", months: 3 },
   "TEST-6M": { plan: "6m", months: 6 },
   "TEST-1Y": { plan: "1y", months: 12 },
+  "TEST-BASIC": { plan: "1y", months: 12, tier: "basic" },
+  "TEST-LIFETIME": { plan: "lifetime", lifetime: true },
   "TEST-SHORT": { plan: "1m", minutes: 2 },
   "TEST-EXPIRED": { error: "expired" },
   "TEST-REVOKED": { error: "revoked" },
@@ -59,23 +63,24 @@ function renew(key, months) {
 function issue(key, deviceId) {
   const k = KEYS[key];
   const now = new Date();
-  if (!ends.has(key)) {
+  if (!ends.has(key) && !k.lifetime) {
     const first = new Date(now);
     if (k.minutes) first.setTime(now.getTime() + k.minutes * 60_000);
     else first.setUTCMonth(first.getUTCMonth() + k.months);
     ends.set(key, first);
   }
-  const expires = ends.get(key);
+  const expires = k.lifetime ? null : ends.get(key);
   // Key order and format are what gets signed; the app verifies these exact bytes.
   const license = JSON.stringify({
     app: APP,
     key,
     plan: k.plan,
     products: ["*"],
-    expires_at: expires.toISOString().replace(/\.\d{3}Z$/, "Z"),
+    expires_at: expires ? expires.toISOString().replace(/\.\d{3}Z$/, "Z") : null,
     device_id: deviceId,
     issued_at: now.toISOString().replace(/\.\d{3}Z$/, "Z"),
     validate_after: new Date(now.getTime() + VALIDATE_AFTER_SECS * 1000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+    tier: k.tier ?? "pro",
   });
   return { license, signature: sign(null, Buffer.from(license), privateKey).toString("base64") };
 }

@@ -3,7 +3,7 @@
 import { t } from "@/i18n";
 
 const RULES: Array<[RegExp, string]> = [
-  [/^Free version limit: /i, ""], // already a friendly sentence after the prefix
+  [/^Plan limit: /i, ""], // already a friendly sentence after the prefix
   [/^Cancelled$/i, "errors.cancelled"],
   [/File not found|cannot find the (file|path)|os error [23]\b/i, "errors.notFound"],
   [/No space left|not enough space|os error 112\b/i, "errors.diskFull"],
@@ -14,7 +14,7 @@ const RULES: Array<[RegExp, string]> = [
   [/(ffmpeg|ffprobe|pandoc|qpdf|tesseract|soffice)[^\n]*(not found|missing)/i, "errors.engineMissing"],
 ];
 
-const PREFIXES = /^(Invalid options|Free version limit): /i;
+const PREFIXES = /^(Invalid options|Plan limit): /i;
 
 /** One friendly sentence for an error (string, Error or anything thrown). */
 export function friendlyError(e: unknown): string {

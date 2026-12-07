@@ -118,7 +118,7 @@ async fn ocr(input: &Path, out_dir: &Path, langs: &[ocr::OcrLang], also_text: bo
     if let (true, Some(max)) = (is_pdf, max_pages) {
         let n = page_count(input).await?;
         if n > max {
-            return Err(AppError::Limit(format!("the free version reads up to {max} pages per run; this PDF has {n}")));
+            return Err(AppError::Limit(format!("your plan reads up to {max} pages per run; this PDF has {n}")));
         }
     }
     let images = if is_pdf {
