@@ -136,3 +136,42 @@ async fn burns_subtitles_with_a_tricky_path_and_trim() {
     assert!((info.duration.unwrap() - 2.0).abs() < 0.3, "{:?}", info.duration);
     assert!(no_temp_left(&out_dir));
 }
+
+/// Automatic subtitles from real speech (Windows' built-in voice), with the downloaded model:
+/// `ABAY_MODELS_DIR=<folder with ggml-base.bin> cargo test --features integration -- --ignored auto_subtitles`.
+#[cfg(windows)]
+#[tokio::test]
+#[ignore]
+async fn auto_subtitles_file_and_burn() {
+    let d = tempfile::tempdir().unwrap();
+    let wav = d.path().join("voice.wav");
+    let say = format!(
+        "Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile('{}'); $s.Speak('Hello and welcome. This video shows how to convert files quickly.'); $s.Dispose()",
+        wav.display()
+    );
+    assert!(std::process::Command::new("powershell.exe").args(["-NoProfile", "-Command", &say]).status().unwrap().success());
+    let clip = d.path().join("talk.mp4");
+    let args: Vec<String> = ["-hide_banner", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x240:r=25", "-i"]
+        .iter()
+        .map(|s| s.to_string())
+        .chain([wav.to_string_lossy().into_owned()])
+        .chain(["-c:v", "libopenh264", "-c:a", "aac", "-shortest"].iter().map(|s| s.to_string()))
+        .chain([clip.to_string_lossy().into_owned()])
+        .collect();
+    sidecar::run_capture("ffmpeg", &args).await.unwrap();
+
+    let auto = |mode: &str| opts(json!({ "format": "mp4", "autoSubtitles": { "model": "standard", "language": "en", "mode": mode } }));
+    let outs = convert(&clip, d.path(), &auto("file"), &Limits::paid(), &|_| {}).await.unwrap();
+    assert_eq!(outs, vec![d.path().join("talk.srt")]);
+    let srt = std::fs::read_to_string(&outs[0]).unwrap().to_lowercase();
+    assert!(srt.contains("00:00:00,") && srt.contains("convert files"), "{srt}");
+
+    let seen = Mutex::new(Vec::new());
+    let outs = convert(&clip, d.path(), &auto("burn"), &Limits::paid(), &|p| seen.lock().unwrap().push(p)).await.unwrap();
+    assert_eq!(outs.len(), 2, "video + .srt: {outs:?}");
+    assert!(outs[0].extension().unwrap() == "mp4" && outs[1].extension().unwrap() == "srt");
+    assert!(probe(&outs[0]).await.unwrap().video.is_some());
+    let seen = seen.into_inner().unwrap();
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]) && *seen.last().unwrap() == 1.0, "{seen:?}");
+    assert!(no_temp_left(d.path()));
+}

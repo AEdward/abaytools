@@ -1,6 +1,8 @@
 import { t } from "@/i18n";
 import { BatchExtras, extrasError } from "./BatchExtras";
 import { cn } from "@/lib/utils";
+import { AiModelGate } from "@/components/AiModel";
+import { useLimits } from "@/license/store";
 import { IMAGE_FORMATS, LOSSY, NO_ALPHA, PRESETS, activePreset, applyPreset, type Fit, type ImageOptions, type PresetId, type Resize } from "./presets";
 
 const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
@@ -65,6 +67,7 @@ export function imageOptionsValid(o: ImageOptions): boolean {
 
 export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; onChange: (o: ImageOptions) => void }) {
   const set = (patch: Partial<ImageOptions>) => onChange({ ...value, ...patch });
+  const ai = useLimits("image").ai;
   const preset = activePreset(value);
 
   return (
@@ -159,6 +162,14 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
               ? t("image.metadataKept")
               : t("image.metadataUnsupported")}
         </span>
+      </div>
+      <div className="flex flex-col gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={!!value.removeBackground} onChange={(e) => set({ removeBackground: e.target.checked })} className="accent-primary" />
+          {t("image.removeBg")}
+          <span className="text-xs text-muted-foreground">{NO_ALPHA.has(value.format) ? t("image.removeBgColour") : t("image.removeBgHint")}</span>
+        </label>
+        {value.removeBackground && <AiModelGate id="background" ai={ai} />}
       </div>
       <BatchExtras value={value} set={set} />
     </section>

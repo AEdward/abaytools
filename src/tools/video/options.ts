@@ -21,7 +21,24 @@ export interface VideoOptions {
   subtitles?: string;
   /** Even out the loudness. */
   normalize: boolean;
+  /** Subtitles made from the speech (Pro; needs the speech model). */
+  autoSubtitles?: AutoSubtitles;
 }
+
+export interface AutoSubtitles {
+  model: "standard" | "better";
+  /** "auto" or a language code ("en", "am", ...). */
+  language: string;
+  /** English subtitles whatever is spoken. */
+  translate: boolean;
+  /** "file": only the .srt; "burn": the video with subtitles drawn on, plus the .srt. */
+  mode: "file" | "burn";
+}
+
+export const DEFAULT_AUTO_SUBTITLES: AutoSubtitles = { model: "standard", language: "auto", translate: false, mode: "file" };
+
+/** Languages offered first; Whisper knows about 100. */
+export const SUBTITLE_LANGUAGES = ["auto", "en", "am", "ar", "fr", "es", "de", "pt", "it", "sw", "so", "ti", "om", "hi", "zh", "ja", "ru", "tr"];
 
 export const VIDEO_FORMATS: VideoFormat[] = ["mp4", "mkv", "mov", "webm", "avi", "gif"];
 export const AUDIO_FORMATS: AudioFormat[] = ["mp3", "m4a", "wav", "flac", "ogg", "opus"];
@@ -70,12 +87,17 @@ export function videoOptionsError(o: VideoOptions): string | null {
   if (start !== undefined && end !== undefined && end <= start) return "video.errors.trimOrder";
   if (o.fps !== undefined && !(o.fps >= 1 && o.fps <= 120)) return "video.errors.fps";
   if (o.quality.mode === "bitrate" && !(o.quality.kbps >= 100 && o.quality.kbps <= 100000)) return "video.errors.bitrate";
+  if (o.autoSubtitles?.mode === "burn" && o.subtitles) return "video.errors.twoSubtitles";
   return null;
 }
 
 /** What is actually sent: drops options that do not apply to the chosen format. */
 export function toBackend(o: VideoOptions): VideoOptions {
   // Trimming and subtitles do not apply when joining; subtitles need a picture.
-  const base = o.merge ? { ...o, trim: {}, subtitles: undefined } : o;
-  return isAudioFormat(base.format) ? { ...base, removeAudio: false, resolution: "keep", fps: undefined, subtitles: undefined } : base;
+  // Automatic subtitles are made one file at a time; drawn on only when there is a picture with sound.
+  const base = o.merge ? { ...o, trim: {}, subtitles: undefined, autoSubtitles: undefined } : o;
+  const auto = base.autoSubtitles;
+  const fileOnly = auto && (isAudioFormat(base.format) || base.removeAudio) ? { ...auto, mode: "file" as const } : auto;
+  const withAuto = { ...base, autoSubtitles: fileOnly };
+  return isAudioFormat(withAuto.format) ? { ...withAuto, removeAudio: false, resolution: "keep", fps: undefined, subtitles: undefined } : withAuto;
 }

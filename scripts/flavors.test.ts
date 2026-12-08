@@ -14,19 +14,25 @@ describe("build flavors", () => {
     for (const f of Object.keys(FLAVORS))
       for (const icon of flavorConfig(f, base).bundle.icon) expect(existsSync(`src-tauri/${icon}`), icon).toBe(true);
   });
+  it("video bundles whisper for automatic subtitles", () => {
+    const c = flavorConfig("video", base);
+    expect(c.bundle.resources["binaries/whisper/"]).toBe("whisper/");
+    expect(c.bundle.resources["binaries/qpdf/"]).toBeNull();
+  });
+
   it("pdf bundles qpdf, pdfium and tesseract but no ffmpeg", () => {
     const c = flavorConfig("pdf", base);
     expect(c.productName).toBe("Abay PDF Toolkit");
     expect(c.identifier).toBe("com.abaytools.pdf");
     expect(c.bundle.externalBin).toEqual([]);
-    expect(c.bundle.resources).toEqual({ "binaries/qpdf/": "qpdf/", "binaries/pdfium/": "pdfium/", "binaries/tesseract/": "tesseract/" });
+    expect(c.bundle.resources).toEqual({ "binaries/qpdf/": "qpdf/", "binaries/pdfium/": "pdfium/", "binaries/tesseract/": "tesseract/", "binaries/whisper/": null });
     expect(c.app.windows[0]).toMatchObject({ label: "main", title: "Abay PDF Toolkit", visible: false });
     expect(c.plugins.updater.endpoints).toEqual(["https://abaytools.com/downloads/pdf-toolkit/latest.json"]);
   });
   it("compress bundles only ffmpeg + ffprobe and removes every engine folder", () => {
     const c = flavorConfig("compress", base);
     expect(c.bundle.externalBin).toEqual(["binaries/ffmpeg", "binaries/ffprobe"]);
-    expect(Object.values(c.bundle.resources)).toEqual([null, null, null]);
+    expect(Object.values(c.bundle.resources)).toEqual([null, null, null, null]);
     expect(c.mainBinaryName).toBe("abay-video-compressor");
     expect(c.bundle.icon).toContain("icons/flavors/compress/icon.ico");
   });

@@ -3,13 +3,13 @@
 
 /** Engines that are single-file sidecars (`externalBin`) vs. folders with their own libraries. */
 const SIDECARS = ["ffmpeg", "ffprobe", "pandoc", "typst"];
-const FOLDERS = ["qpdf", "pdfium", "tesseract"];
+const FOLDERS = ["qpdf", "pdfium", "tesseract", "whisper"];
 
 /** Each app's icon set, made from assets/brand/png/icons-1024 with `tauri icon`. */
 const ICON_FILES = ["32x32.png", "128x128.png", "128x128@2x.png", "icon.icns", "icon.ico"];
 
 export const FLAVORS = {
-  video: { name: "Abay Video Converter", slug: "video-converter", engines: ["ffmpeg", "ffprobe"] },
+  video: { name: "Abay Video Converter", slug: "video-converter", engines: ["ffmpeg", "ffprobe", "whisper"] }, // whisper: subtitles
   image: { name: "Abay Image Converter", slug: "image-converter", engines: ["ffmpeg"] }, // ffmpeg: HEIC input
   docs: { name: "Abay Document Converter", slug: "document-converter", engines: ["pandoc", "typst"] },
   pdf: { name: "Abay PDF Toolkit", slug: "pdf-toolkit", engines: ["qpdf", "pdfium", "tesseract"] },

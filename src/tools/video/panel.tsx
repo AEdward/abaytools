@@ -2,6 +2,8 @@ import { api } from "@/lib/tauri";
 import { useState } from "react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { AiModelGate } from "@/components/AiModel";
+import { useLimits } from "@/license/store";
 import {
   AUDIO_FORMATS,
   AUDIO_KBPS,
@@ -11,6 +13,9 @@ import {
   parseTime,
   usesAudioBitrate,
   videoOptionsError,
+  DEFAULT_AUTO_SUBTITLES,
+  SUBTITLE_LANGUAGES,
+  type AutoSubtitles,
   type Level,
   type OutFormat,
   type VideoOptions,
@@ -43,6 +48,9 @@ export function VideoOptionsPanel({ value, onChange }: { value: VideoOptions; on
   const set = (patch: Partial<VideoOptions>) => onChange({ ...value, ...patch });
   const audioOnly = isAudioFormat(value.format);
   const error = videoOptionsError(value);
+  const ai = useLimits("video").ai;
+  const auto = value.autoSubtitles;
+  const setAuto = (patch: Partial<AutoSubtitles>) => auto && set({ autoSubtitles: { ...auto, ...patch } });
 
   return (
     <section aria-label={t("video.options")} className="flex flex-col gap-3 rounded-xl border border-border p-4">
@@ -202,6 +210,59 @@ export function VideoOptionsPanel({ value, onChange }: { value: VideoOptions; on
             </button>
           )}
           <span className="text-xs text-muted-foreground">{t("video.subtitlesHint")}</span>
+        </div>
+      )}
+
+      {!value.merge && (
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!auto}
+              onChange={(e) => set({ autoSubtitles: e.target.checked ? DEFAULT_AUTO_SUBTITLES : undefined })}
+              className="accent-primary"
+            />
+            {t("video.auto.title")}
+            <span className="text-xs text-muted-foreground">{t("video.auto.hint")}</span>
+          </label>
+          {auto && (
+            <div className="ml-6 flex flex-col gap-2">
+              <AiModelGate id={auto.model === "better" ? "speechBetter" : "speechStandard"} ai={ai} />
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground">{t("video.auto.language")}</span>
+                  <select value={auto.language} onChange={(e) => setAuto({ language: e.target.value })} className={field}>
+                    {SUBTITLE_LANGUAGES.map((l) => (
+                      <option key={l} value={l}>
+                        {t(`video.auto.lang.${l}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground">{t("video.auto.model")}</span>
+                  <select value={auto.model} onChange={(e) => setAuto({ model: e.target.value as AutoSubtitles["model"] })} className={field}>
+                    <option value="standard">{t("video.auto.standard")}</option>
+                    <option value="better">{t("video.auto.better")}</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={auto.translate} onChange={(e) => setAuto({ translate: e.target.checked })} className="accent-primary" />
+                  {t("video.auto.translate")}
+                </label>
+              </div>
+              {!audioOnly && !value.removeAudio && (
+                <div className="flex flex-wrap items-center gap-4" role="radiogroup" aria-label={t("video.auto.output")}>
+                  {(["file", "burn"] as const).map((m) => (
+                    <label key={m} className="flex items-center gap-1.5">
+                      <input type="radio" name="auto-subs-mode" checked={auto.mode === m} onChange={() => setAuto({ mode: m })} className="accent-primary" />
+                      {t(`video.auto.${m}`)}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

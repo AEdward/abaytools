@@ -3,6 +3,7 @@
 
 use super::ffmpeg::{self, EncodeEnv, H264Encoder, MediaInfo, VideoOptions};
 use super::sidecar;
+use super::subtitles::{self, SubsMode};
 use crate::error::{AppError, AppResult};
 use crate::license::Limits;
 use crate::fs_utils::{stem_of, TempOutput};
@@ -68,17 +69,54 @@ pub async fn run_ffmpeg_in(args: &[String], cwd: Option<&Path>, duration: Option
 /// Converts one input. Hardware H.264 failures (driver quirks, odd sizes) retry once in software.
 pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, limits: &Limits, progress: &(dyn Fn(f32) + Sync)) -> AppResult<Vec<PathBuf>> {
     let info = probe(input).await?;
-    if opts.format.is_audio_only() && info.audio.is_none() {
+    let srt_only = opts.auto_subtitles.as_ref().is_some_and(|a| a.mode == SubsMode::File);
+    if srt_only {
+        // Only the .srt is written: the output format does not matter.
+    } else if opts.format.is_audio_only() && info.audio.is_none() {
         return Err(AppError::Unsupported("this file has no audio track".into()));
     }
-    if !opts.format.is_audio_only() && info.video.is_none() {
+    if !srt_only && !opts.format.is_audio_only() && info.video.is_none() {
         return Err(AppError::Unsupported("this file has no video track; choose an audio format".into()));
     }
     let duration = ffmpeg::output_duration(&info, &opts.trim);
     let stem = stem_of(input);
+
+    // Automatic subtitles first: the .srt alone, or kept for burning in below.
+    let mut outputs = Vec::new();
+    let mut burn = None;
+    if let Some(auto) = &opts.auto_subtitles {
+        if info.audio.is_none() {
+            return Err(AppError::Unsupported("this file has no audio, so there is no speech to turn into subtitles".into()));
+        }
+        let w = crate::fs_utils::WorkDir::new()?;
+        let share = if auto.mode == SubsMode::File { 1.0 } else { 0.5 };
+        let srt = subtitles::transcribe(input, &opts.trim, auto, w.path(), &|p| progress(p * share)).await?;
+        let tmp = TempOutput::new(output_dir, &stem);
+        std::fs::write(tmp.path(), &srt)?;
+        outputs.push(tmp.persist(output_dir, &stem, "srt")?);
+        if auto.mode == SubsMode::File {
+            progress(1.0);
+            return Ok(outputs);
+        }
+        // The burn filter works on the source timeline, so times move back by the trim start.
+        std::fs::write(w.path().join("subs.srt"), subtitles::shift_srt(&srt, opts.trim.start.unwrap_or(0.0)))?;
+        burn = Some(w);
+    }
+    let base = if burn.is_some() { 0.5 } else { 0.0 };
+    let progress = &|p: f32| progress(base + p * (1.0 - base));
+    let burned_opts;
+    let opts = match &burn {
+        Some(w) => {
+            burned_opts = VideoOptions { subtitles: Some(w.path().join("subs.srt")), ..opts.clone() };
+            &burned_opts
+        }
+        None => opts,
+    };
+
     let tmp = TempOutput::new(output_dir, &stem);
     // Subtitles: copied into a work folder ffmpeg runs in (see ffmpeg::subtitles_filter).
     let work = match &opts.subtitles {
+        _ if burn.is_some() => burn,
         Some(subs) => {
             crate::fs_utils::validate_input(subs)?;
             let w = crate::fs_utils::WorkDir::new()?;
@@ -100,7 +138,8 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &VideoOptions, limit
         }
     }
     progress(1.0);
-    Ok(vec![tmp.persist(output_dir, &stem, opts.format.ext())?])
+    outputs.insert(0, tmp.persist(output_dir, &stem, opts.format.ext())?);
+    Ok(outputs)
 }
 
 /// Joins all inputs into one file, in order: "<first name> (joined).<ext>".

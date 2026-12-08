@@ -190,8 +190,8 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] PDF Sign (uploaded signature image, preset positions) and text Watermark: spec items 9–10. Drag-to-place and drawn signatures: later.
 
 ### Bigger features
-- [ ] **Automatic subtitles** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature.
-- [ ] Remove image background (small AI model, about 40 MB).
+- [x] **Automatic subtitles** (Whisper speech-to-text, optional model download about 150–500 MB) → .srt or burned in. Headline feature. (2026-12-07)
+- [x] Remove image background (small AI model, about 4.6 MB). (2026-12-07)
 - [x] PDF form filling and simple text edits (2026-12-07).
 - [x] Webcam overlay and text/title cards in the recorder (2026-12-07).
 

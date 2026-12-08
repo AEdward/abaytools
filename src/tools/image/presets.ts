@@ -19,6 +19,8 @@ export interface ImageOptions {
   watermark?: Watermark;
   /** Output name pattern: {name} = original name, {n} = number. */
   rename?: string;
+  /** Cut out the main subject (Pro; needs the background model). */
+  removeBackground?: boolean;
 }
 
 export type MarkPosition = "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "center";

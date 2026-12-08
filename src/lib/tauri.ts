@@ -120,6 +120,9 @@ export interface CaptureSettings {
 
 export const inTauri = () => isTauri();
 
+/** AI models downloaded on first use (Rust `engines::models::ModelId`). */
+export type ModelId = "speechStandard" | "speechBetter" | "background";
+
 export const api = {
   enqueueJobs: (
     tool: ToolId,
@@ -137,6 +140,10 @@ export const api = {
   detectLibreoffice: (custom: string | null) =>
     invoke<string | null>("detect_libreoffice", { custom }),
   installLibreoffice: () => invoke<string | null>("install_libreoffice"),
+  modelStatus: () => invoke<{ id: ModelId; bytes: number; installed: boolean }[]>("model_status"),
+  downloadModel: (id: ModelId) => invoke<void>("download_model", { id }),
+  cancelModelDownload: () => invoke<void>("cancel_model_download"),
+  removeModel: (id: ModelId) => invoke<void>("remove_model", { id }),
   pdfFormFields: (path: string) => invoke<import("@/tools/pdf/options").FormField[]>("pdf_form_fields", { path }),
   pickSoffice: async (): Promise<string | null> => {
     const r = await open({ directory: false, multiple: false });

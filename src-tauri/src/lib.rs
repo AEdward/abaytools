@@ -34,6 +34,9 @@ pub fn run() {
             if let Ok(dir) = app.path().resource_dir() {
                 engines::sidecar::set_resource_dir(dir);
             }
+            if let Ok(dir) = app.path().app_local_data_dir() {
+                engines::models::set_dir(dir.join("models"));
+            }
             let handle = app.handle().clone();
             let emit: Emit = Arc::new(move |event| {
                 let name = match event {
@@ -81,6 +84,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::enqueue_jobs,
             commands::install_libreoffice,
+            commands::model_status,
+            commands::download_model,
+            commands::cancel_model_download,
+            commands::remove_model,
             commands::pdf_form_fields,
             commands::cancel_job,
             commands::cancel_all,

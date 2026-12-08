@@ -173,6 +173,22 @@
       "files": {
         "typst": "typst"
       }
+    },
+    {
+      "id": "whisper.cpp-b5907-win64",
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip",
+      "sha256": "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+      "_note": "MIT. CPU build; ggml picks the best CPU backend DLL at run time. The speech model is downloaded by the app on first use.",
+      "dir": "whisper",
+      "from": "Release",
+      "include": [
+        "^whisper\\.dll$",
+        "^ggml.*\\.dll$"
+      ],
+      "extra": {
+        "whisper-cli.exe": "whisper.exe"
+      }
     }
   ],
   "tools": {

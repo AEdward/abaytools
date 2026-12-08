@@ -95,6 +95,10 @@ pub struct ImageOptions {
     /// Output name pattern, e.g. "holiday-{n}" (see `mark::rename`).
     #[serde(default)]
     pub rename: Option<String>,
+    /// Cut out the main subject (Pro, needs the downloaded background model). Formats without
+    /// transparency (JPG, BMP, PDF) get `background` as the new background colour.
+    #[serde(default)]
+    pub remove_background: bool,
 }
 
 pub mod mark;
@@ -386,9 +390,17 @@ pub fn convert_job(
     if let Some(logo) = opts.watermark.as_ref().and_then(mark::logo_path) {
         crate::fs_utils::validate_input(logo)?;
     }
-    let marked = |img: DynamicImage| match &opts.watermark {
-        Some(w) => mark::apply(img, w),
-        None => Ok(img),
+    // The model loads once for the whole batch.
+    let cutter = if opts.remove_background { Some(super::background::Cutter::load()?) } else { None };
+    let marked = |img: DynamicImage| {
+        let img = match &cutter {
+            Some(c) => c.cut(&img)?,
+            None => img,
+        };
+        match &opts.watermark {
+            Some(w) => mark::apply(img, w),
+            None => Ok(img),
+        }
     };
     let name = |i: usize, input: &Path| match &opts.rename {
         Some(p) => mark::rename(p, &stem_of(input), i, inputs.len()),

@@ -341,3 +341,10 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Plan limits are checked when jobs are queued, not again when they start: work already queued finishes with the limits it was accepted under (on purpose).
 - The job list keeps up to 500 jobs; past that, finished ones are dropped.
 - `build.rs` refuses to build if `ABAY_LICENSE_PUBLIC_KEY` is the development key.
+
+## AI features: automatic subtitles and background removal (2026-12-07)
+- **Pro only** (the existing `ai` limit). Checked in Rust when jobs are queued ("Plan limit: …"); the UI shows an upgrade link instead of the options.
+- **Models are downloaded on first use**, not bundled: Whisper *base* (148 MB, "Standard") and *small* (488 MB, "Better") from huggingface.co/ggerganov/whisper.cpp; *U²-Netp* (4.6 MB, Apache-2.0, from rembg's GitHub release). Silueta (44 MB) was tried first but took ~90 s per photo in tract; U²-Netp takes ~3 s (+3 s to load once per batch). Each is pinned by exact size and SHA-256, downloaded over HTTPS only to `<app local data>/models` as `.part`, then renamed. Cancel + remove are available. Everything runs on the computer; nothing is uploaded.
+- **Subtitles:** whisper.cpp **b5907** CPU build (MIT) is bundled as a folder engine (`binaries/whisper/`: whisper-cli renamed to whisper.exe + whisper.dll + ggml DLLs; ggml picks the best CPU backend at run time). In the full app and Abay Video Converter. ffmpeg extracts the trimmed audio (16 kHz mono WAV), whisper writes an .srt (lines ≤ 60 chars, optional translate-to-English). Modes: `.srt` only (also for audio files; nothing re-encoded), or burned into the video plus the `.srt`. For a trimmed video the .srt matches the output; the burn step shifts it back onto the source timeline.
+- **Background removal:** pure-Rust ONNX (tract), no extra DLLs. 320×320 input, rembg's normalisation, mask stretched and resized back, used as alpha. Formats without transparency (JPG, BMP, PDF) get the chosen background colour. The model loads once per batch.
+- macOS: whisper is Windows-only for now (add pinned macOS builds with the rest of the Mac work).

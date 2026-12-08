@@ -7,6 +7,7 @@ pub mod license;
 pub mod recorder;
 pub mod settings;
 
+use crate::engines::models::{self, ModelId};
 use crate::engines::compress::{self, CompressOptions, CompressPlan};
 use crate::engines::docs::{self, DocOptions};
 use crate::engines::pdf;
@@ -45,8 +46,22 @@ pub fn enqueue_jobs(
     std::thread::spawn(move || crate::license::store::save_seen(seen));
     // Validate tool options up front so bad options fail the request, not every job.
     let combine = match tool {
-        ToolId::Image => ImageOptions::from_json(&options)?.combines_inputs(),
-        ToolId::Video => VideoOptions::from_json(&options)?.combines_inputs(),
+        ToolId::Image => {
+            let o = ImageOptions::from_json(&options)?;
+            if o.remove_background {
+                needs_ai(&limits)?;
+                models::require(ModelId::Background)?;
+            }
+            o.combines_inputs()
+        }
+        ToolId::Video => {
+            let o = VideoOptions::from_json(&options)?;
+            if let Some(a) = &o.auto_subtitles {
+                needs_ai(&limits)?;
+                models::require(a.model.id())?;
+            }
+            o.combines_inputs()
+        }
         ToolId::Compress => {
             CompressOptions::from_json(&options)?;
             false
@@ -139,6 +154,60 @@ pub async fn install_libreoffice(app: tauri::AppHandle) -> AppResult<Option<Path
     })
     .await?;
     Ok(docs::detect_libreoffice(None))
+}
+
+/// AI features (automatic subtitles, background removal) are in Pro (spec pricing).
+fn needs_ai(limits: &crate::license::Limits) -> AppResult<()> {
+    if limits.ai { Ok(()) } else { Err(crate::error::AppError::Limit("AI features (automatic subtitles, background removal) are in Pro".into())) }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModelProgress {
+    id: ModelId,
+    done: u64,
+    total: u64,
+}
+
+static MODEL_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Which AI models are downloaded, and their sizes.
+#[tauri::command]
+pub fn model_status() -> Vec<models::ModelStatus> {
+    models::status()
+}
+
+/// Downloads one AI model (checked against its pinned SHA-256). Progress goes out as
+/// "model://progress" events.
+#[tauri::command]
+pub async fn download_model(app: tauri::AppHandle, id: ModelId) -> AppResult<()> {
+    use std::sync::atomic::Ordering;
+    use tauri::Emitter;
+    MODEL_CANCEL.store(false, Ordering::SeqCst);
+    let last = std::sync::Mutex::new(std::time::Instant::now() - std::time::Duration::from_secs(1));
+    models::download(
+        id,
+        &|done, total| {
+            let mut l = last.lock().unwrap();
+            if l.elapsed() >= std::time::Duration::from_millis(100) || done == total {
+                *l = std::time::Instant::now();
+                let _ = app.emit("model://progress", ModelProgress { id, done, total });
+            }
+        },
+        &|| MODEL_CANCEL.load(Ordering::SeqCst),
+    )
+    .await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn cancel_model_download() {
+    MODEL_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+pub fn remove_model(id: ModelId) -> AppResult<()> {
+    models::remove(id)
 }
 
 /// PDF "Fill & add text": the form fields of a PDF.

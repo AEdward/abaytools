@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_VIDEO_OPTIONS, formatTime, parseTime, toBackend, videoOptionsError } from "./options";
+import { DEFAULT_AUTO_SUBTITLES, DEFAULT_VIDEO_OPTIONS, formatTime, parseTime, toBackend, videoOptionsError } from "./options";
 
 describe("parseTime", () => {
   it("reads seconds, m:ss and h:mm:ss", () => {
@@ -43,5 +43,20 @@ describe("toBackend", () => {
   it("drops video-only settings for audio formats", () => {
     const r = toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", removeAudio: true, resolution: "720", fps: 24 });
     expect(r).toMatchObject({ removeAudio: false, resolution: "keep", fps: undefined });
+  });
+});
+
+describe("automatic subtitles", () => {
+  const burn = { ...DEFAULT_AUTO_SUBTITLES, mode: "burn" as const };
+  it("are only a file when there is nothing to draw them on", () => {
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", autoSubtitles: burn }).autoSubtitles?.mode).toBe("file");
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, removeAudio: true, autoSubtitles: burn }).autoSubtitles?.mode).toBe("file");
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, autoSubtitles: burn }).autoSubtitles?.mode).toBe("burn");
+  });
+
+  it("are dropped when joining and clash with a subtitle file when drawn on", () => {
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, merge: true, autoSubtitles: burn }).autoSubtitles).toBeUndefined();
+    expect(videoOptionsError({ ...DEFAULT_VIDEO_OPTIONS, subtitles: "a.srt", autoSubtitles: burn })).toBe("video.errors.twoSubtitles");
+    expect(videoOptionsError({ ...DEFAULT_VIDEO_OPTIONS, subtitles: "a.srt", autoSubtitles: DEFAULT_AUTO_SUBTITLES })).toBeNull();
   });
 });

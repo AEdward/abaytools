@@ -126,6 +126,9 @@ pub struct VideoOptions {
     /// Even out loudness (EBU R128, -16 LUFS: the level of podcasts and streaming).
     #[serde(default)]
     pub normalize: bool,
+    /// Subtitles made from the speech (Pro, needs the downloaded speech model).
+    #[serde(default)]
+    pub auto_subtitles: Option<super::subtitles::AutoSubtitles>,
 }
 
 /// One-pass loudness normalisation.
@@ -204,6 +207,18 @@ impl VideoOptions {
             }
             if self.merge || self.format.is_audio_only() {
                 return bad("subtitles can only be added when converting one video");
+            }
+        }
+        if let Some(a) = &self.auto_subtitles {
+            a.validate()?;
+            if self.merge {
+                return bad("automatic subtitles are made one file at a time, not when joining");
+            }
+            if a.mode == super::subtitles::SubsMode::Burn && (self.format.is_audio_only() || self.remove_audio) {
+                return bad("subtitles can only be drawn onto a video that keeps its sound");
+            }
+            if a.mode == super::subtitles::SubsMode::Burn && self.subtitles.is_some() {
+                return bad("choose either a subtitle file or automatic subtitles");
             }
         }
         Ok(())

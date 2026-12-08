@@ -110,7 +110,10 @@
       "needPattern": "Type a name pattern."
     },
     "metadataKept": "Photo info is copied, including GPS location if the photo has it.",
-    "metadataUnsupported": "This format cannot keep photo info; it will be removed."
+    "metadataUnsupported": "This format cannot keep photo info; it will be removed.",
+    "removeBg": "Remove background",
+    "removeBgHint": "Keeps the main subject; the rest becomes transparent (AI, on this computer).",
+    "removeBgColour": "This format has no transparency: the background becomes the colour above."
   },
   "video": {
     "options": "Video options",
@@ -161,7 +164,40 @@
       "time": "Enter times like 1:30 or 90.",
       "trimOrder": "The end time must be after the start time.",
       "fps": "Frame rate must be between 1 and 120.",
-      "bitrate": "Bitrate must be between 100 and 100000 kbps."
+      "bitrate": "Bitrate must be between 100 and 100000 kbps.",
+      "twoSubtitles": "Choose either a subtitle file or automatic subtitles to draw on the video."
+    },
+    "auto": {
+      "title": "Automatic subtitles",
+      "hint": "Turns the speech into subtitles (AI, on this computer).",
+      "language": "Spoken language",
+      "model": "Accuracy",
+      "standard": "Standard (faster)",
+      "better": "Better (slower, 490 MB)",
+      "translate": "Subtitles in English",
+      "output": "Subtitles output",
+      "file": "Subtitle file (.srt) only",
+      "burn": "Video with subtitles drawn on + .srt",
+      "lang": {
+        "auto": "Detect automatically",
+        "en": "English",
+        "am": "Amharic",
+        "ar": "Arabic",
+        "fr": "French",
+        "es": "Spanish",
+        "de": "German",
+        "pt": "Portuguese",
+        "it": "Italian",
+        "sw": "Swahili",
+        "so": "Somali",
+        "ti": "Tigrinya",
+        "om": "Oromo",
+        "hi": "Hindi",
+        "zh": "Chinese",
+        "ja": "Japanese",
+        "ru": "Russian",
+        "tr": "Turkish"
+      }
     }
   },
   "compress": {
@@ -689,5 +725,13 @@
     "damaged": "This file looks damaged, or it's in a format we can't read.",
     "engineMissing": "A part of the app is missing. Reinstall Abay All-in-One Tools.",
     "generic": "Something went wrong. Open \"Details\" to see what happened."
+  },
+  "ai": {
+    "proOnly": "AI features are part of Pro.",
+    "download": "Download the AI model ({size}, once)",
+    "downloading": "Downloading the AI model: {done} of {total}",
+    "cancel": "Cancel",
+    "whySpeech": "It runs on this computer: your audio never leaves it.",
+    "whyBackground": "It runs on this computer: your photos never leave it."
   }
 }
