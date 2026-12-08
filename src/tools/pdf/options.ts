@@ -1,6 +1,6 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill" | "toWord" | "redact" | "repair" | "crop" | "compare";
 export type StampCard = "number" | "watermark" | "sign";
 export type Edge = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomCenter" | "bottomRight";
 /** Mirrors Rust `engines::pdf_stamp::StampSpec`. */
@@ -42,7 +42,12 @@ export type PdfOptions =
   | { op: "ocr"; languages: OcrLang[]; alsoText: boolean }
   // Three cards share the backend's "stamp" operation; `card` only steers the UI.
   | { op: "stamp"; card: StampCard; spec: StampSpec }
-  | { op: "fill"; spec: FillSpec };
+  | { op: "fill"; spec: FillSpec }
+  | { op: "toOffice"; format: "docx" | "odt" | "rtf" | "txt"; libreofficePath?: string }
+  | { op: "redact"; terms: string[] }
+  | { op: "repair" }
+  | { op: "crop"; margins: [number, number, number, number] }
+  | { op: "compare" };
 
 /** Mirrors Rust `engines::pdf_form`. */
 export interface FormField {
@@ -89,6 +94,11 @@ export const OPS: OpInfo[] = [
   { id: "watermark", accept: PDF_EXTS },
   { id: "sign", accept: PDF_EXTS },
   { id: "fill", accept: PDF_EXTS },
+  { id: "toWord", accept: PDF_EXTS },
+  { id: "redact", accept: PDF_EXTS },
+  { id: "crop", accept: PDF_EXTS },
+  { id: "repair", accept: PDF_EXTS },
+  { id: "compare", accept: PDF_EXTS, ordered: true },
 ];
 
 export function defaultOptions(op: OpId): PdfOptions {
@@ -135,6 +145,12 @@ export function defaultOptions(op: OpId): PdfOptions {
       };
     case "fill":
       return { op, spec: { values: {}, texts: [] } };
+    case "toWord":
+      return { op: "toOffice", format: "docx" };
+    case "redact":
+      return { op, terms: [] };
+    case "crop":
+      return { op, margins: [5, 5, 5, 5] };
     default:
       return { op };
   }
@@ -176,6 +192,13 @@ export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string
       return o.password === "" ? "pdf.password" : null;
     case "ocr":
       return o.languages.length === 0 ? "pdf.ocrNoLang" : null;
+    case "redact":
+      return o.terms.some((t) => t.trim()) ? null : "pdf.redact.needTerms";
+    case "crop":
+      if (o.margins.some((m) => !(m >= 0 && m <= 45))) return "pdf.crop.range";
+      return o.margins[0] + o.margins[2] >= 90 || o.margins[1] + o.margins[3] >= 90 ? "pdf.crop.range" : null;
+    case "compare":
+      return files.length === 2 ? null : "pdf.compare.two";
     default:
       return null;
   }

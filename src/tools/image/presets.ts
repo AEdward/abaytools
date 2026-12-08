@@ -21,6 +21,19 @@ export interface ImageOptions {
   rename?: string;
   /** Cut out the main subject (Pro; needs the background model). */
   removeBackground?: boolean;
+  /** Crop as shares (0..1) of the picture, applied to every image. */
+  crop?: CropBox;
+  /** Turn clockwise: 0, 90, 180 or 270. */
+  rotate?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+}
+
+export interface CropBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export type MarkPosition = "topLeft" | "topRight" | "bottomLeft" | "bottomRight" | "center";

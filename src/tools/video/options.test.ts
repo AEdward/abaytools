@@ -60,3 +60,12 @@ describe("automatic subtitles", () => {
     expect(videoOptionsError({ ...DEFAULT_VIDEO_OPTIONS, subtitles: "a.srt", autoSubtitles: DEFAULT_AUTO_SUBTITLES })).toBeNull();
   });
 });
+
+describe("AV1", () => {
+  it("is kept for MP4/MKV/WebM and dropped elsewhere", () => {
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, codec: "av1" }).codec).toBe("av1");
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "webm", codec: "av1" }).codec).toBe("av1");
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "avi", codec: "av1" }).codec).toBeUndefined();
+    expect(toBackend({ ...DEFAULT_VIDEO_OPTIONS, format: "mp3", codec: "av1" }).codec).toBeUndefined();
+  });
+});

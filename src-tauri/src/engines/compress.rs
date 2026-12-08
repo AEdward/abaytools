@@ -34,6 +34,9 @@ pub struct CompressOptions {
     pub max_fps: Option<f64>,
     #[serde(default = "default_audio")]
     pub audio_kbps: u32,
+    /// AV1: same size, sharper picture (slower to make).
+    #[serde(default)]
+    pub codec: super::ffmpeg::Codec,
 }
 
 fn default_audio() -> u32 {
@@ -72,6 +75,9 @@ pub struct CompressPlan {
     pub fps: Option<f64>,
     pub video_kbps: u32,
     pub audio_kbps: u32,
+    /// Encode with AV1 instead of H.264.
+    #[serde(default)]
+    pub av1: bool,
     pub est_bytes: u64,
     /// The source size, for "% saved".
     pub source_bytes: Option<u64>,
@@ -134,7 +140,7 @@ pub fn plan(info: &MediaInfo, o: &CompressOptions) -> AppResult<CompressPlan> {
         }
     };
     let est_bytes = info.duration.map_or(0, |d| ((video_kbps + audio) as f64 * d * 125.0 * 1.01) as u64);
-    Ok(CompressPlan { width: size.0, height: size.1, fps: fps_cap, video_kbps, audio_kbps: audio, est_bytes, source_bytes: info.size, downscaled })
+    Ok(CompressPlan { width: size.0, height: size.1, fps: fps_cap, video_kbps, audio_kbps: audio, av1: o.codec == super::ffmpeg::Codec::Av1, est_bytes, source_bytes: info.size, downscaled })
 }
 
 fn strs(xs: &[&str]) -> Vec<String> {
@@ -160,16 +166,21 @@ pub fn build_compress_args(input: &Path, output: &Path, p: &CompressPlan, enc: H
         vf.push(w.to_string());
     }
     a.extend(["-vf".into(), vf.join(",")]);
-    a.extend(strs(&["-c:v", enc.codec(), "-pix_fmt", enc.pix_fmt()]));
-    if enc == H264Encoder::OpenH264 {
-        // Default rc_mode is quality-driven and largely ignores -b:v.
-        a.extend(strs(&["-rc_mode", "bitrate"]));
-        if skip_frames {
-            a.extend(strs(&["-allow_skip_frames", "1"]));
-        }
-    }
     let v = p.video_kbps;
-    a.extend(["-b:v".into(), format!("{v}k"), "-maxrate".into(), format!("{}k", v * 3 / 2), "-bufsize".into(), format!("{}k", v * 2)]);
+    if p.av1 {
+        // SVT-AV1 in bitrate mode hits the target well; it does not take maxrate/bufsize here.
+        a.extend(super::ffmpeg::av1_args(Some(v), 0));
+    } else {
+        a.extend(strs(&["-c:v", enc.codec(), "-pix_fmt", enc.pix_fmt()]));
+        if enc == H264Encoder::OpenH264 {
+            // Default rc_mode is quality-driven and largely ignores -b:v.
+            a.extend(strs(&["-rc_mode", "bitrate"]));
+            if skip_frames {
+                a.extend(strs(&["-allow_skip_frames", "1"]));
+            }
+        }
+        a.extend(["-b:v".into(), format!("{v}k"), "-maxrate".into(), format!("{}k", v * 3 / 2), "-bufsize".into(), format!("{}k", v * 2)]);
+    }
     if p.audio_kbps > 0 {
         a.extend(["-c:a".into(), "aac".into(), "-b:a".into(), format!("{}k", p.audio_kbps)]);
     } else {

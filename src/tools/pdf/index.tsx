@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Droplets, FileImage, FileStack, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput } from "lucide-react";
+import { ArrowLeft, Crop, Diff, Droplets, Eraser, FileImage, FileStack, FileText, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput, Wrench } from "lucide-react";
+import { useSettings } from "@/store/settings";
 import { ToolWorkspace } from "@/components/ToolWorkspace";
 import { api, inTauri, type Job } from "@/lib/tauri";
 import { formatSize, percentSaved } from "@/lib/format";
@@ -25,6 +26,11 @@ const ICONS: Record<OpId, typeof FileStack> = {
   watermark: Droplets,
   sign: PenLine,
   fill: TextCursorInput,
+  toWord: FileText,
+  redact: Eraser,
+  crop: Crop,
+  repair: Wrench,
+  compare: Diff,
 };
 
 function Cards({ onPick }: { onPick: (op: OpId) => void }) {
@@ -227,6 +233,70 @@ function OpPanel({
         </div>
       );
     }
+    case "toOffice":
+      return (
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.toWord.format")}</span>
+            <select value={o.format} onChange={(e) => set({ ...o, format: e.target.value as typeof o.format })} className={field}>
+              <option value="docx">{t("pdf.toWord.docx")}</option>
+              <option value="odt">{t("pdf.toWord.odt")}</option>
+              <option value="rtf">{t("pdf.toWord.rtf")}</option>
+              <option value="txt">{t("pdf.toWord.txt")}</option>
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("pdf.toWord.note")}</p>
+        </div>
+      );
+    case "redact":
+      return (
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-foreground">{t("pdf.redact.terms")}</span>
+            <textarea
+              rows={4}
+              value={o.terms.join("\n")}
+              onChange={(e) => set({ op: "redact", terms: e.target.value.split("\n").slice(0, 50) })}
+              className={cn(field, "font-mono")}
+              placeholder={t("pdf.redact.placeholder")}
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">{t("pdf.redact.note")}</p>
+        </div>
+      );
+    case "crop": {
+      const sides = ["top", "right", "bottom", "left"] as const;
+      return (
+        <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-4">
+            {sides.map((s, i) => (
+              <label key={s} className="flex items-center gap-1.5">
+                <span className="text-muted-foreground">{t(`pdf.crop.${s}`)}</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={45}
+                  step={0.5}
+                  value={o.margins[i]}
+                  onChange={(e) => {
+                    const m = [...o.margins] as typeof o.margins;
+                    m[i] = Number(e.target.value);
+                    set({ op: "crop", margins: m });
+                  }}
+                  className={cn(field, "w-20 tabular-nums")}
+                />
+                %
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{t("pdf.crop.note")}</p>
+        </div>
+      );
+    }
+    case "repair":
+      return <p className="text-sm text-muted-foreground">{t("pdf.repair.note")}</p>;
+    case "compare":
+      return <p className="text-sm text-muted-foreground">{t("pdf.compare.note")}</p>;
     case "stamp":
       return <StampPanel o={o} set={set} />;
     case "fill":
@@ -265,6 +335,9 @@ function OpWorkspace({ op, onBack }: { op: OpId; onBack: () => void }) {
   const [confirm, setConfirm] = useState("");
   const info = OPS.find((o) => o.id === op)!;
   const blocker = pdfBlocker(options, files, confirm);
+  // PDF to Word uses LibreOffice: send the location chosen in Settings, if any.
+  const loPath = useSettings((s) => s.libreofficePath);
+  const sent: PdfOptions = options.op === "toOffice" ? { ...options, libreofficePath: loPath ?? undefined } : options;
   const visibleBlocker = blocker === "pdf.mismatch" && confirm !== "" ? blocker : null;
   return (
     <>
@@ -278,7 +351,7 @@ function OpWorkspace({ op, onBack }: { op: OpId; onBack: () => void }) {
       <h2 className="text-lg font-medium">{t(`pdf.ops.${op}.name`)}</h2>
       <ToolWorkspace
         tool="pdf"
-        options={options}
+        options={sent}
         accept={info.accept}
         reorderable={info.ordered}
         canStart={blocker === null}

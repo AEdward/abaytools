@@ -113,7 +113,21 @@
     "metadataUnsupported": "This format cannot keep photo info; it will be removed.",
     "removeBg": "Remove background",
     "removeBgHint": "Keeps the main subject; the rest becomes transparent (AI, on this computer).",
-    "removeBgColour": "This format has no transparency: the background becomes the colour above."
+    "removeBgColour": "This format has no transparency: the background becomes the colour above.",
+    "edit": {
+      "title": "Turn, flip, crop",
+      "left": "Turn left",
+      "right": "Turn right",
+      "flipH": "Flip across",
+      "flipV": "Flip up-down",
+      "crop": "Crop",
+      "turned": "Turned {deg}°",
+      "free": "Free",
+      "cropHint": "Drag on the picture to draw the area; drag inside it to move it.",
+      "addFirst": "Add a picture first to draw the crop on it.",
+      "loading": "Loading the picture…",
+      "batchNote": "The same area (as a share of the picture) is used for every image."
+    }
   },
   "video": {
     "options": "Video options",
@@ -262,7 +276,9 @@
     "loVerifying": "Checking the download…",
     "loInstalling": "Installing… Windows may ask for permission.",
     "loInstalled": "LibreOffice is installed.",
-    "needsLo": "Excel, PowerPoint and old .doc files need LibreOffice to become PDFs. Install it with the button above."
+    "needsLo": "Excel, PowerPoint and old .doc files need LibreOffice to become PDFs. Install it with the button above.",
+    "pdfTargets": "A PDF can become Word (DOCX), ODT, RTF or plain text.",
+    "pdfNeedsLo": "PDF to Word needs LibreOffice (free). Install it with one click above."
   },
   "pdf": {
     "choose": "What do you want to do?",
@@ -319,6 +335,26 @@
       "fill": {
         "name": "Fill & add text",
         "desc": "Fill in PDF forms, or write text anywhere on a page."
+      },
+      "toWord": {
+        "name": "PDF to Word",
+        "desc": "Turn a PDF into an editable Word document (or ODT, RTF, text)."
+      },
+      "redact": {
+        "name": "Redact",
+        "desc": "Black out names, numbers or words for good."
+      },
+      "crop": {
+        "name": "Crop pages",
+        "desc": "Trim the margins of every page."
+      },
+      "repair": {
+        "name": "Repair",
+        "desc": "Fix a damaged PDF that will not open properly."
+      },
+      "compare": {
+        "name": "Compare",
+        "desc": "See what changed between two versions of a PDF."
       }
     },
     "splitMode": "Split into",
@@ -435,6 +471,35 @@
       },
       "across": "Across %",
       "down": "Down %"
+    },
+    "toWord": {
+      "format": "Save as",
+      "docx": "Word (.docx)",
+      "odt": "OpenDocument (.odt)",
+      "rtf": "Rich text (.rtf)",
+      "txt": "Plain text (.txt)",
+      "note": "Uses LibreOffice (free; install it from the Document Converter page). Text and pictures come across; complex layouts may shift. Scanned PDFs need Make searchable (OCR) first."
+    },
+    "redact": {
+      "terms": "Words or phrases to black out (one per line)",
+      "placeholder": "Jane Smith\n0911 234 567\nAccount 1000234",
+      "note": "Every match is covered with a black box and removed for good: pages with a match become pictures, so the text under the box cannot be copied or recovered. Pages without a match are unchanged.",
+      "needTerms": "Enter at least one word or phrase."
+    },
+    "crop": {
+      "top": "Top",
+      "right": "Right",
+      "bottom": "Bottom",
+      "left": "Left",
+      "note": "Trims the same share from every page (e.g. 5% removes white margins). The original file is not changed.",
+      "range": "Each margin must be 0–45%, and opposite sides together under 90%."
+    },
+    "repair": {
+      "note": "Rebuilds the file from everything that can still be read. Try this when a PDF will not open, shows blank pages or says it is damaged."
+    },
+    "compare": {
+      "note": "Add the two PDFs (older first). You get a report that opens in your browser, showing which lines were added or removed on each page. It compares the text, not pictures.",
+      "two": "Add exactly two PDFs to compare."
     }
   },
   "license": {
@@ -631,6 +696,10 @@
       "gif": {
         "name": "Record a GIF",
         "desc": "Record an area and save it as an animated GIF."
+      },
+      "scroll": {
+        "name": "Scrolling capture",
+        "desc": "A whole long page in one picture: select the area, the app scrolls and stitches."
       }
     },
     "annotateOpen": "Annotate a picture…",
@@ -734,5 +803,11 @@
     "cancel": "Cancel",
     "whySpeech": "It runs on this computer: your audio never leaves it.",
     "whyBackground": "It runs on this computer: your photos never leave it."
+  },
+  "codec": {
+    "label": "Codec",
+    "h264": "Standard (H.264, plays everywhere)",
+    "av1": "Smaller file (AV1, slower)",
+    "hint": "AV1 makes noticeably smaller files at the same quality, but takes longer and very old devices may not play it."
   }
 }

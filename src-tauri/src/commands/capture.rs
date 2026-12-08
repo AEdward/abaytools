@@ -251,6 +251,29 @@ pub async fn capture_finish(app: AppHandle, index: usize, rect: Rect) -> AppResu
         show_preview(&app, Preview::Error { message: e.to_string(), upgrade: true });
         return Ok(());
     }
+    if mode == Mode::Scroll {
+        // The overlay is gone; scroll the real screen and stitch one long picture.
+        let (x, y, w, h) = screenshot::clamp(rect, shot.width, shot.height).ok_or_else(|| AppError::InvalidOptions("the selected area is empty".into()))?;
+        let index = shot.index;
+        drop(session);
+        let saved = tauri::async_runtime::spawn_blocking(move || {
+            let img = crate::engines::scroll_capture::capture(index, x, y, w, h, &|_| {})?;
+            let path = screenshot::save_png(&img, &dir)?;
+            let _ = screenshot::copy_image(&img);
+            AppResult::Ok((path, img.width(), img.height()))
+        })
+        .await
+        .map_err(|e| AppError::Other(e.to_string()))?;
+        let preview = match saved {
+            Ok((path, width, height)) => {
+                let _ = app.asset_protocol_scope().allow_file(&path);
+                Preview::Image { path, width, height }
+            }
+            Err(e) => err(e),
+        };
+        show_preview(&app, preview);
+        return Ok(());
+    }
     let img = tauri::async_runtime::spawn_blocking(move || screenshot::crop(&shot, rect))
         .await
         .map_err(|e| AppError::Other(e.to_string()))??;
@@ -274,7 +297,7 @@ pub async fn capture_finish(app: AppHandle, index: usize, rect: Rect) -> AppResu
                 Err(e) => err(e),
             }
         }
-        Mode::Color | Mode::Record | Mode::Gif | Mode::Pick => unreachable!("handled above"),
+        Mode::Color | Mode::Record | Mode::Gif | Mode::Pick | Mode::Scroll => unreachable!("handled above"),
         Mode::Text => match screenshot::read_text(&img, if langs.is_empty() { &[OcrLang::Eng] } else { &langs }).await {
             Ok(text) if text.is_empty() => err("No text was found in that area."),
             Ok(text) => match screenshot::copy_text(&text) {

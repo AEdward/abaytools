@@ -10,6 +10,8 @@ pub mod pdf_form;
 pub mod pdf_stamp;
 pub mod pdf_write;
 pub mod qpdf;
+pub mod pdf_compare;
+pub mod scroll_capture;
 pub mod models;
 pub mod subtitles;
 pub mod background;

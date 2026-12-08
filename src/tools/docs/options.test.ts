@@ -21,3 +21,11 @@ describe("isSofficePath", () => {
     expect(isSofficePath("C:\\x\\notsoffice.exe")).toBe(false);
   });
 });
+
+describe("PDF in the Document Converter", () => {
+  it("becomes Word, ODT, RTF or text, with LibreOffice", () => {
+    expect(docsBlocker(["a.pdf"], "docx", true)).toBeNull();
+    expect(docsBlocker(["a.pdf"], "md", true)).toBe("docs.pdfTargets");
+    expect(docsBlocker(["a.pdf"], "docx", false)).toBe("docs.pdfNeedsLo");
+  });
+});

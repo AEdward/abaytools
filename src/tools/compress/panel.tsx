@@ -130,6 +130,13 @@ export function CompressOptionsPanel({ value, onChange }: { value: CompressOptio
             ))}
           </select>
         </label>
+        <label className="flex items-center gap-2 text-sm" title={t("codec.hint")}>
+          <span className="text-muted-foreground">{t("codec.label")}</span>
+          <select value={value.codec ?? "h264"} onChange={(e) => set({ codec: e.target.value as "h264" | "av1" })} className={field}>
+            <option value="h264">{t("codec.h264")}</option>
+            <option value="av1">{t("codec.av1")}</option>
+          </select>
+        </label>
       </div>
       <p className="text-xs text-muted-foreground">{t("compress.outputNote")}</p>
 

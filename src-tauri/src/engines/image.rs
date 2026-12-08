@@ -10,7 +10,7 @@ use image::imageops::FilterType;
 use image::metadata::Orientation;
 use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, Rgb, RgbImage};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
@@ -95,6 +95,17 @@ pub struct ImageOptions {
     /// Output name pattern, e.g. "holiday-{n}" (see `mark::rename`).
     #[serde(default)]
     pub rename: Option<String>,
+    /// Crop to this part of the picture (shares of width/height, chosen on the first image and
+    /// applied to every image). After auto-rotation, before rotate/resize.
+    #[serde(default)]
+    pub crop: Option<CropBox>,
+    /// Turn clockwise by 0, 90, 180 or 270 degrees.
+    #[serde(default)]
+    pub rotate: u16,
+    #[serde(default)]
+    pub flip_h: bool,
+    #[serde(default)]
+    pub flip_v: bool,
     /// Cut out the main subject (Pro, needs the downloaded background model). Formats without
     /// transparency (JPG, BMP, PDF) get `background` as the new background colour.
     #[serde(default)]
@@ -102,6 +113,55 @@ pub struct ImageOptions {
 }
 
 pub mod mark;
+
+/// A crop as shares (0..1) of the picture: left, top, width, height.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CropBox {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl CropBox {
+    pub fn valid(&self) -> bool {
+        let ok = |v: f32| v.is_finite() && (0.0..=1.0).contains(&v);
+        ok(self.x) && ok(self.y) && ok(self.w) && ok(self.h) && self.w >= 0.01 && self.h >= 0.01 && self.x + self.w <= 1.001 && self.y + self.h <= 1.001
+    }
+
+    /// Pixel rectangle for a picture of this size (at least 1×1, inside the picture). Pure.
+    pub fn pixels(&self, w: u32, h: u32) -> (u32, u32, u32, u32) {
+        let x = ((self.x * w as f32).round() as u32).min(w.saturating_sub(1));
+        let y = ((self.y * h as f32).round() as u32).min(h.saturating_sub(1));
+        let cw = ((self.w * w as f32).round() as u32).clamp(1, w - x);
+        let ch = ((self.h * h as f32).round() as u32).clamp(1, h - y);
+        (x, y, cw, ch)
+    }
+}
+
+/// Crop, then rotate, then flip (the order the editor shows them). Pure on the picture.
+pub fn apply_edits(img: DynamicImage, crop: Option<CropBox>, rotate: u16, flip_h: bool, flip_v: bool) -> DynamicImage {
+    let mut img = match crop {
+        Some(c) => {
+            let (x, y, w, h) = c.pixels(img.width(), img.height());
+            img.crop_imm(x, y, w, h)
+        }
+        None => img,
+    };
+    img = match rotate {
+        90 => img.rotate90(),
+        180 => img.rotate180(),
+        270 => img.rotate270(),
+        _ => img,
+    };
+    if flip_h {
+        img = img.fliph();
+    }
+    if flip_v {
+        img = img.flipv();
+    }
+    img
+}
 
 fn default_quality() -> u8 {
     85
@@ -140,6 +200,12 @@ impl ImageOptions {
             }
             Resize::Exact { width, height, .. } if !dim_ok(width) || !dim_ok(height) => return bad("size out of range"),
             _ => {}
+        }
+        if !matches!(self.rotate, 0 | 90 | 180 | 270) {
+            return bad("rotate by 90, 180 or 270 degrees");
+        }
+        if self.crop.is_some_and(|c| !c.valid()) {
+            return bad("the crop area is outside the picture");
         }
         parse_hex_color(&self.background)?;
         if let Some(w) = &self.watermark {
@@ -296,7 +362,7 @@ pub fn load_and_transform(path: &Path, opts: &ImageOptions) -> AppResult<Dynamic
 pub fn load_with_exif(path: &Path, opts: &ImageOptions) -> AppResult<(DynamicImage, Option<Vec<u8>>)> {
     if needs_ffmpeg(path) {
         // ffmpeg applies the stored rotation itself (unless told not to). EXIF is not read from these.
-        let img = decode_with_ffmpeg(path, opts.auto_orient)?;
+        let img = apply_edits(decode_with_ffmpeg(path, opts.auto_orient)?, opts.crop, opts.rotate, opts.flip_h, opts.flip_v);
         let op = plan_resize(&opts.resize, img.width(), img.height(), opts.format);
         return Ok((apply_resize(img, op), None));
     }
@@ -309,6 +375,7 @@ pub fn load_with_exif(path: &Path, opts: &ImageOptions) -> AppResult<(DynamicIma
     if opts.auto_orient {
         img.apply_orientation(orientation);
     }
+    let img = apply_edits(img, opts.crop, opts.rotate, opts.flip_h, opts.flip_v);
     let op = plan_resize(&opts.resize, img.width(), img.height(), opts.format);
     Ok((apply_resize(img, op), exif.and_then(|e| exif_to_keep(e, opts.auto_orient))))
 }

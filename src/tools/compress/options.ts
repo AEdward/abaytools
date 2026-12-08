@@ -8,6 +8,8 @@ export interface CompressOptions {
   maxHeight?: number;
   maxFps?: number;
   audioKbps: number;
+  /** AV1: same size, sharper picture, slower. */
+  codec?: "h264" | "av1";
 }
 
 export const TARGET_SIZES = [25, 50, 100];

@@ -233,3 +233,16 @@ fn watermark_and_rename_in_a_batch() {
     assert_eq!(img.get_pixel(20, 20)[0], 255, "logo in the top-left");
     assert!(img.get_pixel(390, 190)[0] < 10);
 }
+
+#[test]
+fn crop_rotate_flip() {
+    let img = DynamicImage::ImageRgb8(image::RgbImage::from_fn(100, 50, |x, _| image::Rgb([x as u8, 0, 0])));
+    // Right half, then a quarter turn: 50 wide x 50 high becomes 50 x 50; check the pixel moved.
+    let out = apply_edits(img.clone(), Some(CropBox { x: 0.5, y: 0.0, w: 0.5, h: 1.0 }), 90, false, false);
+    assert_eq!((out.width(), out.height()), (50, 50));
+    let out = apply_edits(img.clone(), None, 270, true, false);
+    assert_eq!((out.width(), out.height()), (50, 100));
+    assert_eq!(CropBox { x: 0.99, y: 0.99, w: 0.5, h: 0.5 }.pixels(100, 50), (99, 49, 1, 1), "never outside the picture");
+    assert!(!CropBox { x: 0.6, y: 0.0, w: 0.6, h: 1.0 }.valid());
+    assert!(ImageOptions::from_json(&json!({ "format": "png", "rotate": 45 })).is_err());
+}

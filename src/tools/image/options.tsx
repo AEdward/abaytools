@@ -2,6 +2,7 @@ import { t } from "@/i18n";
 import { BatchExtras, extrasError } from "./BatchExtras";
 import { cn } from "@/lib/utils";
 import { AiModelGate } from "@/components/AiModel";
+import { EditPanel } from "./EditPanel";
 import { useLimits } from "@/license/store";
 import { IMAGE_FORMATS, LOSSY, NO_ALPHA, PRESETS, activePreset, applyPreset, type Fit, type ImageOptions, type PresetId, type Resize } from "./presets";
 
@@ -65,7 +66,7 @@ export function imageOptionsValid(o: ImageOptions): boolean {
   return !(o.resize.mode === "max" && !o.resize.width && !o.resize.height) && extrasError(o) === null;
 }
 
-export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; onChange: (o: ImageOptions) => void }) {
+export function ImageOptionsPanel({ value, onChange, file = null }: { value: ImageOptions; onChange: (o: ImageOptions) => void; file?: string | null }) {
   const set = (patch: Partial<ImageOptions>) => onChange({ ...value, ...patch });
   const ai = useLimits("image").ai;
   const preset = activePreset(value);
@@ -163,6 +164,7 @@ export function ImageOptionsPanel({ value, onChange }: { value: ImageOptions; on
               : t("image.metadataUnsupported")}
         </span>
       </div>
+      <EditPanel value={value} set={set} file={file} />
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={!!value.removeBackground} onChange={(e) => set({ removeBackground: e.target.checked })} className="accent-primary" />

@@ -23,6 +23,8 @@ export interface VideoOptions {
   normalize: boolean;
   /** Subtitles made from the speech (Pro; needs the speech model). */
   autoSubtitles?: AutoSubtitles;
+  /** AV1 (smaller files, slower) for MP4 / MKV / WebM. */
+  codec?: "h264" | "av1";
 }
 
 export interface AutoSubtitles {
@@ -98,6 +100,8 @@ export function toBackend(o: VideoOptions): VideoOptions {
   const base = o.merge ? { ...o, trim: {}, subtitles: undefined, autoSubtitles: undefined } : o;
   const auto = base.autoSubtitles;
   const fileOnly = auto && (isAudioFormat(base.format) || base.removeAudio) ? { ...auto, mode: "file" as const } : auto;
-  const withAuto = { ...base, autoSubtitles: fileOnly };
+  // AV1 only fits MP4, MKV and WebM.
+  const codec = ["mp4", "mkv", "webm"].includes(base.format) ? base.codec : undefined;
+  const withAuto = { ...base, autoSubtitles: fileOnly, codec };
   return isAudioFormat(withAuto.format) ? { ...withAuto, removeAudio: false, resolution: "keep", fps: undefined, subtitles: undefined } : withAuto;
 }

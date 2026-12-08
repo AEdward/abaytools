@@ -71,7 +71,7 @@ export interface Timeline {
 
 /** Quick capture. Mirrors Rust `commands::capture`. */
 export type CaptureMode =
-  "image" | "text" | "color" | "record" | "gif" | "pick";
+  "image" | "text" | "color" | "record" | "gif" | "pick" | "scroll";
 export interface CaptureMonitor {
   index: number;
   x: number;

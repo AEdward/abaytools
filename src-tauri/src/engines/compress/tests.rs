@@ -70,7 +70,7 @@ fn caps_resolution_and_fps_never_upscale() {
 
 #[test]
 fn args_and_correction() {
-    let p = CompressPlan { width: 1280, height: 720, fps: Some(30.0), video_kbps: 2000, audio_kbps: 128, est_bytes: 0, source_bytes: None, downscaled: false };
+    let p = CompressPlan { width: 1280, height: 720, fps: Some(30.0), video_kbps: 2000, audio_kbps: 128, av1: false, est_bytes: 0, source_bytes: None, downscaled: false };
     let a = build_compress_args(Path::new("my clip.mov"), Path::new("t.part"), &p, H264Encoder::OpenH264, false, None);
     let s = a.join(" ");
     assert!(a.contains(&"my clip.mov".to_string()));
@@ -114,4 +114,13 @@ async fn hits_target_size_within_5_percent() {
     assert_eq!(out[0], d.path().join("clip (compressed).mp4"));
     let size = std::fs::metadata(&out[0]).unwrap().len() as f64;
     assert!((size - 3e6).abs() / 3e6 <= 0.05, "got {size} bytes from {source}");
+}
+
+#[test]
+fn av1_keeps_the_target_bitrate_without_rate_caps() {
+    let p = CompressPlan { width: 1280, height: 720, fps: None, video_kbps: 1500, audio_kbps: 96, av1: true, est_bytes: 0, source_bytes: None, downscaled: false };
+    let a = build_compress_args(Path::new("in.mp4"), Path::new("out.part"), &p, H264Encoder::OpenH264, false, None).join(" ");
+    assert!(a.contains("-c:v libsvtav1 -preset 8 -pix_fmt yuv420p -b:v 1500k"), "{a}");
+    assert!(!a.contains("maxrate") && !a.contains("openh264"), "{a}");
+    assert!(a.contains("-f mp4"), "AV1 in MP4 plays in modern browsers and players");
 }

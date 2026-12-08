@@ -240,3 +240,14 @@ fn normalize_levels_the_sound() {
     let g = &m[m.iter().position(|x| x == "-filter_complex").unwrap() + 1];
     assert!(g.contains("concat=n=2:v=0:a=1[cr];[cr]loudnorm=I=-16:TP=-1.5:LRA=11[ca]"), "{g}");
 }
+
+#[test]
+fn av1_option() {
+    let o = opts(serde_json::json!({ "format": "mp4", "codec": "av1", "quality": { "mode": "quality", "level": "medium" } }));
+    let info = MediaInfo { duration: Some(10.0), size: None, container: "mov".into(), video: Some(VideoStream { codec: "h264".into(), width: 1920, height: 1080, fps: Some(30.0) }), audio: None };
+    let a = build_convert_args(Path::new("in.mov"), Path::new("out.part"), &o, &EncodeEnv { h264: H264Encoder::Nvenc, info: &info }).join(" ");
+    assert!(a.contains("-c:v libsvtav1 -preset 8 -pix_fmt yuv420p -crf 35"), "{a}");
+    assert!(!a.contains("nvenc"), "AV1 never uses the H.264 encoder");
+    let bad = VideoOptions::from_json(&serde_json::json!({ "format": "avi", "codec": "av1" }));
+    assert!(bad.is_err(), "AVI cannot hold AV1");
+}

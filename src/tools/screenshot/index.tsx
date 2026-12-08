@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Camera, Clapperboard, ImagePlus, Lock, Pipette, ScanText, Video, type LucideIcon } from "lucide-react";
+import { Camera, Clapperboard, ImagePlus, Lock, Pipette, ScanText, ScrollText, Video, type LucideIcon } from "lucide-react";
 import { api, type CaptureMode } from "@/lib/tauri";
 import { brand } from "@/config/brand";
 import { useLimits } from "@/license/store";
@@ -19,6 +19,7 @@ const ACTIONS: Array<{ mode: CaptureMode; icon: LucideIcon }> = [
   { mode: "color", icon: Pipette },
   { mode: "record", icon: Video },
   { mode: "gif", icon: Clapperboard },
+  { mode: "scroll", icon: ScrollText },
 ];
 
 /** Screenshot page: capture actions, shortcuts, options, and the annotate editor. */

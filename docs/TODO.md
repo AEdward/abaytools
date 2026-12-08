@@ -286,3 +286,12 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 
 ## Mobile app (later, not planned yet)
 - Separate product (e.g. "Abay Scan & PDF"): camera scan → PDF, OCR from photos, image/PDF tools, video compress for Telegram. Android first; Flutter or React Native.
+
+## Competitor gaps (2026-12-08)
+- [x] PDF to Word / ODT / RTF / text (LibreOffice)
+- [x] Image crop, rotate, flip
+- [x] AV1 in Video Converter and Compressor
+- [x] PDF: redact, repair, crop pages, compare
+- [x] Scrolling capture (Windows)
+- [ ] Decide the free recording length (now 15 minutes)
+- [ ] Later: PDF to Excel/PowerPoint, upscaling, PDF editor (images/shapes)

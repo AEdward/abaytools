@@ -413,6 +413,119 @@ fn stamp(input: &Path, out: &Path, spec: &StampSpec) -> AppResult<()> {
     Ok(())
 }
 
+/// True if the first pages carry real text (not only scanned pictures).
+pub async fn has_text(path: &Path) -> AppResult<bool> {
+    let p = path.to_path_buf();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+        let doc = pdfium()?.load_pdf_from_file(&p, None).map_err(open_err)?;
+        let mut chars = 0;
+        for page in doc.pages().iter().take(5) {
+            if let Ok(t) = page.text() {
+                chars += t.all().chars().filter(|c| !c.is_whitespace()).count();
+            }
+            if chars > 30 {
+                return Ok(true);
+            }
+        }
+        Ok(chars > 30)
+    })
+    .await
+    .map_err(|e| AppError::Other(format!("worker crashed: {e}")))?
+}
+
+/// A PDF rectangle (points, origin bottom-left) as pixel bounds in a picture of the page, with a
+/// little padding so no edge of a letter is left. Pure.
+pub fn rect_to_pixels(r: (f32, f32, f32, f32), page: (f32, f32), img: (u32, u32), pad: f32) -> (u32, u32, u32, u32) {
+    let (left, bottom, right, top) = r;
+    let (sx, sy) = (img.0 as f32 / page.0, img.1 as f32 / page.1);
+    let x0 = ((left - pad) * sx).floor().clamp(0.0, img.0 as f32) as u32;
+    let x1 = ((right + pad) * sx).ceil().clamp(0.0, img.0 as f32) as u32;
+    let y0 = ((page.1 - top - pad) * sy).floor().clamp(0.0, img.1 as f32) as u32;
+    let y1 = ((page.1 - bottom + pad) * sy).ceil().clamp(0.0, img.1 as f32) as u32;
+    (x0, y0, x1, y1)
+}
+
+/// Redaction that cannot be undone: every page with a match is replaced by a picture of itself
+/// with black boxes over the matches (the text, and anything hidden under it, is gone).
+/// Pages without matches are copied unchanged. Returns how many matches were blacked out. Blocking.
+fn redact(input: &Path, out: &Path, terms: &[String], dpi: u32) -> AppResult<usize> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let pdfium = pdfium()?;
+    let src = pdfium.load_pdf_from_file(input, None).map_err(open_err)?;
+    let mut dst = pdfium.create_new_pdf().map_err(|e| AppError::Other(e.to_string()))?;
+    let fail = |e: PdfiumError| AppError::Other(format!("redaction failed: {e}"));
+    let terms: Vec<&str> = terms.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).collect();
+    let opts = PdfSearchOptions::new();
+    let mut total = 0;
+    for (i, page) in src.pages().iter().enumerate() {
+        let mut rects = Vec::new();
+        if let Ok(text) = page.text() {
+            for t in &terms {
+                if let Ok(search) = text.search(t, &opts) {
+                    for hit in search.iter(PdfSearchDirection::SearchForward) {
+                        total += 1;
+                        for seg in hit.iter() {
+                            let b = seg.bounds();
+                            rects.push((b.left().value, b.bottom().value, b.right().value, b.top().value));
+                        }
+                    }
+                }
+            }
+        }
+        let at = dst.pages().len();
+        if rects.is_empty() {
+            dst.pages_mut().copy_page_from_document(&src, i as _, at).map_err(fail)?;
+            continue;
+        }
+        let (pw, ph) = (page.width().value, page.height().value);
+        let cfg = PdfRenderConfig::new().set_target_width((pw * dpi as f32 / 72.0).round() as i32).render_form_data(true);
+        let mut img = page.render_with_config(&cfg).and_then(|b| b.as_image()).map_err(fail)?.to_rgb8();
+        let size = (img.width(), img.height());
+        for r in rects {
+            let (x0, y0, x1, y1) = rect_to_pixels(r, (pw, ph), size, 1.5);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    img.put_pixel(x, y, image::Rgb([0, 0, 0]));
+                }
+            }
+        }
+        let mut np = dst.pages_mut().create_page_at_end(PdfPagePaperSize::Custom(PdfPoints::new(pw), PdfPoints::new(ph))).map_err(fail)?;
+        np.objects_mut()
+            .create_image_object(PdfPoints::ZERO, PdfPoints::ZERO, &image::DynamicImage::ImageRgb8(img), Some(PdfPoints::new(pw)), Some(PdfPoints::new(ph)))
+            .map_err(fail)?;
+    }
+    if total == 0 {
+        return Err(AppError::Unsupported("none of those words were found in this PDF (a scanned PDF has no text: make it searchable first)".into()));
+    }
+    dst.save_to_file(out).map_err(fail)?;
+    Ok(total)
+}
+
+/// Trims each page by a share of its width/height: margins = [top, right, bottom, left] in %. Blocking.
+fn crop(input: &Path, out: &Path, m: [f32; 4]) -> AppResult<()> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let fail = |e: PdfiumError| AppError::Other(format!("crop failed: {e}"));
+    for mut page in doc.pages().iter() {
+        let b = page.boundaries().media().map_err(fail)?.bounds;
+        let (l, bt, r, t) = (b.left().value, b.bottom().value, b.right().value, b.top().value);
+        let (w, h) = (r - l, t - bt);
+        let rect = PdfRect::new_from_values(bt + h * m[2] / 100.0, l + w * m[3] / 100.0, t - h * m[0] / 100.0, r - w * m[1] / 100.0);
+        page.boundaries_mut().set_crop(rect).map_err(fail)?;
+        page.boundaries_mut().set_media(rect).map_err(fail)?;
+    }
+    doc.save_to_file(out).map_err(fail)?;
+    Ok(())
+}
+
+/// The text of every page, one entry per page. Blocking.
+fn page_texts(path: &Path) -> AppResult<Vec<String>> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(path, None).map_err(open_err)?;
+    Ok(doc.pages().iter().map(|p| p.text().map(|t| t.all()).unwrap_or_default()).collect())
+}
+
 pub async fn run(
     inputs: &[PathBuf],
     out_dir: &Path,
@@ -480,6 +593,44 @@ pub async fn run(
                 .await
                 .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
             vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::ToOffice { format, libreoffice_path } => {
+            let soffice = super::docs::detect_libreoffice(libreoffice_path.as_deref()).ok_or_else(|| AppError::Unsupported(super::docs::NEEDS_LIBREOFFICE_PDF.into()))?;
+            let tmp = TempOutput::new(out_dir, &stem);
+            progress(0.1);
+            super::docs::pdf_to_office(&soffice, first, tmp.path(), *format).await?;
+            vec![tmp.persist(out_dir, &stem, format.ext())?]
+        }
+        PdfOptions::Redact { terms } => {
+            let name = format!("{stem} (redacted)");
+            let tmp = TempOutput::new(out_dir, &name);
+            let (input, out, terms) = (first.clone(), tmp.path().to_path_buf(), terms.clone());
+            tauri::async_runtime::spawn_blocking(move || redact(&input, &out, &terms, 200))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::Repair => vec![one(out_dir, &format!("{stem} (repaired)"), |t| qpdf::repair_args(first, t)).await?],
+        PdfOptions::Crop { margins } => {
+            let name = format!("{stem} (cropped)");
+            let tmp = TempOutput::new(out_dir, &name);
+            let (input, out, m) = (first.clone(), tmp.path().to_path_buf(), *margins);
+            tauri::async_runtime::spawn_blocking(move || crop(&input, &out, m))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::Compare => {
+            let [a, b] = inputs else {
+                return Err(AppError::InvalidOptions("choose exactly two PDFs to compare".into()));
+            };
+            let (pa, pb) = (a.clone(), b.clone());
+            let (ta, tb) = tauri::async_runtime::spawn_blocking(move || Ok::<_, AppError>((page_texts(&pa)?, page_texts(&pb)?)))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            let html = super::pdf_compare::report(&stem_of(a), &stem_of(b), &ta, &tb);
+            let name = format!("{} vs {} (comparison)", stem_of(a), stem_of(b));
+            vec![write_output(out_dir, &name, "html", html.as_bytes(), || false)?]
         }
         PdfOptions::Ocr { languages, also_text } => return ocr(first, out_dir, languages, *also_text, limits.ocr_pages, progress, cancelled).await.inspect(|_| progress(1.0)),
         PdfOptions::ToImages { format, dpi } => {

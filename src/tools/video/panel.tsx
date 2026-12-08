@@ -177,6 +177,15 @@ export function VideoOptionsPanel({ value, onChange }: { value: VideoOptions; on
             {t("video.normalize")}
           </label>
         )}
+        {["mp4", "mkv", "webm"].includes(value.format) && (
+          <label className="flex items-center gap-2 text-sm" title={t("codec.hint")}>
+          <span className="text-muted-foreground">{t("codec.label")}</span>
+          <select value={value.codec ?? "h264"} onChange={(e) => set({ codec: e.target.value as "h264" | "av1" })} className={field}>
+            <option value="h264">{t("codec.h264")}</option>
+            <option value="av1">{t("codec.av1")}</option>
+          </select>
+        </label>
+        )}
         {!audioOnly && value.format !== "gif" && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={value.removeAudio} onChange={(e) => set({ removeAudio: e.target.checked })} className="accent-primary" />

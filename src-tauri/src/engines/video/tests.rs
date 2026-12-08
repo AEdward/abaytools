@@ -175,3 +175,13 @@ async fn auto_subtitles_file_and_burn() {
     assert!(seen.windows(2).all(|w| w[0] <= w[1]) && *seen.last().unwrap() == 1.0, "{seen:?}");
     assert!(no_temp_left(d.path()));
 }
+
+#[tokio::test]
+async fn av1_makes_a_playable_av1_mp4() {
+    let d = tempfile::tempdir().unwrap();
+    let src = make_clip(d.path(), "clip.mp4", "mp4").await;
+    let outs = convert(&src, d.path(), &opts(json!({ "format": "mp4", "codec": "av1" })), &Limits::paid(), &|_| {}).await.unwrap();
+    let info = probe(&outs[0]).await.unwrap();
+    assert_eq!(info.video.unwrap().codec, "av1");
+    assert!(no_temp_left(d.path()));
+}

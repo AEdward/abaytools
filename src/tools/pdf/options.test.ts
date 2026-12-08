@@ -73,3 +73,19 @@ describe("fill card", () => {
     }
   });
 });
+
+describe("new PDF tools", () => {
+  it("PDF to Word defaults to Word and needs no extra input", () => {
+    expect(defaultOptions("toWord")).toEqual({ op: "toOffice", format: "docx" });
+    expect(pdfBlocker(defaultOptions("toWord"), ["a.pdf"])).toBeNull();
+  });
+  it("redact needs words, crop needs sane margins, compare needs two files", () => {
+    expect(pdfBlocker({ op: "redact", terms: ["", " "] }, ["a.pdf"])).toBe("pdf.redact.needTerms");
+    expect(pdfBlocker({ op: "redact", terms: ["Jane"] }, ["a.pdf"])).toBeNull();
+    expect(pdfBlocker({ op: "crop", margins: [50, 0, 0, 0] }, ["a.pdf"])).toBe("pdf.crop.range");
+    expect(pdfBlocker({ op: "crop", margins: [45, 0, 45, 0] }, ["a.pdf"])).toBe("pdf.crop.range");
+    expect(pdfBlocker(defaultOptions("crop"), ["a.pdf"])).toBeNull();
+    expect(pdfBlocker({ op: "compare" }, ["a.pdf"])).toBe("pdf.compare.two");
+    expect(pdfBlocker({ op: "compare" }, ["a.pdf", "b.pdf"])).toBeNull();
+  });
+});

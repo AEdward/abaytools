@@ -57,6 +57,27 @@ impl OutFormat {
     }
 }
 
+/// Video codec for MP4 / MKV / WebM. AV1 (SVT-AV1, royalty-free) makes noticeably smaller files
+/// at the same quality but encodes slower; H.264 plays everywhere. H.265 is left out on purpose
+/// (patent licensing).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Codec {
+    #[default]
+    H264,
+    Av1,
+}
+
+/// AV1 through SVT-AV1: preset 8 is a good speed/size balance on ordinary computers.
+pub fn av1_args(rate: Option<u32>, crf: u8) -> Vec<String> {
+    let mut a = strs(&["-c:v", "libsvtav1", "-preset", "8", "-pix_fmt", "yuv420p"]);
+    match rate {
+        Some(kbps) => a.extend(["-b:v".into(), format!("{kbps}k")]),
+        None => a.extend(["-crf".into(), crf.to_string()]),
+    }
+    a
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Resolution {
     #[serde(rename = "keep")]
@@ -129,6 +150,9 @@ pub struct VideoOptions {
     /// Subtitles made from the speech (Pro, needs the downloaded speech model).
     #[serde(default)]
     pub auto_subtitles: Option<super::subtitles::AutoSubtitles>,
+    /// H.264 (default) or AV1 (smaller files) for MP4 / MKV / WebM.
+    #[serde(default)]
+    pub codec: Codec,
 }
 
 /// One-pass loudness normalisation.
@@ -208,6 +232,9 @@ impl VideoOptions {
             if self.merge || self.format.is_audio_only() {
                 return bad("subtitles can only be added when converting one video");
             }
+        }
+        if self.codec == Codec::Av1 && !matches!(self.format, OutFormat::Mp4 | OutFormat::Mkv | OutFormat::Webm) {
+            return bad("AV1 is available for MP4, MKV and WebM");
         }
         if let Some(a) = &self.auto_subtitles {
             a.validate()?;
@@ -590,6 +617,14 @@ fn video_args(opts: &VideoOptions, env: &EncodeEnv) -> Vec<String> {
         Quality::Quality { .. } => h264_kbps(level, out_size, out_fps),
     };
 
+    if opts.codec == Codec::Av1 {
+        let (rate, crf) = match opts.quality {
+            Quality::Bitrate { kbps } => (Some(kbps), 0),
+            Quality::Quality { level } => (None, match level { Level::High => 28, Level::Medium => 35, Level::Low => 42 }),
+        };
+        a.extend(av1_args(rate, crf));
+        return a;
+    }
     match opts.format {
         OutFormat::Mp4 | OutFormat::Mkv | OutFormat::Mov => {
             let level = match opts.quality {

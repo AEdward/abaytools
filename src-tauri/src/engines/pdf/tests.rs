@@ -248,3 +248,65 @@ async fn fill_form_fields_and_add_text() {
     assert!(text.contains("Approved") && text.contains("ሰላም") && text.contains("second line"), "{text}");
     assert!(go(std::slice::from_ref(&src), d.path(), json!({ "op": "fill", "spec": { "texts": [{ "page": 9, "x": 0.1, "y": 0.1, "text": "x" }] } })).await.is_err());
 }
+
+/// A small PDF with real text on every page (made with the stamp tool).
+async fn text_pdf(dir: &Path, name: &str, header: &str) -> PathBuf {
+    let src = sample_pdf(dir, name, &[600, 600]);
+    let out = go(std::slice::from_ref(&src), dir, json!({ "op": "stamp", "spec": { "header": header } })).await.unwrap();
+    let named = dir.join(format!("text-{name}"));
+    std::fs::rename(&out[0], &named).unwrap();
+    named
+}
+
+#[tokio::test]
+async fn redact_removes_the_words_for_good() {
+    let d = tempfile::tempdir().unwrap();
+    let src = text_pdf(d.path(), "letter.pdf", "Customer Jane Smith account 4471").await;
+    let out = go(std::slice::from_ref(&src), d.path(), json!({ "op": "redact", "terms": ["Jane Smith", "4471"] })).await.unwrap();
+    assert!(out[0].file_name().unwrap().to_string_lossy().contains("(redacted)"));
+    let texts = page_texts(&out[0]).join(" ");
+    assert!(!texts.contains("Jane") && !texts.contains("4471"), "redacted text must be gone: {texts}");
+    assert_eq!(page_sizes(&out[0], None).len(), 2, "same number of pages");
+    let none = go(std::slice::from_ref(&src), d.path(), json!({ "op": "redact", "terms": ["Nobody here"] })).await;
+    assert!(none.unwrap_err().to_string().contains("none of those words"));
+}
+
+#[tokio::test]
+async fn crop_repair_and_compare() {
+    let d = tempfile::tempdir().unwrap();
+    let a = text_pdf(d.path(), "v1.pdf", "Price is 100 birr").await;
+    let b = text_pdf(d.path(), "v2.pdf", "Price is 120 birr").await;
+
+    let before = page_sizes(&a, None);
+    let cropped = go(std::slice::from_ref(&a), d.path(), json!({ "op": "crop", "margins": [10, 10, 10, 10] })).await.unwrap();
+    let after = page_sizes(&cropped[0], None);
+    assert!((after[0].0 as f32 - before[0].0 as f32 * 0.8).abs() <= 2.0, "{before:?} -> {after:?}");
+
+    let repaired = go(std::slice::from_ref(&a), d.path(), json!({ "op": "repair" })).await.unwrap();
+    assert!(repaired[0].file_name().unwrap().to_string_lossy().contains("(repaired)"));
+    assert_eq!(page_sizes(&repaired[0], None).len(), 2);
+
+    let report = go(&[a.clone(), b.clone()], d.path(), json!({ "op": "compare" })).await.unwrap();
+    let html = std::fs::read_to_string(&report[0]).unwrap();
+    assert!(report[0].extension().unwrap() == "html");
+    assert!(html.contains("− Price is 100 birr") && html.contains("+ Price is 120 birr"), "{html}");
+    assert!(go(std::slice::from_ref(&a), d.path(), json!({ "op": "compare" })).await.is_err(), "needs two files");
+}
+
+#[tokio::test]
+async fn pdf_to_word_needs_text_and_uses_libreoffice() {
+    let d = tempfile::tempdir().unwrap();
+    let scan = sample_pdf(d.path(), "scan.pdf", &[600]);
+    assert!(!has_text(&scan).await.unwrap(), "pictures only");
+    let Some(_) = super::super::docs::detect_libreoffice(None) else {
+        eprintln!("LibreOffice not installed: skipping the conversion itself");
+        return;
+    };
+    let err = go(std::slice::from_ref(&scan), d.path(), json!({ "op": "toOffice", "format": "docx" })).await.unwrap_err().to_string();
+    assert!(err.contains("scan"), "{err}");
+    let src = text_pdf(d.path(), "report.pdf", "Quarterly report Abay").await;
+    let out = go(std::slice::from_ref(&src), d.path(), json!({ "op": "toOffice", "format": "docx" })).await.unwrap();
+    assert_eq!(out[0].extension().unwrap(), "docx");
+    let bytes = std::fs::read(&out[0]).unwrap();
+    assert!(bytes.starts_with(b"PK"), "a real .docx (zip)");
+}

@@ -24,6 +24,8 @@ pub enum Mode {
     Gif,
     /// Only choose an area and hand it back to the Recorder page.
     Pick,
+    /// Scroll the chosen area and stitch one long picture (web pages, chats, documents).
+    Scroll,
 }
 
 /// A rectangle in physical pixels.

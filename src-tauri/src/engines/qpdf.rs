@@ -62,6 +62,22 @@ pub enum PdfOptions {
     /// Page numbers, header/footer, text watermark, signature (PDFium).
     Stamp { spec: crate::engines::pdf_stamp::StampSpec },
     /// Scans (PDF or images) to a searchable PDF, optionally also plain text.
+    /// PDF -> Word / ODT / RTF / plain text (LibreOffice's PDF import).
+    #[serde(rename_all = "camelCase")]
+    ToOffice {
+        #[serde(default = "docx")]
+        format: crate::engines::docs::DocFormat,
+        #[serde(default)]
+        libreoffice_path: Option<std::path::PathBuf>,
+    },
+    /// Black out words or phrases for good: affected pages become images with the boxes burned in.
+    Redact { terms: Vec<String> },
+    /// Rebuild a damaged PDF (broken cross-reference tables, truncated files).
+    Repair,
+    /// Trim page edges by a percentage of each side: [top, right, bottom, left].
+    Crop { margins: [f32; 4] },
+    /// Show what changed between two PDFs (text), as a report you open in the browser.
+    Compare,
     #[serde(rename_all = "camelCase")]
     Ocr {
         languages: Vec<crate::engines::ocr::OcrLang>,
@@ -83,6 +99,11 @@ impl PdfOptions {
             Self::Protect { password } if password.is_empty() => return bad("enter a password"),
             Self::Ocr { languages, .. } if languages.is_empty() => return bad("choose at least one OCR language"),
             Self::Protect { password } | Self::Unlock { password } if password.contains(['\n', '\r']) => return bad("passwords cannot contain line breaks"),
+            Self::Redact { terms } if terms.iter().all(|t| t.trim().is_empty()) => return bad("enter the words to black out"),
+            Self::Redact { terms } if terms.len() > 50 || terms.iter().any(|t| t.chars().count() > 100) => return bad("up to 50 words or phrases, 100 characters each"),
+            Self::Crop { margins } if margins.iter().any(|m| !m.is_finite() || !(0.0..=45.0).contains(m)) => return bad("each margin must be 0 to 45%"),
+            Self::Crop { margins } if margins[0] + margins[2] >= 90.0 || margins[1] + margins[3] >= 90.0 => return bad("the margins would leave nothing of the page"),
+            Self::ToOffice { format, .. } if !matches!(format, crate::engines::docs::DocFormat::Docx | crate::engines::docs::DocFormat::Odt | crate::engines::docs::DocFormat::Rtf | crate::engines::docs::DocFormat::Txt) => return bad("choose Word, ODT, RTF or text"),
             Self::Stamp { spec } => spec.validate()?,
             Self::Fill { spec } => spec.validate()?,
             Self::Compress { dpi: Some(d), .. } if !(50..=300).contains(d) => return bad("image resolution must be 50-300 DPI"),
@@ -93,8 +114,19 @@ impl PdfOptions {
 
     /// Merge and Images→PDF turn all inputs into one file.
     pub fn combines_inputs(&self) -> bool {
-        matches!(self, Self::Merge | Self::FromImages)
+        matches!(self, Self::Merge | Self::FromImages | Self::Compare)
     }
+}
+
+fn docx() -> crate::engines::docs::DocFormat {
+    crate::engines::docs::DocFormat::Docx
+}
+
+/// qpdf rewrites the file from what it can read, which repairs broken structure. Pure.
+pub fn repair_args(input: &Path, out: &Path) -> Vec<String> {
+    let mut a = base();
+    a.extend([p(input), p(out)]);
+    a
 }
 
 /// Parses "1-3, 5, 8-z" (or "8-") against a page count into inclusive 1-based ranges.

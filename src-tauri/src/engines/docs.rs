@@ -83,12 +83,15 @@ pub fn pandoc_reader(ext: &str) -> Option<&'static str> {
 const OFFICE_INPUTS: &[&str] = &["doc", "docx", "odt", "rtf", "txt", "html", "htm", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
 
 
+pub const NEEDS_LIBREOFFICE_PDF: &str = "PDF to Word needs LibreOffice (free). Install it with one click on the Document Converter page, or set its location in Settings.";
 pub const NEEDS_LIBREOFFICE: &str = "Excel, PowerPoint and .doc files need LibreOffice to become PDFs. Install it with one click on the Document Converter page, or set its location in Settings.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     Pandoc { from: &'static str },
     Office,
+    /// PDF -> Word/ODT/RTF/TXT: LibreOffice's PDF import (text, images and layout boxes).
+    PdfToOffice,
     /// Markdown/EPUB -> DOCX with Pandoc, then DOCX -> PDF with LibreOffice.
     PandocThenOffice { from: &'static str },
     /// No LibreOffice: Pandoc lays the document out with the bundled Typst engine. Fine for
@@ -101,6 +104,12 @@ pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResul
     let same = ext == out.ext() || (out == DocFormat::Md && ext == "markdown") || (out == DocFormat::Html && ext == "htm");
     if same {
         return Err(AppError::Unsupported(format!("this file is already {}", out.ext().to_uppercase())));
+    }
+    if ext == "pdf" {
+        if !matches!(out, DocFormat::Docx | DocFormat::Odt | DocFormat::Rtf | DocFormat::Txt) {
+            return Err(AppError::Unsupported("a PDF can become Word, ODT, RTF or plain text".into()));
+        }
+        return if has_libreoffice { Ok(Route::PdfToOffice) } else { Err(AppError::Unsupported(NEEDS_LIBREOFFICE_PDF.into())) };
     }
     if out == DocFormat::Pdf {
         if !has_libreoffice {
@@ -173,18 +182,34 @@ pub fn file_url(p: &Path) -> String {
 
 /// A private profile per run lets this work even while the user has LibreOffice open.
 pub fn soffice_args(input: &Path, out_dir: &Path, profile: &Path) -> Vec<String> {
-    vec![
+    soffice_args_to(input, out_dir, profile, "pdf", None)
+}
+
+/// LibreOffice "convert to" a target (e.g. `docx:"MS Word 2007 XML"`), with an optional import
+/// filter (PDF files open in Draw unless told to use Writer's PDF import).
+pub fn soffice_args_to(input: &Path, out_dir: &Path, profile: &Path, target: &str, infilter: Option<&str>) -> Vec<String> {
+    let mut a = vec![
         format!("-env:UserInstallation={}", file_url(profile)),
         "--headless".into(),
         "--norestore".into(),
         "--nolockcheck".into(),
         "--nodefault".into(),
-        "--convert-to".into(),
-        "pdf".into(),
-        "--outdir".into(),
-        out_dir.to_string_lossy().into_owned(),
-        input.to_string_lossy().into_owned(),
-    ]
+    ];
+    if let Some(f) = infilter {
+        a.push(format!("--infilter={f}"));
+    }
+    a.extend(["--convert-to".into(), target.into(), "--outdir".into(), out_dir.to_string_lossy().into_owned(), input.to_string_lossy().into_owned()]);
+    a
+}
+
+/// The LibreOffice export target for a PDF turned into an editable document.
+pub fn office_target(out: DocFormat) -> &'static str {
+    match out {
+        DocFormat::Odt => "odt",
+        DocFormat::Rtf => "rtf",
+        DocFormat::Txt => "txt:Text (encoded):UTF8",
+        _ => "docx:MS Word 2007 XML",
+    }
 }
 
 fn is_soffice_name(p: &Path) -> bool {
@@ -231,6 +256,28 @@ pub fn office_profile_dir(cache: Option<PathBuf>, fallback: &Path) -> PathBuf {
     cache.map(|c| c.join("abaytools").join("libreoffice-profile")).unwrap_or_else(|| fallback.join("profile"))
 }
 
+/// PDF -> editable document. Scanned PDFs (no text) are refused with a hint to run OCR first.
+pub async fn pdf_to_office(soffice: &Path, input: &Path, dest: &Path, out: DocFormat) -> AppResult<()> {
+    if !super::pdf::has_text(input).await? {
+        return Err(AppError::Unsupported("this PDF is a scan (pictures of pages, no text). Make it searchable first with PDF Toolkit → Make searchable (OCR), then convert it.".into()));
+    }
+    let work = WorkDir::new()?;
+    let out_dir = work.path().join("out");
+    let profile = office_profile_dir(dirs::cache_dir(), work.path());
+    let _turn = OFFICE_LOCK.lock().await;
+    let cmd = sidecar::command_at(soffice, &soffice_args_to(input, &out_dir, &profile, office_target(out), Some("writer_pdf_import")));
+    if let Err(e) = sidecar::run_with_timeout(cmd, "LibreOffice", ENGINE_TIMEOUT).await {
+        let _ = fs::remove_dir_all(&profile);
+        return Err(e);
+    }
+    let produced = out_dir.join(format!("{}.{}", stem_of(input), out.ext()));
+    if !produced.is_file() {
+        return Err(AppError::Other("LibreOffice could not read this PDF. It may be damaged or password-protected (unlock it first).".into()));
+    }
+    fs::copy(&produced, dest)?;
+    Ok(())
+}
+
 async fn office_to_pdf(soffice: &Path, input: &Path, dest: &Path, work: &WorkDir) -> AppResult<()> {
     let out_dir = work.path().join("out");
     let profile = office_profile_dir(dirs::cache_dir(), work.path());
@@ -259,6 +306,7 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progres
     progress(0.1);
     match route {
         Route::Pandoc { from } => run_pandoc(input, tmp.path(), from, opts.format).await?,
+        Route::PdfToOffice => pdf_to_office(soffice.as_deref().expect("route checked"), input, tmp.path(), opts.format).await?,
         Route::Office => {
             let work = WorkDir::new()?;
             office_to_pdf(soffice.as_deref().expect("route checked"), input, tmp.path(), &work).await?;
