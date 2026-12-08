@@ -8,7 +8,7 @@ Items marked **(decide)** need an answer from the owner first.
 
 ## Next up (from 2026-12-03)
 - [x] Build an All-in-One **test** installer (built 2026-12-04, 155 MB, `src-tauri/target/release/bundle/nsis`). - [ ] Owner: install it and try the app. Test only: it uses the dev license key, never give it to customers.
-- [ ] Decide: launch with all 8 installers (All-in-One + 7 standalone) or only the All-in-One first (one-line change in `.github/workflows/release.yml`).
+- [x] Decided 2026-12-08: launch with all 8 installers (All-in-One + 7 standalone), on Windows and Mac; customers download any app on its own or in bundles.
 - [ ] Real release `.exe` needs: the real license server (website), the 2 GitHub secrets + `DOWNLOAD_BASE_URL` (`docs/RELEASING.md`), download hosting; ideally a signing certificate.
 
 ---
