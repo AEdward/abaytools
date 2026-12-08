@@ -126,6 +126,10 @@ pub async fn stop(app: &AppHandle) -> AppResult<PathBuf> {
 /// Starts a recording. `quick`: Some(gif) for recordings started from a shortcut.
 pub async fn start_session(app: AppHandle, opts: RecordOptions, output_dir: PathBuf, quick: Option<bool>) -> AppResult<()> {
     fs_utils::ensure_output_dir(&output_dir)?;
+    if is_recording(&app).await {
+        return Err(AppError::Other("a recording is already running".into()));
+    }
+    super::settings::take_daily(&app, ToolId::Recorder, 1)?;
     let limits = super::settings::effective_limits(&app, ToolId::Recorder);
     let enc = if limits.hardware_encoding { video::h264_encoder().await } else { H264Encoder::OpenH264 };
     let rec = app.state::<Recorder>();

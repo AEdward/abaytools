@@ -2,6 +2,7 @@
 //! free-mode limits. Limits are decided here and enforced in Rust; the UI only mirrors them.
 
 pub mod api;
+pub mod daily;
 pub mod public_key;
 pub mod store;
 
@@ -134,6 +135,8 @@ pub struct Limits {
     pub annotate_full: bool,
     /// AI features (automatic subtitles, background removal): Pro and Lifetime.
     pub ai: bool,
+    /// Free uses per day in this app (see `daily`); None = no daily limit.
+    pub daily: Option<u32>,
 }
 
 impl Limits {
@@ -150,6 +153,7 @@ impl Limits {
             capture_ocr: false,
             annotate_full: false,
             ai: false,
+            daily: None,
         }
     }
 
@@ -167,6 +171,7 @@ impl Limits {
             capture_ocr: true,
             annotate_full: true,
             ai: false,
+            daily: None,
         }
     }
 
@@ -184,6 +189,7 @@ impl Limits {
             capture_ocr: true,
             annotate_full: true,
             ai: true,
+            daily: None,
         }
     }
 
@@ -360,7 +366,7 @@ impl LicenseManager {
     pub fn limits_for(&self, tool: ToolId, now: DateTime<Utc>) -> Limits {
         match self.current.read().unwrap().as_ref() {
             Some(d) if self.is_unlocked(tool, now) => Limits::for_tier(d.tier()),
-            _ => Limits::free(),
+            _ => Limits { daily: Some(daily::free_daily(tool)), ..Limits::free() },
         }
     }
 

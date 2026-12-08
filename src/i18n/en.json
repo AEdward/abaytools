@@ -484,7 +484,8 @@
     "checkedNotRenewed": "No renewal found yet. If you just paid, wait a minute and check again.",
     "endedOn": "Your {plan} subscription ended on {date}.",
     "endedHelp": "The app now works as the free version; nothing was deleted. Renew on the website, then press \"Check my subscription\". Your key stays the same.",
-    "endedBanner": "Your subscription has ended: the free version limits apply again."
+    "endedBanner": "Your subscription has ended: the free version limits apply again.",
+    "limitDaily": "{left} of {n} left today"
   },
   "recorder": {
     "unsupported": "Screen recording is not available on this system yet. You can still edit existing videos.",

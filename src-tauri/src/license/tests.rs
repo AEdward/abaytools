@@ -97,15 +97,20 @@ fn free_limits_are_enforced() {
     assert!((1..=4).contains(&paid.max_parallel));
 }
 
+/// Free limits for one app: the shared free limits plus that app's daily number.
+fn free_for(tool: ToolId) -> Limits {
+    Limits { daily: Some(daily::free_daily(tool)), ..Limits::free() }
+}
+
 #[test]
 fn manager_state_and_overdue_pause() {
     // The manager verifies against the built-in key, so here we test the pieces it combines.
     let m = LicenseManager::new(DEVICE.into());
     assert!(!m.is_unlocked(ToolId::Pdf, t(NOW)));
-    assert_eq!(m.limits_for(ToolId::Pdf, t(NOW)), Limits::free());
+    assert_eq!(m.limits_for(ToolId::Pdf, t(NOW)), free_for(ToolId::Pdf));
     assert_eq!(m.max_parallel(t(NOW)), 1);
     let info = m.info(t(NOW));
-    assert!(!info.active && info.key_hint.is_none() && info.limits["pdf"] == Limits::free());
+    assert!(!info.active && info.key_hint.is_none() && info.limits["pdf"] == free_for(ToolId::Pdf));
     // A license signed by an unknown key is refused and explained.
     assert!(m.apply(&license(r#"["*"]"#, None, None), t(NOW)).is_err());
     assert!(m.info(t(NOW)).problem.unwrap().contains("signature"));
@@ -122,7 +127,7 @@ fn expired_mock_license_is_remembered_as_ended() {
     assert!(!info.active && info.problem.is_none());
     let ended = info.ended.expect("ended subscription shown");
     assert_eq!((ended.plan.as_str(), ended.key_hint.as_str()), ("3m", "TEST-3M"));
-    assert_eq!(m.limits_for(ToolId::Video, later), Limits::free());
+    assert_eq!(m.limits_for(ToolId::Video, later), free_for(ToolId::Video));
     // Turning the clock back afterwards does not bring it back.
     assert_eq!(m.apply(&s, t(NOW)), Err(LicenseError::Expired));
     // Renewed (a fresh run in its valid time): a valid license replaces the ended state.

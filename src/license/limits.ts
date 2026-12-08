@@ -14,6 +14,8 @@ export interface Limits {
   annotateFull: boolean;
   /** AI features (subtitles, background removal): Pro and Lifetime. */
   ai: boolean;
+  /** Free uses per day in this app; null = no daily limit. */
+  daily: number | null;
 }
 
 export interface LicenseInfo {
@@ -42,6 +44,7 @@ export const FREE_LIMITS: Limits = {
   captureOcr: false,
   annotateFull: false,
   ai: false,
+  daily: null,
 };
 
 /** Only the Free version watermarks recordings, so this tells Free from Basic/Pro. */

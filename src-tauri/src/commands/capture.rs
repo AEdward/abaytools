@@ -245,6 +245,12 @@ pub async fn capture_finish(app: AppHandle, index: usize, rect: Rect) -> AppResu
         drop(session);
         return start_quick_recording(app, &shot, rect, mode == Mode::Gif).await;
     }
+    // Free plan: screenshots (and screen text) per day.
+    if let Err(e) = super::settings::take_daily(&app, ToolId::Screenshot, 1) {
+        drop(session);
+        show_preview(&app, Preview::Error { message: e.to_string(), upgrade: true });
+        return Ok(());
+    }
     let img = tauri::async_runtime::spawn_blocking(move || screenshot::crop(&shot, rect))
         .await
         .map_err(|e| AppError::Other(e.to_string()))??;

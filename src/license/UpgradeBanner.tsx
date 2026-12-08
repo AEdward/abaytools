@@ -5,11 +5,33 @@ import { t } from "@/i18n";
 import type { ToolId } from "@/tools/registry";
 import { isFree } from "./limits";
 import { useLicense, useLimits } from "./store";
+import { useEffect, useState } from "react";
+import { api, inTauri } from "@/lib/tauri";
+import { useJobs } from "@/store/jobs";
+
+/** Free uses left today in this app (null = no daily limit), refreshed as jobs are added. */
+function useDailyLeft(tool: ToolId, daily: number | null): number | null {
+  const [left, setLeft] = useState<number | null>(null);
+  const jobCount = useJobs((s) => Object.keys(s.jobs).length);
+  useEffect(() => {
+    if (daily === null || !inTauri()) return;
+    let live = true;
+    api
+      .dailyLeft(tool)
+      .then((n) => live && setLeft(n))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [tool, daily, jobCount]);
+  return daily === null ? null : (left ?? daily);
+}
 
 /** Explains free-version limits for this tool, with an Upgrade link. Hidden when unlocked. */
 export function UpgradeBanner({ tool }: { tool: ToolId }) {
   const l = useLimits(tool);
   const ended = useLicense((s) => (s.info?.active ? null : s.info?.ended));
+  const left = useDailyLeft(tool, l.daily);
   if (!isFree(l)) return null;
   if (ended)
     return (
@@ -22,8 +44,9 @@ export function UpgradeBanner({ tool }: { tool: ToolId }) {
       </aside>
     );
   const parts = [
-    t("license.limitFiles").replace("{n}", String(l.maxFiles)),
-    l.maxInputBytes && t("license.limitSize").replace("{n}", String(Math.round(l.maxInputBytes / (1024 * 1024)))),
+    l.daily !== null && left !== null && t("license.limitDaily").replace("{left}", String(left)).replace("{n}", String(l.daily)),
+    tool !== "screenshot" && tool !== "recorder" && t("license.limitFiles").replace("{n}", String(l.maxFiles)),
+    tool !== "screenshot" && l.maxInputBytes && t("license.limitSize").replace("{n}", String(Math.round(l.maxInputBytes / (1024 * 1024)))),
     tool === "compress" && t("license.limitWatermark"),
     tool === "pdf" && l.ocrPages && t("license.limitOcr").replace("{n}", String(l.ocrPages)),
   ].filter(Boolean);

@@ -37,6 +37,7 @@ pub fn run() {
             if let Ok(dir) = app.path().app_local_data_dir() {
                 engines::models::set_dir(dir.join("models"));
             }
+            app.manage(license::daily::DailyUsage::load(app.path().app_local_data_dir().ok().map(|d| d.join("usage.json"))));
             let handle = app.handle().clone();
             let emit: Emit = Arc::new(move |event| {
                 let name = match event {
@@ -85,6 +86,7 @@ pub fn run() {
             commands::enqueue_jobs,
             commands::install_libreoffice,
             commands::model_status,
+            commands::settings::daily_left,
             commands::download_model,
             commands::cancel_model_download,
             commands::remove_model,

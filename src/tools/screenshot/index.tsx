@@ -5,6 +5,7 @@ import { Camera, Clapperboard, ImagePlus, Lock, Pipette, ScanText, Video, type L
 import { api, type CaptureMode } from "@/lib/tauri";
 import { brand } from "@/config/brand";
 import { useLimits } from "@/license/store";
+import { UpgradeBanner } from "@/license/UpgradeBanner";
 import { CaptureSettingsPanel } from "@/capture/CaptureSettingsPanel";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -44,6 +45,7 @@ export default function ScreenshotTool() {
         <h1 className="text-2xl font-semibold">{t("tools.screenshot.name")}</h1>
         <p className="text-sm text-muted-foreground">{t("tools.screenshot.summary")}</p>
       </header>
+      <UpgradeBanner tool="screenshot" />
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3">
         {ACTIONS.map(({ mode, icon: Icon }) => {

@@ -57,6 +57,21 @@ pub fn effective_limits(app: &AppHandle, tool: ToolId) -> Limits {
     app.state::<Prefs>().0.read().unwrap().apply(limits)
 }
 
+/// Free plan: counts `n` uses of `tool` today, or refuses with a "Plan limit:" error.
+pub fn take_daily(app: &AppHandle, tool: ToolId, n: u32) -> crate::error::AppResult<()> {
+    let limit = effective_limits(app, tool).daily;
+    let day = crate::license::daily::day_of(app.state::<LicenseManager>().clock(chrono::Utc::now()));
+    app.state::<crate::license::daily::DailyUsage>().take(tool, n, limit, &day)
+}
+
+/// Uses left today in `tool` (None = no daily limit).
+#[tauri::command]
+pub fn daily_left(app: AppHandle, tool: ToolId) -> Option<u32> {
+    let limit = effective_limits(&app, tool).daily?;
+    let day = crate::license::daily::day_of(app.state::<LicenseManager>().clock(chrono::Utc::now()));
+    Some(limit.saturating_sub(app.state::<crate::license::daily::DailyUsage>().used(tool, &day)))
+}
+
 /// Parallel jobs for the queue: the license maximum, lowered by the preference.
 pub fn max_parallel(app: &AppHandle) -> usize {
     let lic = app.state::<LicenseManager>().max_parallel(chrono::Utc::now());

@@ -24,10 +24,12 @@ use tauri::State;
 use uuid::Uuid;
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // Tauri injects each State separately
 pub fn enqueue_jobs(
     queue: State<'_, JobQueue>,
     licenses: State<'_, LicenseManager>,
     prefs: State<'_, settings::Prefs>,
+    usage: State<'_, crate::license::daily::DailyUsage>,
     tool: ToolId,
     inputs: Vec<PathBuf>,
     options: serde_json::Value,
@@ -77,6 +79,12 @@ pub fn enqueue_jobs(
             false
         }
     };
+    // Free plan: uses per day (one file = one use). Recorder exports are not counted: the
+    // recording itself was (see recorder::start_session).
+    if tool != ToolId::Recorder {
+        let day = crate::license::daily::day_of(licenses.clock(chrono::Utc::now()));
+        usage.take(tool, inputs.len() as u32, limits.daily, &day)?;
+    }
     let runner = runner_for(tool, limits);
     Ok(if combine && !inputs.is_empty() {
         vec![queue.enqueue_one(tool, inputs, output_dir, options, runner)]

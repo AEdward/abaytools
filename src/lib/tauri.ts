@@ -140,6 +140,7 @@ export const api = {
   detectLibreoffice: (custom: string | null) =>
     invoke<string | null>("detect_libreoffice", { custom }),
   installLibreoffice: () => invoke<string | null>("install_libreoffice"),
+  dailyLeft: (tool: import("@/tools/registry").ToolId) => invoke<number | null>("daily_left", { tool }),
   modelStatus: () => invoke<{ id: ModelId; bytes: number; installed: boolean }[]>("model_status"),
   downloadModel: (id: ModelId) => invoke<void>("download_model", { id }),
   cancelModelDownload: () => invoke<void>("cancel_model_download"),
