@@ -306,3 +306,13 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] **Abay eBook Converter** later: EPUB and PDF first; MOBI/AZW3 only after the engine licence question is settled (Calibre is GPL)
 - [ ] Skipped: Font Converter
 
+## Linux version (decided 2026-12-09: before Mac, no extra cost)
+Order: Windows launch -> **Linux** -> Mac.
+- [ ] **Stage 1: converters on Linux**: Video Converter, Image Converter, Video Compressor, Document Converter, PDF Toolkit (+ All-in-One without recorder/screenshot)
+  - [ ] Pin Linux x64 engines in scripts/binaries.json: ffmpeg (LGPL), Pandoc, Typst, qpdf, PDFium, Tesseract (+ eng/amh data), whisper.cpp
+  - [ ] Packages: AppImage (self-updating) + .deb + .rpm, built on GitHub's free Linux runners
+  - [ ] LibreOffice: detect it; point people to their system's app store instead of the one-click Windows installer
+  - [ ] Licenses, keyring (Secret Service), tray, autostart, AI models: test on Ubuntu + Fedora
+  - [ ] Website: Linux downloads on the download page, "Linux" in platforms/FAQ/llms.txt
+- [ ] **Stage 2: Screen Recorder + Screenshot on Linux**: X11 first (x11grab, PulseAudio/PipeWire for computer sound), then Wayland (screen-share portal + system permission prompt); global shortcuts and the capture overlay on Wayland; scrolling capture's scroll step
+
