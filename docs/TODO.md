@@ -297,3 +297,12 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] PDF to Excel (simple tables): text lines split into columns by the gaps; good for bank statements and price lists, weaker on complex layouts
 - [ ] PDF to PowerPoint (simple): one slide per page, the page as a picture (not editable text)
 - [ ] Later: PDF editor (images/shapes), PDF/A, AI summary/translate
+
+## Next products (decided 2026-12-09)
+- [ ] **Abay Audio Converter & Editor** (next product): MP3/M4A/WAV/FLAC/OGG/Opus/AAC conversion, waveform editor (trim, cut, fade in/out, join, volume, speed, normalise), ringtone maker; **Vocal Remover** as its Pro AI feature (separate voice and music, on-device model downloaded on first use)
+- [ ] **Abay Background Remover** as its own small app (reuses the Image Converter's AI): bulk folders, new background colour/image, transparent PNG
+- [ ] Website free online tools (search traffic): **QR & Barcode generator**, **Favicon & Icon maker**
+- [ ] **Spreadsheets in the Document Converter**: CSV / XLSX / ODS between each other and to PDF (with PDF to Excel above)
+- [ ] **Abay eBook Converter** later: EPUB and PDF first; MOBI/AZW3 only after the engine licence question is settled (Calibre is GPL)
+- [ ] Skipped: Font Converter
+
