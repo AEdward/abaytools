@@ -316,3 +316,21 @@ Order: Windows launch -> **Linux** -> Mac.
   - [ ] Website: Linux downloads on the download page, "Linux" in platforms/FAQ/llms.txt
 - [ ] **Stage 2: Screen Recorder + Screenshot on Linux**: X11 first (x11grab, PulseAudio/PipeWire for computer sound), then Wayland (screen-share portal + system permission prompt); global shortcuts and the capture overlay on Wayland; scrolling capture's scroll step
 
+## Growth and trust (decided 2026-12-09)
+Priority order: product quality and trust -> app stores and download sites -> reviews and Product Hunt -> referral/affiliate -> communities, YouTube, partnerships -> analytics.
+- [ ] **Microsoft Store** listing (free for individuals; trusted; no SmartScreen warning without buying a certificate) — best quick win
+- [ ] **winget** and **Chocolatey** packages (resubmit per version)
+- [ ] **Download sites**: Softpedia, Uptodown, MajorGeeks, FileHorse (+ AlternativeTo)
+- [ ] **Flathub** and **Snap** (with the Linux version); Mac App Store + Homebrew later (with Mac)
+- [ ] **VirusTotal**: scan each installer, link the clean result on the download page
+- [ ] **Review requests**: after a successful job, ask once (Trustpilot, G2, Capterra, Product Hunt)
+- [ ] **In-app "What's new"** after each update (from admin → App releases notes)
+- [ ] **Opt-in crash/error reports** (off by default, never file contents)
+- [ ] **Education plan** for schools and students (discount code or plan)
+- [ ] **Free Pro licences for reviewers** (bloggers/YouTubers) — possible today from admin
+- [ ] **Affiliate program** via Paddle (our partner codes already track sales)
+- [ ] **Product Hunt** launch per major tool; **YouTube tutorials** (faceless channels); helpful answers on Reddit/Quora
+- [ ] **Paraiba Technology business clients**: Teams licences
+- [ ] **Owner**: company + bank set up to receive international payouts (Paddle, AdSense)
+- Adjusted: no upload "share links" (breaks "files never leave your computer"); browser extension later; Lemon Squeezy not needed (Paddle chosen)
+
