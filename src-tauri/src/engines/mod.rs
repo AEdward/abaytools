@@ -12,6 +12,8 @@ pub mod pdf_write;
 pub mod qpdf;
 pub mod pdf_compare;
 pub mod scroll_capture;
+pub mod faces;
+pub mod upscale;
 pub mod models;
 pub mod subtitles;
 pub mod background;

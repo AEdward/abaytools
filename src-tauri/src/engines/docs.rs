@@ -106,8 +106,8 @@ pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResul
         return Err(AppError::Unsupported(format!("this file is already {}", out.ext().to_uppercase())));
     }
     if ext == "pdf" {
-        if !matches!(out, DocFormat::Docx | DocFormat::Odt | DocFormat::Rtf | DocFormat::Txt) {
-            return Err(AppError::Unsupported("a PDF can become Word, ODT, RTF or plain text".into()));
+        if !matches!(out, DocFormat::Docx | DocFormat::Odt | DocFormat::Rtf | DocFormat::Txt | DocFormat::Md) {
+            return Err(AppError::Unsupported("a PDF can become Word, ODT, RTF, Markdown or plain text".into()));
         }
         return if has_libreoffice { Ok(Route::PdfToOffice) } else { Err(AppError::Unsupported(NEEDS_LIBREOFFICE_PDF.into())) };
     }
@@ -258,6 +258,13 @@ pub fn office_profile_dir(cache: Option<PathBuf>, fallback: &Path) -> PathBuf {
 
 /// PDF -> editable document. Scanned PDFs (no text) are refused with a hint to run OCR first.
 pub async fn pdf_to_office(soffice: &Path, input: &Path, dest: &Path, out: DocFormat) -> AppResult<()> {
+    // Markdown: Word first, then Pandoc turns it into clean Markdown (images left out).
+    if out == DocFormat::Md {
+        let work = WorkDir::new()?;
+        let docx = work.path().join(format!("{}.docx", stem_of(input)));
+        Box::pin(pdf_to_office(soffice, input, &docx, DocFormat::Docx)).await?;
+        return run_pandoc(&docx, dest, "docx", DocFormat::Md).await;
+    }
     if !super::pdf::has_text(input).await? {
         return Err(AppError::Unsupported("this PDF is a scan (pictures of pages, no text). Make it searchable first with PDF Toolkit → Make searchable (OCR), then convert it.".into()));
     }

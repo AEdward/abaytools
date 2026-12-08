@@ -106,6 +106,12 @@ pub struct ImageOptions {
     pub flip_h: bool,
     #[serde(default)]
     pub flip_v: bool,
+    /// Blur every face found (Pro, needs the downloaded face model).
+    #[serde(default)]
+    pub blur_faces: bool,
+    /// Make the picture 2× or 4× bigger with AI (Pro, needs the upscaling model).
+    #[serde(default)]
+    pub upscale: Option<u8>,
     /// Cut out the main subject (Pro, needs the downloaded background model). Formats without
     /// transparency (JPG, BMP, PDF) get `background` as the new background colour.
     #[serde(default)]
@@ -200,6 +206,9 @@ impl ImageOptions {
             }
             Resize::Exact { width, height, .. } if !dim_ok(width) || !dim_ok(height) => return bad("size out of range"),
             _ => {}
+        }
+        if self.upscale.is_some_and(|f| f != 2 && f != 4) {
+            return bad("upscale by 2 or 4");
         }
         if !matches!(self.rotate, 0 | 90 | 180 | 270) {
             return bad("rotate by 90, 180 or 270 degrees");
@@ -457,9 +466,22 @@ pub fn convert_job(
     if let Some(logo) = opts.watermark.as_ref().and_then(mark::logo_path) {
         crate::fs_utils::validate_input(logo)?;
     }
-    // The model loads once for the whole batch.
+    // The AI models load once for the whole batch.
     let cutter = if opts.remove_background { Some(super::background::Cutter::load()?) } else { None };
+    let faces = if opts.blur_faces { Some(super::faces::FaceFinder::load()?) } else { None };
+    let upscaler = match opts.upscale {
+        Some(_) => Some(super::upscale::Upscaler::load()?),
+        None => None,
+    };
     let marked = |img: DynamicImage| {
+        let img = match (&upscaler, opts.upscale) {
+            (Some(u), Some(f)) => u.upscale(&img, f, &|_| {})?,
+            _ => img,
+        };
+        let img = match &faces {
+            Some(f) => f.blur(&img)?,
+            None => img,
+        };
         let img = match &cutter {
             Some(c) => c.cut(&img)?,
             None => img,

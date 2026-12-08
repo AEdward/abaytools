@@ -127,7 +127,12 @@
       "addFirst": "Add a picture first to draw the crop on it.",
       "loading": "Loading the picture…",
       "batchNote": "The same area (as a share of the picture) is used for every image."
-    }
+    },
+    "upscale": "Upscale (AI)",
+    "upscaleOff": "Off",
+    "upscaleHint": "Bigger and sharper, made on this computer. Pictures up to 2000 px; can take a minute.",
+    "blurFaces": "Blur faces",
+    "blurFacesHint": "Finds every face and blurs it (AI, on this computer)."
   },
   "video": {
     "options": "Video options",
@@ -277,7 +282,7 @@
     "loInstalling": "Installing… Windows may ask for permission.",
     "loInstalled": "LibreOffice is installed.",
     "needsLo": "Excel, PowerPoint and old .doc files need LibreOffice to become PDFs. Install it with the button above.",
-    "pdfTargets": "A PDF can become Word (DOCX), ODT, RTF or plain text.",
+    "pdfTargets": "A PDF can become Word (DOCX), ODT, RTF, Markdown or plain text.",
     "pdfNeedsLo": "PDF to Word needs LibreOffice (free). Install it with one click above."
   },
   "pdf": {
@@ -355,6 +360,10 @@
       "compare": {
         "name": "Compare",
         "desc": "See what changed between two versions of a PDF."
+      },
+      "scan": {
+        "name": "Scan to PDF",
+        "desc": "Photos or scans of pages become one searchable PDF."
       }
     },
     "splitMode": "Split into",
@@ -478,7 +487,8 @@
       "odt": "OpenDocument (.odt)",
       "rtf": "Rich text (.rtf)",
       "txt": "Plain text (.txt)",
-      "note": "Uses LibreOffice (free; install it from the Document Converter page). Text and pictures come across; complex layouts may shift. Scanned PDFs need Make searchable (OCR) first."
+      "note": "Uses LibreOffice (free; install it from the Document Converter page). Text and pictures come across; complex layouts may shift. Scanned PDFs need Make searchable (OCR) first.",
+      "md": "Markdown (.md)"
     },
     "redact": {
       "terms": "Words or phrases to black out (one per line)",
@@ -500,7 +510,8 @@
     "compare": {
       "note": "Add the two PDFs (older first). You get a report that opens in your browser, showing which lines were added or removed on each page. It compares the text, not pictures.",
       "two": "Add exactly two PDFs to compare."
-    }
+    },
+    "scanNote": "Add the photos in page order. They are joined into one PDF and the text is recognised, so you can search and copy it. Phone photos work too."
   },
   "license": {
     "title": "License",
@@ -802,7 +813,7 @@
     "downloading": "Downloading the AI model: {done} of {total}",
     "cancel": "Cancel",
     "whySpeech": "It runs on this computer: your audio never leaves it.",
-    "whyBackground": "It runs on this computer: your photos never leave it."
+    "whyBackground": "It runs on this computer: your pictures never leave it."
   },
   "codec": {
     "label": "Codec",

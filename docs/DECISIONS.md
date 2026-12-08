@@ -362,3 +362,10 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **Redact**: search the words (PDFium) and replace every page with a match by a 200-DPI picture of itself with black boxes burned in — nothing hidden survives. Pages without matches are copied untouched. (Trade-off: redacted pages are no longer selectable text.)
 - **Repair** (qpdf rewrite), **Crop pages** (% per side, crop + media box), **Compare** (page-by-page text diff, HTML report).
 - **Scrolling capture** (Screenshot): select an area; the app scrolls it with the mouse wheel, captures, finds where each picture continues the last (row signatures) and stitches. Stops at the page end, 20,000 px or 60 steps. Windows only for now. Pages with sticky headers or moving content may stop early.
+
+## Second round of competitor gaps (2026-12-09)
+- **PDF to Markdown**: PDF → DOCX (LibreOffice) → Markdown (Pandoc); also a format in the PDF Toolkit's "PDF to Word" card and the Document Converter.
+- **Scan to PDF** (PDF Toolkit): photos/scans in order → one PDF (image engine) → OCR text layer; OCR page limits apply.
+- **Blur faces** (Image Converter, Pro): UltraFace RFB-320 (MIT, 1.1 MB, downloaded on first use, pinned SHA-256); anchors + softmax + box decoding + NMS written in Rust; faces grown 15% and blurred with sigma ≈ size/8. Verified on a standard test portrait.
+- **Upscale 2×/4×** (Image Converter, Pro): Real-ESRGAN general x4v3 (BSD-3, 4.9 MB, downloaded on first use); 96 px tiles with 8 px overlap; 2× is the 4× result scaled down; alpha kept; pictures up to 2000 px.
+- Comparison pages on the website updated; new Abay vs iLovePDF (28 of 33) and Abay vs iLoveIMG.

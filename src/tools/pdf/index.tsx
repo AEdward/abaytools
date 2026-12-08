@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Crop, Diff, Droplets, Eraser, FileImage, FileStack, FileText, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput, Wrench } from "lucide-react";
+import { ArrowLeft, Camera, Crop, Diff, Droplets, Eraser, FileImage, FileStack, FileText, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput, Wrench } from "lucide-react";
 import { useSettings } from "@/store/settings";
 import { ToolWorkspace } from "@/components/ToolWorkspace";
 import { api, inTauri, type Job } from "@/lib/tauri";
@@ -31,6 +31,7 @@ const ICONS: Record<OpId, typeof FileStack> = {
   crop: Crop,
   repair: Wrench,
   compare: Diff,
+  scan: Camera,
 };
 
 function Cards({ onPick }: { onPick: (op: OpId) => void }) {
@@ -203,7 +204,8 @@ function OpPanel({
           </label>
         </div>
       );
-    case "ocr": {
+    case "ocr":
+    case "scan": {
       const toggle = (l: OcrLang) =>
         set({
           ...o,
@@ -219,12 +221,14 @@ function OpPanel({
                 {t(`pdf.ocrLang.${l}`)}
               </label>
             ))}
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={o.alsoText} onChange={(e) => set({ ...o, alsoText: e.target.checked })} className="accent-primary" />
-              {t("pdf.ocrAlsoText")}
-            </label>
+            {o.op === "ocr" && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={o.alsoText} onChange={(e) => set({ ...o, alsoText: e.target.checked })} className="accent-primary" />
+                {t("pdf.ocrAlsoText")}
+              </label>
+            )}
           </div>
-          <p className="text-xs text-muted-foreground">{t("pdf.ocrNote")}</p>
+          <p className="text-xs text-muted-foreground">{t(o.op === "scan" ? "pdf.scanNote" : "pdf.ocrNote")}</p>
           {o.languages.length === 0 && (
             <p role="alert" className="text-red-600">
               {t("pdf.ocrNoLang")}
@@ -242,6 +246,7 @@ function OpPanel({
               <option value="docx">{t("pdf.toWord.docx")}</option>
               <option value="odt">{t("pdf.toWord.odt")}</option>
               <option value="rtf">{t("pdf.toWord.rtf")}</option>
+              <option value="md">{t("pdf.toWord.md")}</option>
               <option value="txt">{t("pdf.toWord.txt")}</option>
             </select>
           </label>

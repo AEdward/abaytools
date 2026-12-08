@@ -121,7 +121,7 @@ export interface CaptureSettings {
 export const inTauri = () => isTauri();
 
 /** AI models downloaded on first use (Rust `engines::models::ModelId`). */
-export type ModelId = "speechStandard" | "speechBetter" | "background";
+export type ModelId = "speechStandard" | "speechBetter" | "background" | "faces" | "upscale";
 
 export const api = {
   enqueueJobs: (

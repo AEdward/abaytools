@@ -19,6 +19,10 @@ export interface ImageOptions {
   watermark?: Watermark;
   /** Output name pattern: {name} = original name, {n} = number. */
   rename?: string;
+  /** Blur every face (Pro; needs the face model). */
+  blurFaces?: boolean;
+  /** Make it 2x or 4x bigger with AI (Pro; needs the upscaling model). */
+  upscale?: 2 | 4;
   /** Cut out the main subject (Pro; needs the background model). */
   removeBackground?: boolean;
   /** Crop as shares (0..1) of the picture, applied to every image. */

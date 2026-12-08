@@ -167,6 +167,28 @@ export function ImageOptionsPanel({ value, onChange, file = null }: { value: Ima
       <EditPanel value={value} set={set} file={file} />
       <div className="flex flex-col gap-2 text-sm">
         <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">{t("image.upscale")}</span>
+          <select
+            value={value.upscale ?? ""}
+            onChange={(e) => set({ upscale: e.target.value ? (Number(e.target.value) as 2 | 4) : undefined })}
+            className={field}
+          >
+            <option value="">{t("image.upscaleOff")}</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+          <span className="text-xs text-muted-foreground">{t("image.upscaleHint")}</span>
+        </label>
+        {value.upscale && <AiModelGate id="upscale" ai={ai} />}
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={!!value.blurFaces} onChange={(e) => set({ blurFaces: e.target.checked })} className="accent-primary" />
+          {t("image.blurFaces")}
+          <span className="text-xs text-muted-foreground">{t("image.blurFacesHint")}</span>
+        </label>
+        {value.blurFaces && <AiModelGate id="faces" ai={ai} />}
+      </div>
+      <div className="flex flex-col gap-2 text-sm">
+        <label className="flex items-center gap-2">
           <input type="checkbox" checked={!!value.removeBackground} onChange={(e) => set({ removeBackground: e.target.checked })} className="accent-primary" />
           {t("image.removeBg")}
           <span className="text-xs text-muted-foreground">{NO_ALPHA.has(value.format) ? t("image.removeBgColour") : t("image.removeBgHint")}</span>

@@ -294,4 +294,6 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] PDF: redact, repair, crop pages, compare
 - [x] Scrolling capture (Windows)
 - [ ] Decide the free recording length (now 15 minutes)
-- [ ] Later: PDF to Excel/PowerPoint, upscaling, PDF editor (images/shapes)
+- [ ] PDF to Excel (simple tables): text lines split into columns by the gaps; good for bank statements and price lists, weaker on complex layouts
+- [ ] PDF to PowerPoint (simple): one slide per page, the page as a picture (not editable text)
+- [ ] Later: PDF editor (images/shapes), PDF/A, AI summary/translate

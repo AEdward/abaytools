@@ -310,3 +310,30 @@ async fn pdf_to_word_needs_text_and_uses_libreoffice() {
     let bytes = std::fs::read(&out[0]).unwrap();
     assert!(bytes.starts_with(b"PK"), "a real .docx (zip)");
 }
+
+#[tokio::test]
+async fn scan_photos_to_one_searchable_pdf() {
+    let d = tempfile::tempdir().unwrap();
+    let page1 = text_image(d.path()).await;
+    let page2 = d.path().join("page2.png");
+    std::fs::copy(&page1, &page2).unwrap();
+    let out = go(&[page1.clone(), page2], d.path(), json!({ "op": "scan", "languages": ["eng"] })).await.unwrap();
+    assert_eq!(out.len(), 1);
+    assert_eq!(page_sizes(&out[0], None).len(), 2, "both photos, in order");
+    let text = page_texts(&out[0]).join(" ");
+    assert!(text.contains("Hello"), "searchable: {text}");
+}
+
+#[tokio::test]
+async fn pdf_to_markdown() {
+    if super::super::docs::detect_libreoffice(None).is_none() {
+        eprintln!("LibreOffice not installed: skipping");
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let src = text_pdf(d.path(), "notes.pdf", "Meeting notes Abay").await;
+    let out = go(std::slice::from_ref(&src), d.path(), json!({ "op": "toOffice", "format": "md" })).await.unwrap();
+    assert_eq!(out[0].extension().unwrap(), "md");
+    let md = std::fs::read_to_string(&out[0]).unwrap();
+    assert!(md.contains("Meeting notes Abay"), "{md}");
+}

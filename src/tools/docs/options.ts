@@ -15,7 +15,7 @@ export const DOC_INPUT_EXTS = ["pdf", "docx", "doc", "odt", "md", "markdown", "h
 export const OFFICE_ONLY_EXTS = ["doc", "xlsx", "xls", "ods", "pptx", "ppt", "odp"];
 
 /** A PDF can become these (LibreOffice reads the PDF). */
-export const FROM_PDF: DocFormat[] = ["docx", "odt", "rtf", "txt"];
+export const FROM_PDF: DocFormat[] = ["docx", "odt", "rtf", "md", "txt"];
 
 /** These need LibreOffice for PDF; other documents use the built-in engine when it is missing. */
 export const NEEDS_LO_EXTS = ["doc", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];

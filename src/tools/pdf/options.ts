@@ -1,6 +1,6 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill" | "toWord" | "redact" | "repair" | "crop" | "compare";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill" | "toWord" | "redact" | "repair" | "crop" | "compare" | "scan";
 export type StampCard = "number" | "watermark" | "sign";
 export type Edge = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomCenter" | "bottomRight";
 /** Mirrors Rust `engines::pdf_stamp::StampSpec`. */
@@ -43,7 +43,8 @@ export type PdfOptions =
   // Three cards share the backend's "stamp" operation; `card` only steers the UI.
   | { op: "stamp"; card: StampCard; spec: StampSpec }
   | { op: "fill"; spec: FillSpec }
-  | { op: "toOffice"; format: "docx" | "odt" | "rtf" | "txt"; libreofficePath?: string }
+  | { op: "toOffice"; format: "docx" | "odt" | "rtf" | "txt" | "md"; libreofficePath?: string }
+  | { op: "scan"; languages: OcrLang[] }
   | { op: "redact"; terms: string[] }
   | { op: "repair" }
   | { op: "crop"; margins: [number, number, number, number] }
@@ -95,6 +96,7 @@ export const OPS: OpInfo[] = [
   { id: "sign", accept: PDF_EXTS },
   { id: "fill", accept: PDF_EXTS },
   { id: "toWord", accept: PDF_EXTS },
+  { id: "scan", accept: IMAGE_EXTS, ordered: true },
   { id: "redact", accept: PDF_EXTS },
   { id: "crop", accept: PDF_EXTS },
   { id: "repair", accept: PDF_EXTS },
@@ -149,6 +151,8 @@ export function defaultOptions(op: OpId): PdfOptions {
       return { op: "toOffice", format: "docx" };
     case "redact":
       return { op, terms: [] };
+    case "scan":
+      return { op, languages: ["eng", "amh"] };
     case "crop":
       return { op, margins: [5, 5, 5, 5] };
     default:
@@ -191,6 +195,7 @@ export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string
     case "unlock":
       return o.password === "" ? "pdf.password" : null;
     case "ocr":
+    case "scan":
       return o.languages.length === 0 ? "pdf.ocrNoLang" : null;
     case "redact":
       return o.terms.some((t) => t.trim()) ? null : "pdf.redact.needTerms";

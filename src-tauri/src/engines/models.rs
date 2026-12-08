@@ -15,6 +15,10 @@ pub enum ModelId {
     SpeechBetter,
     /// U²-Netp (from rembg): cuts the subject out of a photo, about 4.6 MB.
     Background,
+    /// UltraFace RFB-320 (MIT): finds faces to blur, about 1.1 MB.
+    Faces,
+    /// Real-ESRGAN general x4v3 (BSD-3): makes pictures bigger and sharper, about 4.9 MB.
+    Upscale,
 }
 
 pub struct ModelSpec {
@@ -25,7 +29,7 @@ pub struct ModelSpec {
 }
 
 impl ModelId {
-    pub const ALL: [ModelId; 3] = [ModelId::SpeechStandard, ModelId::SpeechBetter, ModelId::Background];
+    pub const ALL: [ModelId; 5] = [ModelId::SpeechStandard, ModelId::SpeechBetter, ModelId::Background, ModelId::Faces, ModelId::Upscale];
 
     pub fn spec(self) -> ModelSpec {
         match self {
@@ -46,6 +50,18 @@ impl ModelId {
                 url: "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx",
                 sha256: "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8",
                 bytes: 4_574_861,
+            },
+            ModelId::Faces => ModelSpec {
+                file: "ultraface-rfb-320.onnx",
+                url: "https://huggingface.co/Arm/ultraface-rfb-320-onnx-raspberry/resolve/main/ultraface-rfb-320_raspberry_onnx_original.onnx",
+                sha256: "360f8c2d9c070f0a8d28b2bf6b3a3ec5ad69625618796f049908522e2275cd4a",
+                bytes: 1_121_822,
+            },
+            ModelId::Upscale => ModelSpec {
+                file: "realesr-general-x4v3.onnx",
+                url: "https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/resolve/main/realesr-general-x4v3.onnx",
+                sha256: "1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112",
+                bytes: 4_866_417,
             },
         }
     }
@@ -75,7 +91,12 @@ pub fn installed(id: ModelId) -> Option<PathBuf> {
 /// The model, or a clear "download it first" error.
 pub fn require(id: ModelId) -> AppResult<PathBuf> {
     installed(id).ok_or_else(|| {
-        let what = if id == ModelId::Background { "background model" } else { "speech model" };
+        let what = match id {
+            ModelId::Background => "background model",
+            ModelId::Faces => "face model",
+            ModelId::Upscale => "upscaling model",
+            _ => "speech model",
+        };
         AppError::InvalidOptions(format!("download the {what} first (it is needed once)"))
     })
 }
@@ -167,7 +188,7 @@ mod tests {
         assert_eq!(files.len(), ModelId::ALL.len());
         for m in ModelId::ALL {
             let s = m.spec();
-            assert!(s.url.starts_with("https://") && s.url.ends_with(s.file));
+            assert!(s.url.starts_with("https://") && s.url.rsplit(".").next() == s.file.rsplit(".").next(), "{}", s.url);
             assert_eq!(s.sha256.len(), 64);
         }
     }

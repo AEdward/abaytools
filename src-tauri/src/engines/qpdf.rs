@@ -78,6 +78,8 @@ pub enum PdfOptions {
     Crop { margins: [f32; 4] },
     /// Show what changed between two PDFs (text), as a report you open in the browser.
     Compare,
+    /// Scan to PDF: photos or scans of pages -> one searchable PDF (images joined, then OCR).
+    Scan { languages: Vec<crate::engines::ocr::OcrLang> },
     #[serde(rename_all = "camelCase")]
     Ocr {
         languages: Vec<crate::engines::ocr::OcrLang>,
@@ -97,13 +99,13 @@ impl PdfOptions {
             Self::Pages { pages } if pages.iter().any(|p| p.page == 0 || p.rotate % 90 != 0 || p.rotate >= 360) => return bad("invalid page edit"),
             Self::ToImages { dpi, .. } if !(36..=600).contains(dpi) => return bad("DPI must be between 36 and 600"),
             Self::Protect { password } if password.is_empty() => return bad("enter a password"),
-            Self::Ocr { languages, .. } if languages.is_empty() => return bad("choose at least one OCR language"),
+            Self::Ocr { languages, .. } | Self::Scan { languages } if languages.is_empty() => return bad("choose at least one OCR language"),
             Self::Protect { password } | Self::Unlock { password } if password.contains(['\n', '\r']) => return bad("passwords cannot contain line breaks"),
             Self::Redact { terms } if terms.iter().all(|t| t.trim().is_empty()) => return bad("enter the words to black out"),
             Self::Redact { terms } if terms.len() > 50 || terms.iter().any(|t| t.chars().count() > 100) => return bad("up to 50 words or phrases, 100 characters each"),
             Self::Crop { margins } if margins.iter().any(|m| !m.is_finite() || !(0.0..=45.0).contains(m)) => return bad("each margin must be 0 to 45%"),
             Self::Crop { margins } if margins[0] + margins[2] >= 90.0 || margins[1] + margins[3] >= 90.0 => return bad("the margins would leave nothing of the page"),
-            Self::ToOffice { format, .. } if !matches!(format, crate::engines::docs::DocFormat::Docx | crate::engines::docs::DocFormat::Odt | crate::engines::docs::DocFormat::Rtf | crate::engines::docs::DocFormat::Txt) => return bad("choose Word, ODT, RTF or text"),
+            Self::ToOffice { format, .. } if !matches!(format, crate::engines::docs::DocFormat::Docx | crate::engines::docs::DocFormat::Odt | crate::engines::docs::DocFormat::Rtf | crate::engines::docs::DocFormat::Txt | crate::engines::docs::DocFormat::Md) => return bad("choose Word, ODT, RTF, Markdown or text"),
             Self::Stamp { spec } => spec.validate()?,
             Self::Fill { spec } => spec.validate()?,
             Self::Compress { dpi: Some(d), .. } if !(50..=300).contains(d) => return bad("image resolution must be 50-300 DPI"),
@@ -114,7 +116,7 @@ impl PdfOptions {
 
     /// Merge and Images→PDF turn all inputs into one file.
     pub fn combines_inputs(&self) -> bool {
-        matches!(self, Self::Merge | Self::FromImages | Self::Compare)
+        matches!(self, Self::Merge | Self::FromImages | Self::Compare | Self::Scan { .. })
     }
 }
 

@@ -648,6 +648,21 @@ pub async fn run(
                 }
             }
         }
+        PdfOptions::Scan { languages } => {
+            // 1. The photos/scans become one PDF (in order); 2. OCR adds the text layer.
+            let cancelled = std::sync::Arc::new(cancelled);
+            let work = WorkDir::new()?;
+            let o = ImageOptions::from_json(&serde_json::json!({ "format": "pdf", "pdfMode": "combined", "quality": 85 }))?;
+            let (ins, dir, c1) = (inputs.to_vec(), work.path().to_path_buf(), cancelled.clone());
+            let joined = tauri::async_runtime::spawn_blocking(move || img_engine::convert_job(&ins, &dir, &o, &|_| {}, &move || c1()))
+                .await
+                .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            progress(0.2);
+            let c2 = cancelled.clone();
+            let outs = ocr(&joined[0], out_dir, languages, false, limits.ocr_pages, &|p| progress(0.2 + 0.8 * p), move || c2()).await?;
+            progress(1.0);
+            return Ok(outs);
+        }
         PdfOptions::FromImages => {
             let o = ImageOptions::from_json(&serde_json::json!({ "format": "pdf", "pdfMode": "combined", "quality": 90 }))?;
             let (inputs, dir) = (inputs.to_vec(), out_dir.to_path_buf());

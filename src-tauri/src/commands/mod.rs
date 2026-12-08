@@ -54,6 +54,14 @@ pub fn enqueue_jobs(
                 needs_ai(&limits)?;
                 models::require(ModelId::Background)?;
             }
+            if o.blur_faces {
+                needs_ai(&limits)?;
+                models::require(ModelId::Faces)?;
+            }
+            if o.upscale.is_some() {
+                needs_ai(&limits)?;
+                models::require(ModelId::Upscale)?;
+            }
             o.combines_inputs()
         }
         ToolId::Video => {
@@ -166,7 +174,7 @@ pub async fn install_libreoffice(app: tauri::AppHandle) -> AppResult<Option<Path
 
 /// AI features (automatic subtitles, background removal) are in Pro (spec pricing).
 fn needs_ai(limits: &crate::license::Limits) -> AppResult<()> {
-    if limits.ai { Ok(()) } else { Err(crate::error::AppError::Limit("AI features (automatic subtitles, background removal) are in Pro".into())) }
+    if limits.ai { Ok(()) } else { Err(crate::error::AppError::Limit("AI features (automatic subtitles, background removal, face blurring, upscaling) are in Pro".into())) }
 }
 
 #[derive(Clone, serde::Serialize)]
