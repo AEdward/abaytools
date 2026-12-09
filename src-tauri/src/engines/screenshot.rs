@@ -286,4 +286,14 @@ mod tests {
         let a = text_args(Path::new("r.png"), &[OcrLang::Eng, OcrLang::Amh], Path::new("td"));
         assert_eq!(a[2..6], ["r.png", "stdout", "-l", "eng+amh"]);
     }
+
+    /// Linux X11: every monitor is captured (CI: Xvfb 1280x720). `cargo test -- --ignored linux_x11`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn linux_x11_screenshot_of_every_monitor() {
+        let s = capture_all(Mode::Image, false).expect("capture works");
+        assert_eq!((s.monitors[0].width, s.monitors[0].height), (1280, 720));
+        assert!(s.monitors[0].image.is_file());
+    }
 }

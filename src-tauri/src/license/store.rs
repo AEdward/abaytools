@@ -42,3 +42,18 @@ pub fn save_seen(t: chrono::DateTime<chrono::Utc>) {
         let _ = e.set_password(&t.to_rfc3339());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// Linux: the licence clock round-trips through the Secret Service (CI: gnome-keyring in a
+    /// D-Bus session). `cargo test -- --ignored linux_x11`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn linux_x11_keyring_round_trip() {
+        let t = chrono::DateTime::parse_from_rfc3339("2026-12-09T10:00:00Z").unwrap().with_timezone(&chrono::Utc);
+        super::save_seen(t);
+        assert_eq!(super::load_seen(), Some(t), "the keyring stored and returned the value");
+    }
+}
+

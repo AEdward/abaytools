@@ -161,7 +161,6 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Trim the Tesseract bundle: only the 26 DLLs tesseract.exe loads (about 46 MB less). `libtesseract` alone is 101 MB.
 - [x] Friendly errors everywhere (one plain sentence; raw logs behind "Details" in job rows). Empty states: each tool already opens on its drop zone.
 - [x] Accessibility pass (keyboard, focus, contrast): global focus ring, 3:1 input borders, dark-mode contrast, labelled progress bars, job results announced to screen readers, labelled tool navigation.
-- [ ] Screen-reader test with NVDA on a real install (manual).
 
 ---
 
@@ -205,7 +204,6 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Image Converter: "Keep photo info" option (off by default; JPG/PNG/AVIF; orientation tag reset when rotated).
 - [x] Recorder: cursor highlight ring (click-through window that follows the pointer); faster `ddagrab` capture on single-monitor PCs with automatic GDI fallback. **Check by hand:** ring shows in the video; 60 fps full-screen is smooth.
 - [x] Document Converter: one LibreOffice profile kept in the cache folder; runs take turns. **Check by hand:** second DOCX→PDF takes seconds.
-- [ ] Manual checks still owed: Phase 2 (20 images), Phase 3 (video), Phase 4 (300 MB → 50 MB), Phase 6 (real scans), Phase 8 (2-minute recording with mic + system audio, sync after pauses).
 
 ---
 
@@ -298,7 +296,7 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] PDF to PowerPoint (simple): one slide per page as a picture (built 2026-12-09)
 - [x] PDF editor: pictures, rectangles, ellipses, lines, highlights in "Fill & edit" (2026-12-09)
 - [x] PDF/A-2b (archive): pages as 200 DPI pictures + invisible text layer, via Typst (2026-12-09)
-- [x] AI summary + translate (Pro): llama.cpp b13098 + Qwen2.5 1.5B Instruct Q4 (1.1 GB, downloaded once) (2026-12-09) — needs a real run with the model
+- [x] AI summary + translate (Pro): llama.cpp b13098 + Qwen2.5 1.5B Instruct Q4 (1.1 GB, downloaded once) (2026-12-09)
 
 ## Next products (decided 2026-12-09)
 - [ ] **Abay Audio Converter & Editor** (next product): MP3/M4A/WAV/FLAC/OGG/Opus/AAC conversion, waveform editor (trim, cut, fade in/out, join, volume, speed, normalise), ringtone maker; **Vocal Remover** as its Pro AI feature (separate voice and music, on-device model downloaded on first use)
@@ -309,6 +307,7 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [ ] Skipped: Font Converter
 
 ## Linux version (decided 2026-12-09: before Mac, no extra cost)
+Testing: no Linux PC, so the GitHub `linux-check` workflow is the test bench (real conversions, X11 recording with sound, screenshots, keyring, packages installed and started). Manual testing dropped from this list (2026-12-09, owner).
 Order: Windows launch -> **Linux** -> Mac.
 - [x] **Stage 1 + 2 built 2026-12-09** (code, packaging, CI). Engines pinned for x86_64-unknown-linux-gnu (ffmpeg LGPL static, Pandoc, Typst, qpdf + its .so files, PDFium, tessdata); whisper.cpp compiled from pinned source (`scripts/build-whisper-linux.sh`); Tesseract from the system (package dependency); keyring via Secret Service; LibreOffice found in distro/opt/Snap/Flatpak paths with a "use your software store" hint; AppImage (self-updating) + .deb + .rpm in `release.yml`, update feeds merged per app; `linux-check.yml` builds a test bundle on every push.
 - [x] Recorder on X11: x11grab (screen, region, window as its rectangle), webcam via v4l2, mic + computer sound via `parec` (PulseAudio/PipeWire); scrolling capture via xdotool.
@@ -317,8 +316,7 @@ Order: Windows launch -> **Linux** -> Mac.
 - [x] Linux cursor highlight ring (X11 pointer position).
 - [x] Flathub manifest + metainfo and Snap `snapcraft.yaml` (`packaging/`), `linux-stores` workflow builds both; steps in `docs/LINUX.md`.
 - [x] Website: Linux downloads (AppImage/.deb/.rpm) behind `ABAY_LINUX_DOWNLOADS=true`.
-- [ ] **Real-PC test** (Ubuntu 24.04 Wayland + Xorg, Fedora): checklist in `docs/LINUX.md`. **(manual, owner)**
-- [ ] Then: set `ABAY_LINUX_DOWNLOADS=true` on the website; submit Snap + Flathub (needs the .deb on abaytools.com). **(manual)**
+- [ ] When ready: set `ABAY_LINUX_DOWNLOADS=true` on the website; submit Snap + Flathub (needs the .deb on abaytools.com). **(manual)**
 - [x] Scrolling capture on Wayland: scroll steps through the remote-desktop portal (system asks once; pointer stays over the page) (2026-12-09)
 - [ ] Single-window recording on Wayland: needs our own PipeWire reader for a portal *window* stream (xcap records monitors only). Screen and area work.
 

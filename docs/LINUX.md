@@ -17,16 +17,27 @@ The AppImage does not install these: OCR, sound and scrolling capture explain wh
 ## Screen recording
 - **X11:** ffmpeg `x11grab`: screen, area or a window (recorded as its rectangle).
 - **Wayland** (Ubuntu's default): the system's "share your screen" prompt appears once per recording;
-  frames come through PipeWire. Screen or area only (no single windows). Scrolling capture needs X11.
+  frames come through PipeWire. Screen or area only (no single windows). Scrolling capture asks once
+  for pointer control (remote-desktop portal); keep the pointer over the page.
 - Sound: microphone and computer sound through PulseAudio or PipeWire (`parec`).
 - Webcam overlay: any Video4Linux camera.
 
-## Automatic checks (GitHub)
-`linux-check.yml` on every push: engines start, lint/types/tests, clippy + Rust tests, an X11 recording
-with computer sound under a virtual screen (Xvfb) and virtual sound card, and a test AppImage/.deb/.rpm
-(debug licence key: never give it to customers) as a run artifact.
+## Automatic checks (GitHub): our Linux test bench
+`linux-check.yml` on every push (Ubuntu 24.04 runner):
+1. All engines start (ffmpeg, Pandoc, Typst, qpdf, PDFium, whisper, llama).
+2. Lint, types, frontend tests, clippy and the Rust unit tests.
+3. Real conversions with the Linux engines (`cargo test --features integration`): video, images,
+   documents with LibreOffice, PDF tools, OCR, PDF to Excel/PowerPoint, PDF/A, the editor, spreadsheets.
+4. On a virtual screen (Xvfb) with a virtual sound card and a test keyring: screen recording with
+   computer sound, screenshots of every monitor, the licence keyring.
+5. AppImage, .deb and .rpm are built; the .deb is installed and the app (and the AppImage) must
+   still be running after 20 seconds. The packages are kept as a run artifact (debug licence key:
+   never give them to customers).
 
-## Real-PC test (before Linux downloads go on the website)
+Not covered by the robots: Wayland's permission dialogs (recording, scrolling capture) and how it
+feels on a real screen (tray, shortcuts, real sound devices).
+
+## If a Linux PC (or a VirtualBox Ubuntu) becomes available (optional)
 On Ubuntu 24.04 (try both the default Wayland session and "Ubuntu on Xorg") and Fedora:
 1. Install the `.deb` / `.rpm`; also start the AppImage. App opens, tray icon shows, autostart setting works.
 2. Activate a licence; restart; still active (keyring). Deactivate.

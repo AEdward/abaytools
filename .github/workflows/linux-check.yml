@@ -1,5 +1,7 @@
-# Linux check on every push to main: build engines, lint/types/tests, clippy + cargo test, and one
-# unsigned debug bundle (AppImage/.deb/.rpm) as a workflow artifact for manual testing.
+# Linux check on every push to main (we have no Linux PC, so this is the Linux test bench):
+# engines start, lint/types/tests, clippy + Rust tests, real conversions with the Linux engines,
+# X11 recording with sound, screenshots and the licence keyring on a virtual screen, then the
+# AppImage/.deb/.rpm are built, installed and started. The packages are kept as an artifact.
 name: linux-check
 
 on:
@@ -17,7 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
             libdbus-1-dev libxdo-dev libasound2-dev libxcb1-dev libxrandr-dev libpipewire-0.3-dev libgbm-dev \
-            cmake build-essential rpm unzip libfuse2t64 file xvfb pulseaudio pulseaudio-utils xdotool tesseract-ocr fonts-dejavu-core fonts-sil-abyssinica
+            cmake build-essential rpm unzip libfuse2t64 file xvfb pulseaudio pulseaudio-utils xdotool \
+            gnome-keyring dbus-x11 libreoffice-writer-nogui libreoffice-calc-nogui tesseract-ocr fonts-dejavu-core fonts-sil-abyssinica
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
@@ -45,14 +48,19 @@ jobs:
       - name: Clippy + Rust tests
         working-directory: src-tauri
         run: cargo clippy -- -D warnings && cargo test
-      - name: X11 test (virtual screen + virtual sound card)
+      - name: Real conversions with the Linux engines (video, images, documents, PDF, OCR, spreadsheets)
+        working-directory: src-tauri
+        run: cargo test --features integration -- --test-threads 2
+      - name: X11 tests (virtual screen, sound card and keyring): recording with sound, screenshots, licence keyring
         working-directory: src-tauri
         run: |
           Xvfb :99 -screen 0 1280x720x24 & sleep 2
           export DISPLAY=:99 XDG_SESSION_TYPE=x11
           pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=virtual && pactl set-default-sink virtual
           xdotool version
-          cargo test -- --ignored linux_x11 --test-threads 1
+          # A D-Bus session with an unlocked test keyring (the Secret Service the app uses for licences).
+          dbus-run-session -- bash -c 'echo -n test | gnome-keyring-daemon --unlock --components=secrets >/dev/null && cargo test -- --ignored linux_x11 --test-threads 1'
+
       - name: Bundle (debug key, not for customers)
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
@@ -60,6 +68,25 @@ jobs:
           # linuxdeploy must find the .so files our folder engines (qpdf, llama) bring along.
           LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/binaries/qpdf:${{ github.workspace }}/src-tauri/binaries/llama
         run: npx tauri build --verbose --bundles appimage,deb,rpm
+      - name: Install the .deb and start the app on the virtual screen
+        run: |
+          sudo apt-get install -y ./src-tauri/target/release/bundle/deb/*.deb
+          export DISPLAY=:99
+          pgrep Xvfb >/dev/null || { Xvfb :99 -screen 0 1280x720x24 & sleep 2; }
+          bin=$(dpkg -L "$(dpkg-deb -f src-tauri/target/release/bundle/deb/*.deb Package)" | grep -m1 '^/usr/bin/')
+          # Still running after 20 s = it started without crashing (timeout exits with 124).
+          set +e; timeout 20 dbus-run-session -- "$bin" > app.log 2>&1; code=$?; set -e
+          cat app.log | tail -20
+          [ "$code" = 124 ] || { echo "::error::the app exited early (code $code)"; exit 1; }
+          ! grep -qi "panicked" app.log
+      - name: The AppImage starts too
+        run: |
+          export DISPLAY=:99 APPIMAGE_EXTRACT_AND_RUN=1
+          app=$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -1)
+          chmod +x "$app"
+          set +e; timeout 20 dbus-run-session -- "$app" > appimage.log 2>&1; code=$?; set -e
+          tail -20 appimage.log
+          [ "$code" = 124 ] || { echo "::error::the AppImage exited early (code $code)"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: abay-linux-test-build
