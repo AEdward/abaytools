@@ -17,7 +17,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
             libdbus-1-dev libxdo-dev libasound2-dev libxcb1-dev libxrandr-dev libpipewire-0.3-dev libgbm-dev \
-            cmake build-essential rpm unzip tesseract-ocr fonts-dejavu-core fonts-sil-abyssinica
+            cmake build-essential rpm unzip libfuse2t64 file xvfb pulseaudio pulseaudio-utils xdotool tesseract-ocr fonts-dejavu-core fonts-sil-abyssinica
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
@@ -44,8 +44,17 @@ jobs:
       - name: Clippy + Rust tests
         working-directory: src-tauri
         run: cargo clippy -- -D warnings && cargo test
+      - name: X11 test (virtual screen + virtual sound card)
+        working-directory: src-tauri
+        run: |
+          Xvfb :99 -screen 0 1280x720x24 & sleep 2
+          export DISPLAY=:99 XDG_SESSION_TYPE=x11
+          pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=virtual && pactl set-default-sink virtual
+          xdotool version
+          cargo test -- --ignored linux_x11 --test-threads 1
       - name: Bundle (debug key, not for customers)
-        run: npx tauri build --bundles appimage,deb,rpm
+        env: { APPIMAGE_EXTRACT_AND_RUN: "1", NO_STRIP: "true" }
+        run: npx tauri build --verbose --bundles appimage,deb,rpm
       - uses: actions/upload-artifact@v4
         with:
           name: abay-linux-test-build

@@ -272,7 +272,7 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 
 ### Decisions needed **(decide)**
 - [x] Stack: Laravel (as the spec says) or another.
-- [ ] Hosting: Yegara cPanel (like WaliaGifts/Creative Lab) or a VPS.
+- [x] Hosting: **Yegara cPanel** (decided 2026-12-09, account ready).
 - [x] Payments: card, crypto (USD), Telebirr + Chapa (ETB). **(decide: which card and crypto providers)**
 - [~] (replaced by the 2026-12-07 pricing plan) Prices: set in USD; single tool + bundle (samples $3.99/$35.99 and $7.99–$71.99). **(decide final numbers)**
 - [x] Separate repository: `AEdward/abaytools-web`.
@@ -293,7 +293,7 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] AV1 in Video Converter and Compressor
 - [x] PDF: redact, repair, crop pages, compare
 - [x] Scrolling capture (Windows)
-- [ ] Decide the free recording length (now 15 minutes)
+- [x] Free recording length: **keep 15 minutes** (decided 2026-12-09)
 - [ ] PDF to Excel (simple tables): text lines split into columns by the gaps; good for bank statements and price lists, weaker on complex layouts
 - [ ] PDF to PowerPoint (simple): one slide per page, the page as a picture (not editable text)
 - [ ] Later: PDF editor (images/shapes), PDF/A, AI summary/translate
@@ -310,10 +310,14 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 Order: Windows launch -> **Linux** -> Mac.
 - [x] **Stage 1 + 2 built 2026-12-09** (code, packaging, CI). Engines pinned for x86_64-unknown-linux-gnu (ffmpeg LGPL static, Pandoc, Typst, qpdf + its .so files, PDFium, tessdata); whisper.cpp compiled from pinned source (`scripts/build-whisper-linux.sh`); Tesseract from the system (package dependency); keyring via Secret Service; LibreOffice found in distro/opt/Snap/Flatpak paths with a "use your software store" hint; AppImage (self-updating) + .deb + .rpm in `release.yml`, update feeds merged per app; `linux-check.yml` builds a test bundle on every push.
 - [x] Recorder on X11: x11grab (screen, region, window as its rectangle), webcam via v4l2, mic + computer sound via `parec` (PulseAudio/PipeWire); scrolling capture via xdotool.
-- [ ] **Test on real Ubuntu 22.04/24.04 + Fedora** (X11 session): every tool, license activation (keyring), tray, autostart, global shortcuts, recording with sound, scrolling capture, AI models. Then put Linux downloads on the website.
-- [ ] Wayland: screen recording through the screen-share portal (PipeWire) and a Wayland scroll step; until then the recorder explains how to pick the X11 session. Screenshots already work through xcap.
-- [ ] Linux cursor highlight ring (no pointer position yet) and "exclude the app window from captures" (X11 has no equivalent).
-- [ ] Flathub + Snap packages.
+- [x] Automatic X11 test in CI (virtual screen + virtual sound card): recording with computer sound.
+- [x] Wayland recording through the screen-share portal (xcap + PipeWire frames into ffmpeg); screen or area.
+- [x] Linux cursor highlight ring (X11 pointer position).
+- [x] Flathub manifest + metainfo and Snap `snapcraft.yaml` (`packaging/`), `linux-stores` workflow builds both; steps in `docs/LINUX.md`.
+- [x] Website: Linux downloads (AppImage/.deb/.rpm) behind `ABAY_LINUX_DOWNLOADS=true`.
+- [ ] **Real-PC test** (Ubuntu 24.04 Wayland + Xorg, Fedora): checklist in `docs/LINUX.md`. **(manual, owner)**
+- [ ] Then: set `ABAY_LINUX_DOWNLOADS=true` on the website; submit Snap + Flathub (needs the .deb on abaytools.com). **(manual)**
+- [ ] Not possible yet: scrolling capture on Wayland (no way to send scroll events), single-window recording on Wayland.
 
 ## Growth and trust (decided 2026-12-09)
 Priority order: product quality and trust -> app stores and download sites -> reviews and Product Hunt -> referral/affiliate -> communities, YouTube, partnerships -> analytics.

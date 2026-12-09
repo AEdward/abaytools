@@ -2,6 +2,8 @@
 //! cpal (WASAPI) for microphone and system audio (loopback), written to WAV.
 //! Linux (X11): ffmpeg x11grab for video; `parec` (PulseAudio or PipeWire) records the microphone
 //! and the speakers' monitor as raw audio, only while a segment runs.
+//! Linux (Wayland): the screen-share portal (one permission prompt) delivers frames through
+//! PipeWire (xcap); they are written to ffmpeg's stdin at the chosen frame rate.
 //!
 //! Sync: audio is only written while the "active clock" runs. The clock starts when ffmpeg
 //! reports its first frame for a segment and stops on pause, so audio and the joined video
@@ -236,19 +238,72 @@ pub fn microphones() -> Vec<String> {
     Vec::new()
 }
 
+/// A Linux Wayland session (recording goes through the screen-share portal).
+pub fn is_wayland() -> bool {
+    cfg!(target_os = "linux")
+        && (std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland")) || std::env::var_os("WAYLAND_DISPLAY").is_some())
+}
+
+/// Wayland frame source: the newest frame of one monitor, kept by a pump thread.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+struct WaylandFeed {
+    recorder: xcap::VideoRecorder,
+    latest: Arc<Mutex<Arc<Vec<u8>>>>,
+    size: (u32, u32),
+    crop: (u32, u32, u32, u32),
+}
+
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+impl WaylandFeed {
+    /// Opens the portal (the system asks the user which screen to share) and waits for the first frame. Blocking.
+    fn open(source: &recorder::Source) -> AppResult<Self> {
+        let (x, y, w, h) = match source {
+            recorder::Source::Screen { x, y, width, height } | recorder::Source::Region { x, y, width, height } => (*x, *y, *width, *height),
+            recorder::Source::Window { .. } => return Err(AppError::Unsupported("on Wayland, record the whole screen or an area (single windows need X11)".into())),
+        };
+        let xerr = |e: xcap::XCapError| AppError::Other(format!("screen sharing failed: {e}"));
+        let monitors = xcap::Monitor::all().map_err(xerr)?;
+        let inside = |m: &xcap::Monitor| {
+            let (mx, my, mw, mh) = (m.x().unwrap_or(0), m.y().unwrap_or(0), m.width().unwrap_or(0) as i32, m.height().unwrap_or(0) as i32);
+            x >= mx && y >= my && x < mx + mw && y < my + mh
+        };
+        let mon = monitors.iter().find(|m| inside(m)).or(monitors.first()).ok_or_else(|| AppError::Other("no screen found".into()))?;
+        let (mx, my) = (mon.x().unwrap_or(0), mon.y().unwrap_or(0));
+        let (recorder, frames) = mon.video_recorder().map_err(xerr)?;
+        recorder.start().map_err(xerr)?;
+        // The user answers the system's "share your screen" prompt first.
+        let first = frames
+            .recv_timeout(Duration::from_secs(120))
+            .map_err(|_| AppError::Other("screen sharing was not allowed (or the system did not answer)".into()))?;
+        let size = (first.width, first.height);
+        let latest = Arc::new(Mutex::new(Arc::new(first.raw)));
+        let keep = latest.clone();
+        std::thread::spawn(move || {
+            for f in frames {
+                if (f.width, f.height) == size {
+                    *keep.lock().unwrap() = Arc::new(f.raw);
+                }
+            }
+        });
+        let crop = ((x - mx).max(0) as u32, (y - my).max(0) as u32, w, h);
+        Ok(Self { recorder, latest, size, crop })
+    }
+}
+
+impl Drop for WaylandFeed {
+    fn drop(&mut self) {
+        let _ = self.recorder.stop();
+    }
+}
+
 /// Whether this system can record the screen; the reason for the user when not.
 pub fn recording_supported() -> Result<(), String> {
     if cfg!(windows) {
         return Ok(());
     }
     if cfg!(target_os = "linux") {
-        let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
         let x11 = std::env::var("DISPLAY").is_ok_and(|d| !d.is_empty());
-        return if wayland || !x11 {
-            Err("Screen recording on Linux needs an X11 session for now. At the sign-in screen, choose \"Ubuntu on Xorg\" (or your system's X11 option).".into())
-        } else {
-            Ok(())
-        };
+        return if is_wayland() || x11 { Ok(()) } else { Err("no graphical session found for screen recording".into()) };
     }
     Err("screen recording on this system is not available yet".into())
 }
@@ -315,6 +370,8 @@ struct Segment {
     /// Resolves when ffmpeg captured its first frame.
     started: tokio::sync::oneshot::Receiver<()>,
     err_tail: tokio::task::JoinHandle<Vec<String>>,
+    /// Wayland: the task writing frames to ffmpeg's stdin.
+    writer: Option<tokio::task::JoinHandle<()>>,
 }
 
 /// Number of monitors attached (1 when unknown).
@@ -330,10 +387,31 @@ fn monitor_count() -> u32 {
     1
 }
 
-async fn start_segment(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Grabber) -> AppResult<Segment> {
-    let mut cmd = sidecar::command("ffmpeg", &recorder::capture_args(o, out, enc, grabber))?;
+async fn start_segment(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Grabber, feed: Option<&WaylandFeed>) -> AppResult<Segment> {
+    let args = match feed {
+        Some(f) => recorder::frames_capture_args(o, f.size.0, f.size.1, f.crop, out, enc),
+        None => recorder::capture_args(o, out, enc, grabber),
+    };
+    let mut cmd = sidecar::command("ffmpeg", &args)?;
     cmd.stdin(std::process::Stdio::piped());
     let mut child = cmd.spawn()?;
+    // Wayland: newest frame on every tick (repeats when the screen is still); ffmpeg ends at EOF.
+    let writer = feed.map(|f| {
+        let latest = f.latest.clone();
+        let mut stdin = child.stdin.take().expect("piped");
+        let fps = o.fps;
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs_f64(1.0 / fps as f64));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                let frame = latest.lock().unwrap().clone();
+                if stdin.write_all(&frame).await.is_err() {
+                    break;
+                }
+            }
+        })
+    });
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");
     let err_tail = tokio::spawn(sidecar::tail_lines(stderr, 20));
@@ -350,11 +428,16 @@ async fn start_segment(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber:
             }
         }
     });
-    Ok(Segment { child, started, err_tail })
+    Ok(Segment { child, started, err_tail, writer })
 }
 
 /// Asks ffmpeg to finish ("q" on stdin) so the file is complete; kills it after 10 s.
 async fn stop_segment(mut seg: Segment) -> AppResult<()> {
+    if let Some(w) = seg.writer.take() {
+        // Dropping the writer closes stdin: ffmpeg finishes the file.
+        w.abort();
+        let _ = w.await;
+    }
     if let Some(mut stdin) = seg.child.stdin.take() {
         let _ = stdin.write_all(b"q\n").await;
         let _ = stdin.flush().await;
@@ -389,6 +472,7 @@ pub struct Session {
     /// Linux: (pulse device, raw file) per track, and the `parec` processes of the running segment.
     pulse: Vec<(String, PathBuf)>,
     parec: Vec<Child>,
+    feed: Option<WaylandFeed>,
     pub clock: Clock,
     pub state: State,
 }
@@ -401,9 +485,16 @@ impl Session {
         let work = WorkDir::new()?;
         let clock: Clock = Arc::default();
         let mut pulse = Vec::new();
+        let mut feed = None;
         let (audio, grabber) = if cfg!(target_os = "linux") {
+            if is_wayland() {
+                let source = opts.source.clone();
+                feed = Some(tokio::task::spawn_blocking(move || WaylandFeed::open(&source)).await.map_err(|e| AppError::Other(e.to_string()))??);
+            }
             #[cfg(not(windows))]
-            if let recorder::Source::Window { title } = &opts.source {
+            if feed.is_none()
+                && let recorder::Source::Window { title } = &opts.source
+            {
                 opts.source = window_rect(title)?;
             }
             #[cfg(target_os = "linux")]
@@ -414,7 +505,7 @@ impl Session {
             if opts.system_audio {
                 pulse.push(("@DEFAULT_MONITOR@".to_string(), work.path().join("system.raw")));
             }
-            (None, Grabber::X11)
+            (None, if feed.is_some() { Grabber::Frames } else { Grabber::X11 })
         } else {
             let audio = if opts.mic.is_some() || opts.system_audio {
                 Some(AudioCapture::start(work.path(), opts.mic.clone(), opts.system_audio, clock.clone())?)
@@ -423,7 +514,7 @@ impl Session {
             };
             (audio, recorder::pick_grabber(&opts.source, monitor_count()))
         };
-        let mut s = Self { opts, enc, grabber, work, out_dir, segments: Vec::new(), current: None, audio, pulse, parec: Vec::new(), clock, state: State::Recording };
+        let mut s = Self { opts, enc, grabber, work, out_dir, segments: Vec::new(), current: None, audio, pulse, parec: Vec::new(), feed, clock, state: State::Recording };
         s.begin_segment().await?;
         Ok(s)
     }
@@ -466,7 +557,7 @@ impl Session {
 
     /// Starts ffmpeg and waits for its first frame (start-up), so time and audio count from there.
     async fn try_segment(&self, path: &Path) -> AppResult<Segment> {
-        let mut seg = start_segment(&self.opts, path, self.enc, self.grabber).await?;
+        let mut seg = start_segment(&self.opts, path, self.enc, self.grabber, self.feed.as_ref()).await?;
         let started = tokio::time::timeout(Duration::from_secs(15), &mut seg.started).await;
         if !matches!(started, Ok(Ok(()))) {
             let _ = seg.child.kill().await;
@@ -507,6 +598,7 @@ impl Session {
     /// Ends the recording and writes `Recording <date time>.mp4` into the output folder.
     pub async fn finish(mut self) -> AppResult<PathBuf> {
         self.pause().await?;
+        self.feed = None; // ends screen sharing
         let mut audio = self.audio.take().map(|a| a.finish()).unwrap_or_default();
         for (_, raw) in &self.pulse {
             if std::fs::metadata(raw).is_ok_and(|m| m.len() > 0) {
@@ -560,5 +652,29 @@ mod tests {
         let out = t.finish(&clock).unwrap();
         let len = hound::WavReader::open(out).unwrap().duration();
         assert!((390..=520).contains(&len), "file covers the active time: {len}");
+    }
+
+    /// Linux X11 end to end: record, pause, resume, stop; the MP4 has video and computer sound.
+    /// CI runs it under Xvfb with a PulseAudio null sink: `cargo test -- --ignored linux_x11`.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[ignore]
+    async fn linux_x11_recording_with_sound() {
+        let out = tempfile::tempdir().unwrap();
+        let opts = RecordOptions::from_json(&serde_json::json!({
+            "source": { "kind": "region", "x": 0, "y": 0, "width": 320, "height": 240 },
+            "systemAudio": true
+        }))
+        .unwrap();
+        let mut s = Session::start(opts, out.path().to_path_buf(), H264Encoder::OpenH264).await.expect("recording starts");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        s.pause().await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        s.resume().await.unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let mp4 = s.finish().await.expect("recording saved");
+        let probe = sidecar::run_capture("ffprobe", &["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0"].map(String::from).iter().cloned().chain([mp4.to_string_lossy().into_owned()]).collect::<Vec<_>>()).await.unwrap();
+        let kinds = String::from_utf8_lossy(&probe);
+        assert!(kinds.contains("video") && kinds.contains("audio"), "streams: {kinds}");
     }
 }

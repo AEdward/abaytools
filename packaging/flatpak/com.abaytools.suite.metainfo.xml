@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.abaytools.suite</id>
+  <name>Abay All-in-One Tools</name>
+  <summary>Convert, compress and record files offline</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <developer id="com.abaytools"><name>Abay Tools</name></developer>
+  <url type="homepage">https://abaytools.com</url>
+  <description>
+    <p>Seven file tools in one app that work on your computer, so your files never leave it:
+    video converter, image converter, document converter, PDF toolkit, video compressor,
+    screen recorder and screenshot tool. Free version included; Pro unlocks AI features.</p>
+  </description>
+  <launchable type="desktop-id">com.abaytools.suite.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-09"/></releases>
+</component>

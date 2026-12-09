@@ -1,0 +1,55 @@
+# Manual: builds the Snap and the Flatpak from a release's .deb, to check them before submitting
+# (docs/LINUX.md). Input: the release tag, e.g. v0.2.0.
+name: linux-stores
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release tag (v1.2.3)", required: true }
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get the All-in-One .deb from the release
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern "abay-all-in-one_*_amd64.deb" --output abay.deb
+      - uses: actions/upload-artifact@v4
+        with: { name: deb, path: abay.deb, retention-days: 1 }
+
+  snap:
+    needs: deb
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: deb, path: packaging/snap }
+      - uses: snapcore/action-build@v1
+        id: snap
+        with: { path: packaging/snap }
+      - uses: actions/upload-artifact@v4
+        with: { name: abaytools-snap, path: "${{ steps.snap.outputs.snap }}" }
+
+  flatpak:
+    needs: deb
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-47
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: deb, path: packaging/flatpak }
+      - name: Point the manifest at the local .deb
+        run: |
+          python3 - <<'PY'
+          p = "packaging/flatpak/com.abaytools.suite.yml"
+          s = open(p).read()
+          old = "url: https://abaytools.com/downloads/all-in-one/abay-all-in-one_VERSION_amd64.deb\n        sha256: REPLACE_WITH_DEB_SHA256\n"
+          assert old in s
+          open(p, "w").write(s.replace(old, "path: abay.deb\n"))
+          PY
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: abaytools.flatpak
+          manifest-path: packaging/flatpak/com.abaytools.suite.yml

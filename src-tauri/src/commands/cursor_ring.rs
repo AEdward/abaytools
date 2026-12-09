@@ -1,4 +1,4 @@
-//! Cursor highlight ring for recordings (Windows): a small transparent, click-through,
+//! Cursor highlight ring for recordings (Windows, Linux X11): a small transparent, click-through,
 //! always-on-top window that follows the mouse pointer. It is captured with the screen
 //! (unlike the recording bar), so the ring shows in the video.
 
@@ -22,14 +22,30 @@ fn cursor_pos() -> Option<(i32, i32)> {
     (unsafe { GetCursorPos(&mut p) } != 0).then_some((p.x, p.y))
 }
 
-#[cfg(not(windows))]
+/// Linux X11: QueryPointer on the root window, one connection kept per thread.
+#[cfg(target_os = "linux")]
+fn cursor_pos() -> Option<(i32, i32)> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::ConnectionExt;
+    thread_local! {
+        static CONN: Option<(x11rb::rust_connection::RustConnection, u32)> =
+            x11rb::connect(None).ok().map(|(c, screen)| { let root = c.setup().roots[screen].root; (c, root) });
+    }
+    CONN.with(|c| {
+        let (conn, root) = c.as_ref()?;
+        let r = conn.query_pointer(*root).ok()?.reply().ok()?;
+        Some((r.root_x as i32, r.root_y as i32))
+    })
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn cursor_pos() -> Option<(i32, i32)> {
     None
 }
 
 /// Shows the ring and moves it with the pointer (about 60 times a second) until `hide` closes it.
 pub fn show(app: &AppHandle) {
-    if !cfg!(windows) || app.get_webview_window(LABEL).is_some() {
+    if !(cfg!(windows) || cfg!(target_os = "linux")) || app.get_webview_window(LABEL).is_some() {
         return;
     }
     let Ok(w) = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))

@@ -378,4 +378,7 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Recording: X11 only for now (x11grab). Sound comes from `parec` per recording segment as raw PCM (safe to stop at any moment), converted to WAV before the normal mux, so pauses stay in sync like the Windows path. A window is recorded as its rectangle at start.
 - Wayland recording is deferred: ffmpeg cannot use the screen-share portal; the recorder shows how to choose the X11 session.
 - Website keeps "Linux coming soon" until a real-machine test passes.
+- Wayland recording (added same day): xcap's portal recorder delivers RGBA frames; a writer task feeds the newest one to ffmpeg's stdin at the chosen frame rate (repeats when the screen is still), cropped to the area. One permission prompt per recording.
+- Website shows Linux downloads only when `ABAY_LINUX_DOWNLOADS=true`, after the real-PC test.
+- Hosting: Yegara cPanel. Free recording length stays 15 minutes.
 

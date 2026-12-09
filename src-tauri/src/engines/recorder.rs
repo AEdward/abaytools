@@ -96,6 +96,8 @@ pub enum Grabber {
     Dda,
     /// Linux X11 (`x11grab`): screens and regions; a window is turned into its rectangle first.
     X11,
+    /// Linux Wayland: frames from the screen-share portal (PipeWire, via xcap) piped into ffmpeg.
+    Frames,
 }
 
 /// Desktop Duplication is used for a screen or region when the PC has one monitor
@@ -165,6 +167,30 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
         a.extend([s("-rc_mode"), s("bitrate")]);
     }
     // Generous bitrate: this is the master copy; the editor/compressor can shrink it later.
+    a.extend([s("-b:v"), s(if o.fps == 60 { "16000k" } else { "10000k" })]);
+    a.extend([s("-f"), s("matroska"), s("-progress"), s("pipe:1"), s("-nostats"), p(out)]);
+    a
+}
+
+/// Wayland: raw RGBA frames of a `fw`×`fh` monitor arrive on stdin (written at `o.fps`); `crop` is
+/// the area inside that monitor. Webcam and encoder settings as in [`capture_args`]. Pure.
+pub fn frames_capture_args(o: &RecordOptions, fw: u32, fh: u32, crop: (u32, u32, u32, u32), out: &Path, enc: H264Encoder) -> Vec<String> {
+    let mut a = vec![s("-hide_banner"), s("-y"), s("-f"), s("rawvideo"), s("-pix_fmt"), s("rgba"), s("-video_size"), format!("{fw}x{fh}")];
+    a.extend([s("-framerate"), o.fps.to_string(), s("-i"), s("pipe:0")]);
+    let (x, y, w, h) = crop;
+    let (w, h) = (w.min(fw.saturating_sub(x)) & !1, h.min(fh.saturating_sub(y)) & !1);
+    let vf = format!("crop={w}:{h}:{x}:{y},format=yuv420p");
+    match &o.camera {
+        Some(cam) => {
+            a.extend([s("-f"), s("v4l2"), s("-i"), s(v4l2_device(cam))]);
+            a.extend([s("-filter_complex"), camera_overlay(&vf, Some(h)), s("-map"), s("[v]")]);
+        }
+        None => a.extend([s("-vf"), vf]),
+    }
+    a.extend([s("-c:v"), s(enc.codec()), s("-pix_fmt"), s(enc.pix_fmt())]);
+    if enc == H264Encoder::OpenH264 {
+        a.extend([s("-rc_mode"), s("bitrate")]);
+    }
     a.extend([s("-b:v"), s(if o.fps == 60 { "16000k" } else { "10000k" })]);
     a.extend([s("-f"), s("matroska"), s("-progress"), s("pipe:1"), s("-nostats"), p(out)]);
     a

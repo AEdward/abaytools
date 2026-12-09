@@ -1,0 +1,58 @@
+# Flathub manifest for Abay All-in-One Tools. Repackages the release .deb (built by release.yml)
+# and builds Tesseract + Leptonica for OCR, xdotool for scrolling capture, and parec for sound.
+# Before submitting: replace VERSION and the .deb sha256 (docs/LINUX.md, "Flathub").
+app-id: com.abaytools.suite
+runtime: org.gnome.Platform
+runtime-version: "47"
+sdk: org.gnome.Sdk
+command: abaytools
+finish-args:
+  - --share=ipc
+  - --share=network          # licence check, updates, AI model downloads
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio      # microphone + computer sound
+  - --device=all             # webcam (v4l2) + GPU
+  - --filesystem=home        # convert files anywhere in the user's home; output next to the source
+  - --filesystem=xdg-pictures
+  - --filesystem=xdg-videos
+  - --talk-name=org.freedesktop.secrets       # licence in the keyring
+  - --talk-name=org.kde.StatusNotifierWatcher # tray icon
+  - --talk-name=org.freedesktop.portal.Desktop
+modules:
+  - name: leptonica
+    buildsystem: cmake-ninja
+    config-opts: [-DBUILD_SHARED_LIBS=ON, -DCMAKE_BUILD_TYPE=Release]
+    sources:
+      - type: archive
+        url: https://github.com/DanBloomberg/leptonica/releases/download/1.85.0/leptonica-1.85.0.tar.gz
+        sha256: 3745ae3bf271a6801a2292eead83ac926e3a9bc1bf622e9cd4dd0f3786e17205
+  - name: tesseract
+    buildsystem: cmake-ninja
+    config-opts: [-DBUILD_TRAINING_TOOLS=OFF, -DCMAKE_BUILD_TYPE=Release, -DDISABLE_CURL=ON, -DDISABLE_ARCHIVE=ON]
+    sources:
+      - type: archive
+        url: https://github.com/tesseract-ocr/tesseract/archive/refs/tags/5.4.0.tar.gz
+        sha256: 30ceffd9b86780f01cbf4eaf9b7fc59abddfcbaf5bbe4b4d4d2ca1ffa5e4d4d1  # NOT VERIFIED yet: check before submitting
+  - name: xdotool
+    no-autogen: true
+    make-install-args: [PREFIX=/app]
+    sources:
+      - type: archive
+        url: https://github.com/jordansissel/xdotool/releases/download/v3.20211022.1/xdotool-3.20211022.1.tar.gz
+        sha256: 96f0facfde6d78eacad35b91b0f46fecd0b35e474c03e00e30da3fdd345f9ada
+  - name: abaytools
+    buildsystem: simple
+    sources:
+      - type: file
+        url: https://abaytools.com/downloads/all-in-one/abay-all-in-one_VERSION_amd64.deb
+        sha256: REPLACE_WITH_DEB_SHA256
+        dest-filename: abay.deb
+      - type: file
+        path: com.abaytools.suite.metainfo.xml
+    build-commands:
+      - ar x abay.deb && tar -xf data.tar.gz
+      - cp -r usr/* /app/
+      - install -Dm644 com.abaytools.suite.metainfo.xml /app/share/metainfo/com.abaytools.suite.metainfo.xml
+      - desktop-file-edit --set-icon=com.abaytools.suite /app/share/applications/*.desktop && mv /app/share/applications/*.desktop /app/share/applications/com.abaytools.suite.desktop
+      - for s in 32x32 128x128 256x256@2; do f=/app/share/icons/hicolor/$s/apps/abaytools.png; [ -f $f ] && mv $f $(dirname $f)/com.abaytools.suite.png || true; done

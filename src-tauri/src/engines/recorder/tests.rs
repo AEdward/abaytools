@@ -214,3 +214,12 @@ fn linux_pulse_sources_and_parec() {
     let w = raw_to_wav_args(Path::new("m.raw"), Path::new("m.wav"));
     assert!(has(&w, &["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "m.raw"]) && w.last().unwrap() == "m.wav");
 }
+
+#[test]
+fn wayland_frames_capture_args() {
+    let o = RecordOptions::from_json(&json!({ "source": { "kind": "region", "x": 100, "y": 50, "width": 2000, "height": 601 } })).unwrap();
+    let a = frames_capture_args(&o, 1920, 1080, (100, 50, 2000, 601), Path::new("o.mkv"), H264Encoder::OpenH264);
+    assert!(has(&a, &["-f", "rawvideo", "-pix_fmt", "rgba", "-video_size", "1920x1080", "-framerate", "30", "-i", "pipe:0"]));
+    assert!(has(&a, &["-vf", "crop=1820:600:100:50,format=yuv420p"]), "clipped to the monitor, even size: {a:?}");
+    assert!(has(&a, &["-f", "matroska", "-progress", "pipe:1"]) && a.last().unwrap() == "o.mkv");
+}

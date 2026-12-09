@@ -1,0 +1,30 @@
+# Snap Store package for Abay All-in-One Tools: repackages the release .deb (release.yml) with
+# Tesseract, parec (sound), xdotool and fonts. Build: `snapcraft` in this folder after placing
+# abay.deb next to it (the linux-stores workflow does this). Upload: docs/LINUX.md, "Snap".
+name: abaytools
+title: Abay All-in-One Tools
+summary: Convert, compress and record files offline
+description: |
+  Seven file tools in one app that work on your computer, so your files never leave it:
+  video converter, image converter, document converter, PDF toolkit, video compressor,
+  screen recorder and screenshot tool.
+version: "0.1.0"
+base: core24
+grade: stable
+confinement: strict
+license: Proprietary
+website: https://abaytools.com
+
+apps:
+  abaytools:
+    command: usr/bin/abaytools
+    desktop: usr/share/applications/Abay All-in-One Tools.desktop
+    extensions: [gnome]
+    plugs: [home, removable-media, network, audio-playback, audio-record, camera, screencast-legacy, desktop, x11, wayland, password-manager-service, opengl]
+
+parts:
+  abaytools:
+    plugin: dump
+    source: abay.deb
+    source-type: deb
+    stage-packages: [tesseract-ocr, pulseaudio-utils, xdotool, fonts-dejavu-core, fonts-sil-abyssinica, libayatana-appindicator3-1]
