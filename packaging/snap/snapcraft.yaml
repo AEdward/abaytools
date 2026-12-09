@@ -8,7 +8,7 @@ description: |
   Seven file tools in one app that work on your computer, so your files never leave it:
   video converter, image converter, document converter, PDF toolkit, video compressor,
   screen recorder and screenshot tool.
-version: "0.1.0"
+version: "1.0.0"
 base: core24
 grade: stable
 confinement: strict

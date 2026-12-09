@@ -895,7 +895,7 @@
     "notNow": "Not now"
   },
   "changelog": {
-    "0.1.0": {
+    "1.0.0": {
       "1": "PDF to Excel, PDF to PowerPoint and PDF/A (archive) in the PDF Toolkit.",
       "2": "Fill & edit: add pictures, shapes and highlights to PDF pages.",
       "3": "Spreadsheets in the Document Converter: CSV, Excel and ODS.",
