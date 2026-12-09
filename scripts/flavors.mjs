@@ -38,6 +38,6 @@ export function flavorConfig(flavor, base) {
       externalBin: SIDECARS.filter((e) => f.engines.includes(e)).map((e) => `binaries/${e}`),
       resources,
     },
-    plugins: { updater: { endpoints: [`https://abaytools.com/downloads/${f.slug}/latest.json`] } },
+    plugins: { updater: { endpoints: [`https://downloads.abaytools.com/${f.slug}/latest.json`] } },
   };
 }

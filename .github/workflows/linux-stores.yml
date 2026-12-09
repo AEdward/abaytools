@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Get the All-in-One .deb from the release
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern "abay-all-in-one_*_amd64.deb" --output abay.deb
+        run: gh release download "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --pattern "abay-all-in-one_amd64.deb" --output abay.deb
       - uses: actions/upload-artifact@v4
         with: { name: deb, path: abay.deb, retention-days: 1 }
 
@@ -45,7 +45,7 @@ jobs:
           python3 - <<'PY'
           p = "packaging/flatpak/com.abaytools.suite.yml"
           s = open(p).read()
-          old = "url: https://abaytools.com/downloads/all-in-one/abay-all-in-one_VERSION_amd64.deb\n        sha256: REPLACE_WITH_DEB_SHA256\n"
+          old = "url: https://downloads.abaytools.com/all-in-one/abay-all-in-one_amd64.deb\n        sha256: REPLACE_WITH_DEB_SHA256\n"
           assert old in s
           open(p, "w").write(s.replace(old, "path: abay.deb\n"))
           PY

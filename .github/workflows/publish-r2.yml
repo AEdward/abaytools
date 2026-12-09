@@ -1,0 +1,66 @@
+# When you publish a release on GitHub (or run this by hand with a tag), its installers and
+# update feeds go to Cloudflare R2 (downloads.abaytools.com). Only the newest version is kept and
+# the bucket stays under 9 GB (R2's free plan is 10 GB): if a release would not fit, nothing changes.
+# Setup: docs/RELEASING.md, "Cloudflare R2".
+name: publish-r2
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release tag to publish (v1.2.3)", required: true }
+
+permissions:
+  contents: read
+
+concurrency: { group: publish-r2, cancel-in-progress: false }
+
+jobs:
+  r2:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      # R2 does not take the newer default checksum headers of the AWS CLI.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: ${{ vars.R2_BUCKET || 'abay-downloads' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check R2 secrets
+        run: |
+          for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [ -n "${!v}" ] || { echo "::error::secret ${v/AWS/R2} is not set"; exit 1; }; done
+          [ "$R2_ENDPOINT" != "https://.r2.cloudflarestorage.com" ] || { echo "::error::secret R2_ACCOUNT_ID is not set"; exit 1; }
+      - name: Download the release files
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          mkdir release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern "*.exe" --pattern "*.AppImage" --pattern "*.deb" --pattern "*.rpm" --pattern "*-latest.json"
+          ls -la release
+      - name: Plan (size guard)
+        run: |
+          aws s3api list-objects-v2 --endpoint-url "$R2_ENDPOINT" --bucket "$BUCKET" --query 'Contents[].{Key: Key, Size: Size}' --output json > existing.json
+          sed -i 's/^null$/[]/' existing.json
+          node scripts/r2-plan.mjs release existing.json > plan.json
+      - name: Remove old files, then upload packages and finally the update feeds
+        run: |
+          for key in $(node -p "require('./plan.json').deletes.join('\n')"); do
+            aws s3 rm --endpoint-url "$R2_ENDPOINT" "s3://$BUCKET/$key"
+          done
+          node -e "for (const u of require('./plan.json').uploads) console.log(u.path + '\t' + u.key)" | while IFS=$'\t' read -r path key; do
+            case "$key" in
+              */latest.json) type=application/json; cache="no-cache" ;;
+              *.exe) type=application/vnd.microsoft.portable-executable; cache="public, max-age=300" ;;
+              *.deb) type=application/vnd.debian.binary-package; cache="public, max-age=300" ;;
+              *.rpm) type=application/x-rpm; cache="public, max-age=300" ;;
+              *) type=application/octet-stream; cache="public, max-age=300" ;;
+            esac
+            aws s3 cp --endpoint-url "$R2_ENDPOINT" "$path" "s3://$BUCKET/$key" --content-type "$type" --cache-control "$cache"
+          done
+      - name: Check the public address
+        run: curl -fsSI "https://downloads.abaytools.com/all-in-one/latest.json" | head -5

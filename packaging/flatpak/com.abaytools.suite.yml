@@ -1,6 +1,6 @@
 # Flathub manifest for Abay All-in-One Tools. Repackages the release .deb (built by release.yml)
 # and builds Tesseract + Leptonica for OCR, xdotool for scrolling capture, and parec for sound.
-# Before submitting: replace VERSION and the .deb sha256 (docs/LINUX.md, "Flathub").
+# Before submitting: put in the .deb sha256 of the release being submitted (docs/LINUX.md, "Flathub").
 app-id: com.abaytools.suite
 runtime: org.gnome.Platform
 runtime-version: "47"
@@ -45,7 +45,7 @@ modules:
     buildsystem: simple
     sources:
       - type: file
-        url: https://abaytools.com/downloads/all-in-one/abay-all-in-one_VERSION_amd64.deb
+        url: https://downloads.abaytools.com/all-in-one/abay-all-in-one_amd64.deb
         sha256: REPLACE_WITH_DEB_SHA256
         dest-filename: abay.deb
       - type: file

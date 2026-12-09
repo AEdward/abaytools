@@ -27,7 +27,7 @@ describe("build flavors", () => {
     expect(c.bundle.externalBin).toEqual([]);
     expect(c.bundle.resources).toEqual({ "binaries/qpdf/": "qpdf/", "binaries/pdfium/": "pdfium/", "binaries/tesseract/": "tesseract/", "binaries/whisper/": null });
     expect(c.app.windows[0]).toMatchObject({ label: "main", title: "Abay PDF Toolkit", visible: false });
-    expect(c.plugins.updater.endpoints).toEqual(["https://abaytools.com/downloads/pdf-toolkit/latest.json"]);
+    expect(c.plugins.updater.endpoints).toEqual(["https://downloads.abaytools.com/pdf-toolkit/latest.json"]);
   });
   it("compress bundles only ffmpeg + ffprobe and removes every engine folder", () => {
     const c = flavorConfig("compress", base);

@@ -363,13 +363,13 @@ async fn pdf_to_excel_powerpoint_and_pdfa() {
     let p = go(&[pdf.clone()], d.path(), json!({ "op": "toSlides" })).await.unwrap();
     assert!(p[0].ends_with("prices.pptx"));
     let z = zip::ZipArchive::new(std::fs::File::open(&p[0]).unwrap()).unwrap();
-    assert!(z.file_names().any(|n| n == "ppt/slides/slide1.xml"));
+    assert!(z.file_names().any(|n| n.is_ok_and(|n| n == "ppt/slides/slide1.xml")));
 
     let a = go(&[pdf.clone()], d.path(), json!({ "op": "toPdfa" })).await.unwrap();
     assert!(a[0].ends_with("prices (PDF-A).pdf"));
     let bytes = std::fs::read(&a[0]).unwrap();
     assert!(String::from_utf8_lossy(&bytes).contains("pdfaid:part"), "PDF/A metadata");
-    let text = page_texts(&a[0]).unwrap().concat();
+    let text = page_texts(&a[0]).concat();
     assert!(text.contains("Coffee") && text.contains("1,250.00"), "text kept: {text}");
 }
 

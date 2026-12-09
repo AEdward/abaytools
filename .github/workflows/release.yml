@@ -96,11 +96,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Where customers download from (repo variable), e.g. https://abaytools.com/downloads/{slug}.
-          # Unset: the GitHub release itself (only works if the repo/release is public).
+          # Where customers download from (repo variable); default: Cloudflare R2 at https://downloads.abaytools.com/{slug}.
           DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
         run: |
-          base="${DOWNLOAD_BASE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}}"
+          base="${DOWNLOAD_BASE_URL:-https://downloads.abaytools.com/{slug}}"
           node scripts/updater-json.mjs ${{ matrix.flavor }} "$GITHUB_REF_NAME" "$base" > files.txt
           mapfile -t files < files.txt
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
@@ -147,7 +146,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
         run: |
-          base="${DOWNLOAD_BASE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}}"
+          base="${DOWNLOAD_BASE_URL:-https://downloads.abaytools.com/{slug}}"
           node scripts/updater-json.mjs ${{ matrix.flavor }} "$GITHUB_REF_NAME" "$base" linux > files.txt
           mapfile -t files < files.txt
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

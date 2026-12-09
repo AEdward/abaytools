@@ -17,21 +17,34 @@ The matching public key is in `src-tauri/tauri.conf.json` → `plugins.updater.p
 1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
 2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
 3. The `release` workflow checks the tag matches the version, runs the checks, then builds **8 apps
-   in parallel** (the All-in-One + 7 standalone apps). They all go into one **draft** GitHub release:
-   - `abay-<slug>_<version>_x64-setup.exe`: the installer.
-   - `<slug>-latest.json`: that app's update feed.
+   in parallel** for Windows and Linux (the All-in-One + 7 standalone apps). They all go into one
+   **draft** GitHub release (customers cannot see drafts). File names carry no version, so the
+   website's download links never change:
+   - `abay-<slug>_x64-setup.exe` (Windows), `abay-<slug>_amd64.AppImage`, `abay-<slug>_amd64.deb`,
+     `abay-<slug>.x86_64.rpm` (Linux), each with a `.sig` where the updater needs one.
+   - `<slug>-latest.json`: that app's update feed (Windows + Linux).
 
    Slugs: `all-in-one`, `video-converter`, `image-converter`, `document-converter`, `pdf-toolkit`,
    `video-compressor`, `screen-recorder`, `screenshot`.
-4. Test the installers, then publish the release.
-5. For each app, upload its installer to `https://abaytools.com/downloads/<slug>/`, and its
-   `<slug>-latest.json` there **renamed to `latest.json`** (the URL in that app's updater
-   endpoint). Installed apps check it on start, once a day.
+4. Test the installers, then click **Publish release**.
+5. Publishing starts the `publish-r2` workflow: it copies the packages and the feeds (as
+   `<slug>/latest.json`) to Cloudflare R2, deletes the previous version, and refuses to upload if
+   the bucket would pass 9 GB. Installed apps see the update on their next start.
 
-The installer address inside each feed comes from the repository variable `DOWNLOAD_BASE_URL`
-(Settings → Secrets and variables → Actions → Variables). Set it to
-`https://abaytools.com/downloads/{slug}`. If it is not set, the feeds point at the GitHub release,
-which customers can only reach if the repository is public.
+## Cloudflare R2 (downloads.abaytools.com), one-time setup
+1. Cloudflare dashboard -> R2 -> create bucket **`abay-downloads`** (R2 asks for a card even on the
+   free plan; the size guard keeps us under the free 10 GB).
+2. Bucket -> Settings -> Custom domains -> connect **`downloads.abaytools.com`** (abaytools.com's DNS
+   must be on Cloudflare). Leave the r2.dev address off.
+3. R2 -> Manage API tokens -> create a token with **Object Read & Write** on `abay-downloads` only.
+4. Add GitHub secrets (desktop repo): `R2_ACCOUNT_ID` (shown on the R2 page), `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY` (from step 3). Optional variable `R2_BUCKET` if the bucket has another name.
+5. Re-publish an existing release by hand: Actions -> publish-r2 -> Run workflow -> tag.
+
+Addresses: `https://downloads.abaytools.com/<slug>/abay-<slug>_x64-setup.exe` (website buttons) and
+`https://downloads.abaytools.com/<slug>/latest.json` (built into each app as its update address).
+Feeds are served with `no-cache`, packages with a 5-minute cache, and packages are uploaded before
+feeds, so an app never sees an update before its file is there.
 
 Local builds (`npm run tauri build`) don't make updater files and need no secrets. They use the
 dev license key, so **never give a locally built installer to customers.**

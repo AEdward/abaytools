@@ -56,7 +56,8 @@ pub const MAX_CELLS: usize = 5_000_000;
 
 /// CSV delimiter from the first line: the most frequent of , ; tab |. Pure.
 pub fn sniff_delimiter(first_line: &str) -> u8 {
-    b",;\t|".iter().copied().max_by_key(|d| first_line.bytes().filter(|b| b == d).count()).unwrap_or(b',')
+    // Ties (and lines with none) go to the comma: max_by_key keeps the last of equal counts.
+    b"|\t;,".iter().copied().max_by_key(|d| first_line.bytes().filter(|b| b == d).count()).unwrap_or(b',')
 }
 
 pub fn read_csv(path: &Path) -> AppResult<Vec<Sheet>> {
@@ -296,7 +297,7 @@ mod tests {
         let out = d.path().join("out.csv");
         write_csv(&s[0], &out).unwrap();
         let back = std::fs::read_to_string(&out).unwrap();
-        assert!(back.starts_with('\u{feff}') && back.contains("\"a;b\",3"), "{back}");
+        assert!(back.starts_with('\u{feff}') && back.contains("a;b,3"), "{back}");
     }
 
     #[test]
