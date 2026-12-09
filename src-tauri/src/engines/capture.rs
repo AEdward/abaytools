@@ -36,6 +36,7 @@ impl ActiveClock {
             self.banked += t.elapsed();
         }
     }
+    #[cfg_attr(not(windows), allow(dead_code))] // Windows audio path only
     pub fn running(&self) -> bool {
         self.since.is_some()
     }
@@ -49,6 +50,7 @@ type Clock = Arc<Mutex<ActiveClock>>;
 // ---------- audio ----------
 
 /// One WAV file being written from a cpal stream.
+#[cfg_attr(not(windows), allow(dead_code))] // Windows audio path only
 struct Track {
     path: PathBuf,
     writer: Option<hound::WavWriter<std::io::BufWriter<std::fs::File>>>,
@@ -57,6 +59,7 @@ struct Track {
     frames: u64,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // Windows audio path only
 impl Track {
     /// Writes interleaved samples, first padding with silence up to the active clock
     /// (loopback sends nothing during silence; mic drivers can stall).
