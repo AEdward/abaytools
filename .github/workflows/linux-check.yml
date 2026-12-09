@@ -51,7 +51,7 @@ jobs:
       - name: Real conversions with the Linux engines (video, images, documents, PDF, OCR, spreadsheets)
         working-directory: src-tauri
         run: cargo test --features integration -- --test-threads 2
-      - name: X11 tests (virtual screen, sound card and keyring): recording with sound, screenshots, licence keyring
+      - name: "X11 tests (virtual screen, sound card, keyring): recording with sound, screenshots, licence keyring"
         working-directory: src-tauri
         run: |
           Xvfb :99 -screen 0 1280x720x24 & sleep 2
