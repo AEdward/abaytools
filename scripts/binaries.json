@@ -189,6 +189,107 @@
       "extra": {
         "whisper-cli.exe": "whisper.exe"
       }
+    },
+    {
+      "id": "ffmpeg-8.1-lgpl-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz",
+      "sha256": "254dbd9798cfd2248168239121a3385f06c6d41919051ebe11a5317c2ac2af5e",
+      "_note": "Static build; includes x11grab (xcb) for the Screen Recorder.",
+      "files": {
+        "ffmpeg": "bin/ffmpeg",
+        "ffprobe": "bin/ffprobe"
+      }
+    },
+    {
+      "id": "pandoc-3.14-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-linux-amd64.tar.gz",
+      "sha256": "c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8",
+      "files": {
+        "pandoc": "bin/pandoc"
+      }
+    },
+    {
+      "id": "qpdf-12.4.2-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/qpdf/qpdf/releases/download/v12.4.2/qpdf-12.4.2-bin-linux-x86_64.zip",
+      "sha256": "db367d897829f22c4198ce1094143c9d467bd6ee7dfabc44ba6f02056b24f8b1",
+      "_note": "qpdf + its own .so files in one folder; sidecar.rs sets LD_LIBRARY_PATH to it. libqpdf.so.30 is a link to the versioned file, which is skipped.",
+      "dir": "qpdf",
+      "from": "lib",
+      "include": [
+        "\\.so\\.\\d+$"
+      ],
+      "extra": {
+        "../bin/qpdf": "qpdf"
+      }
+    },
+    {
+      "id": "pdfium-8125-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8125/pdfium-linux-x64.tgz",
+      "sha256": "e1c3ce6e270cb5e0c20816b379ad9f2c1309972697c505f508de92bf5e7d6659",
+      "dir": "pdfium",
+      "from": "lib"
+    },
+    {
+      "id": "typst-0.15.1-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/typst/typst/releases/download/v0.15.1/typst-x86_64-unknown-linux-musl.tar.xz",
+      "sha256": "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c",
+      "files": {
+        "typst": "typst"
+      }
+    },
+    {
+      "id": "tessdata-best-eng-linux",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "file",
+      "_note": "Linux uses the system tesseract program (tesseract-ocr package) with our language data.",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/eng.traineddata",
+      "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+      "dest": "tesseract/tessdata/eng.traineddata"
+    },
+    {
+      "id": "tessdata-best-amh-linux",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/amh.traineddata",
+      "sha256": "e29d8041115f924c8fb0ad11c42034fa0f5d76cd974903b56816e06e73767974",
+      "dest": "tesseract/tessdata/amh.traineddata"
+    },
+    {
+      "id": "tessdata-pdf-ttf-linux",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.4.0/tessdata/pdf.ttf",
+      "sha256": "c7845420925a23d88ed830a63957b8af85a66a8daf8d9fc90e843673b2ef1a59",
+      "dest": "tesseract/tessdata/pdf.ttf"
+    },
+    {
+      "id": "tessdata-config-pdf-linux",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.4.0/tessdata/configs/pdf",
+      "sha256": "54d56e81dfefe289b0d2e4c7bc9bbe662711f5b8255c128b73bcd66efb6bba1a",
+      "dest": "tesseract/tessdata/configs/pdf"
+    },
+    {
+      "id": "tessdata-config-txt-linux",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "file",
+      "url": "https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.4.0/tessdata/configs/txt",
+      "sha256": "9bcbdbe285fd3a024be563cb237751ceb3435d86610e231f08894023321af5d7",
+      "dest": "tesseract/tessdata/configs/txt"
+    },
+    {
+      "id": "whisper.cpp-b5907-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "kind": "build",
+      "_note": "No official Linux binary: scripts/build-whisper-linux.sh compiles this pinned source (MIT) into binaries/whisper/.",
+      "url": "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/b5907.tar.gz",
+      "sha256": "6896da37782405144d9c26160d51bac9eca265dfe6b15c744b25342aa46fd56b"
     }
   ],
   "tools": {

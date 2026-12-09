@@ -53,7 +53,25 @@ pub fn sidecar_path(name: &str) -> AppResult<PathBuf> {
         .iter()
         .flat_map(|root| names.iter().map(move |n| root.join(n)))
         .find(|p| p.is_file())
-        .ok_or_else(|| missing(name))
+        .or_else(|| system_engine(name))
+        .ok_or_else(|| missing_engine(name))
+}
+
+/// Engines Linux packages take from the system (no portable build exists): Tesseract.
+const SYSTEM_ENGINES: &[&str] = &["tesseract"];
+
+fn system_engine(name: &str) -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") || !SYSTEM_ENGINES.contains(&name) {
+        return None;
+    }
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(name)).find(|p| p.is_file()))
+}
+
+fn missing_engine(name: &str) -> AppError {
+    if cfg!(target_os = "linux") && SYSTEM_ENGINES.contains(&name) {
+        return AppError::Other(format!("Reading text (OCR) needs {name}. Install \"tesseract-ocr\" (Ubuntu, Debian) or \"tesseract\" (Fedora) from your system's software store."));
+    }
+    missing(name)
 }
 
 /// Finds a file inside an engine folder (e.g. `pdfium/pdfium.dll`).
@@ -72,6 +90,15 @@ pub fn command_at(program: &std::path::Path, args: &[String]) -> Command {
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    // Linux engines bundled as a folder (qpdf, whisper) keep their own .so files next to them.
+    #[cfg(target_os = "linux")]
+    if let Some(dir) = program.parent().filter(|d| d.read_dir().is_ok_and(|mut r| r.any(|e| e.is_ok_and(|e| e.file_name().to_string_lossy().contains(".so"))))) {
+        let mut paths = vec![dir.to_path_buf()];
+        paths.extend(std::env::var_os("LD_LIBRARY_PATH").map(|v| std::env::split_paths(&v).collect::<Vec<_>>()).unwrap_or_default());
+        if let Ok(v) = std::env::join_paths(paths) {
+            cmd.env("LD_LIBRARY_PATH", v);
+        }
+    }
     cmd
 }
 

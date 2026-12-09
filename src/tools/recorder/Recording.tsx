@@ -105,7 +105,7 @@ export function Recording({ onDone, onLimit }: { onDone: (path: string) => void;
     }
   };
 
-  if (sources && !sources.supported) return <p className="text-sm text-muted-foreground">{t("recorder.unsupported")}</p>;
+  if (sources && !sources.supported) return <p className="text-sm text-muted-foreground">{sources.reason ?? t("recorder.unsupported")}</p>;
 
   if (phase.at === "countdown")
     return (

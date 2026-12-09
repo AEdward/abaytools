@@ -22,6 +22,7 @@ function hostTriple() {
   const { platform, arch } = process;
   if (platform === "win32" && arch === "x64") return "x86_64-pc-windows-msvc";
   if (platform === "darwin") return arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
+  if (platform === "linux" && arch === "x64") return "x86_64-unknown-linux-gnu";
   throw new Error(`Unsupported host ${platform}/${arch}`);
 }
 
@@ -106,6 +107,11 @@ if (archives.length === 0) {
 mkdirSync(outDir, { recursive: true });
 
 for (const a of archives) {
+  if (a.kind === "build") {
+    // Compiled from pinned source by its own script (e.g. scripts/build-whisper-linux.sh).
+    console.log(`${a.id}: built by a separate script, skipped here`);
+    continue;
+  }
   const stamp = join(outDir, `.${a.id}.sha256`);
   if (a.kind === "file") {
     // A single data file (e.g. OCR language data) placed at `dest`.
@@ -139,6 +145,9 @@ for (const a of archives) {
     // bsdtar (Windows 10+, macOS) reads both zip and tar.xz. Arguments as an array, no shell.
     if (a.extract === "7z") {
       execFileSync(await sevenZip(), ["x", "-y", `-o${unpacked}`, archive], { stdio: "ignore" });
+    } else if (archive.endsWith(".zip") && process.platform === "linux") {
+      // GNU tar cannot read zips.
+      execFileSync("unzip", ["-q", archive, "-d", unpacked], { stdio: "inherit" });
     } else {
       execFileSync(tarPath(), ["-xf", archive, "-C", unpacked], { stdio: "inherit" });
     }
@@ -160,6 +169,7 @@ for (const a of archives) {
         if (!existsSync(p)) throw new Error(`${from} not found in ${a.id}`);
         mkdirSync(dirname(join(dest, to)), { recursive: true });
         copyFileSync(p, join(dest, to));
+        if (!exe) chmodSync(join(dest, to), 0o755);
       }
       console.log(`  -> ${dest}${sep}`);
     }

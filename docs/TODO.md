@@ -308,13 +308,12 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 
 ## Linux version (decided 2026-12-09: before Mac, no extra cost)
 Order: Windows launch -> **Linux** -> Mac.
-- [ ] **Stage 1: converters on Linux**: Video Converter, Image Converter, Video Compressor, Document Converter, PDF Toolkit (+ All-in-One without recorder/screenshot)
-  - [ ] Pin Linux x64 engines in scripts/binaries.json: ffmpeg (LGPL), Pandoc, Typst, qpdf, PDFium, Tesseract (+ eng/amh data), whisper.cpp
-  - [ ] Packages: AppImage (self-updating) + .deb + .rpm, built on GitHub's free Linux runners
-  - [ ] LibreOffice: detect it; point people to their system's app store instead of the one-click Windows installer
-  - [ ] Licenses, keyring (Secret Service), tray, autostart, AI models: test on Ubuntu + Fedora
-  - [ ] Website: Linux downloads on the download page, "Linux" in platforms/FAQ/llms.txt
-- [ ] **Stage 2: Screen Recorder + Screenshot on Linux**: X11 first (x11grab, PulseAudio/PipeWire for computer sound), then Wayland (screen-share portal + system permission prompt); global shortcuts and the capture overlay on Wayland; scrolling capture's scroll step
+- [x] **Stage 1 + 2 built 2026-12-09** (code, packaging, CI). Engines pinned for x86_64-unknown-linux-gnu (ffmpeg LGPL static, Pandoc, Typst, qpdf + its .so files, PDFium, tessdata); whisper.cpp compiled from pinned source (`scripts/build-whisper-linux.sh`); Tesseract from the system (package dependency); keyring via Secret Service; LibreOffice found in distro/opt/Snap/Flatpak paths with a "use your software store" hint; AppImage (self-updating) + .deb + .rpm in `release.yml`, update feeds merged per app; `linux-check.yml` builds a test bundle on every push.
+- [x] Recorder on X11: x11grab (screen, region, window as its rectangle), webcam via v4l2, mic + computer sound via `parec` (PulseAudio/PipeWire); scrolling capture via xdotool.
+- [ ] **Test on real Ubuntu 22.04/24.04 + Fedora** (X11 session): every tool, license activation (keyring), tray, autostart, global shortcuts, recording with sound, scrolling capture, AI models. Then put Linux downloads on the website.
+- [ ] Wayland: screen recording through the screen-share portal (PipeWire) and a Wayland scroll step; until then the recorder explains how to pick the X11 session. Screenshots already work through xcap.
+- [ ] Linux cursor highlight ring (no pointer position yet) and "exclude the app window from captures" (X11 has no equivalent).
+- [ ] Flathub + Snap packages.
 
 ## Growth and trust (decided 2026-12-09)
 Priority order: product quality and trust -> app stores and download sites -> reviews and Product Hunt -> referral/affiliate -> communities, YouTube, partnerships -> analytics.

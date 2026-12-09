@@ -1,0 +1,56 @@
+# Linux check on every push to main: build engines, lint/types/tests, clippy + cargo test, and one
+# unsigned debug bundle (AppImage/.deb/.rpm) as a workflow artifact for manual testing.
+name: linux-check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (Tauri, Secret Service, whisper build, OCR for tests)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            libdbus-1-dev libxdo-dev libasound2-dev libxcb1-dev libxrandr-dev libpipewire-0.3-dev libgbm-dev \
+            cmake build-essential rpm unzip tesseract-ocr
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri -> target, key: linux }
+      - run: npm ci
+      - run: npm run fetch-binaries
+      - run: bash scripts/build-whisper-linux.sh
+      - name: Engines run on this system
+        run: |
+          b=src-tauri/binaries
+          $b/ffmpeg-x86_64-unknown-linux-gnu -hide_banner -devices 2>&1 | grep -E "x11grab|v4l2"
+          $b/pandoc-x86_64-unknown-linux-gnu --version | head -1
+          $b/typst-x86_64-unknown-linux-gnu --version
+          LD_LIBRARY_PATH=$b/qpdf $b/qpdf/qpdf --version | head -1
+          test -f $b/pdfium/libpdfium.so
+          $b/whisper/whisper --help >/dev/null 2>&1 || $b/whisper/whisper -h | head -2
+      - name: Lint, types, tests
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: Clippy + Rust tests
+        working-directory: src-tauri
+        run: cargo clippy -- -D warnings && cargo test
+      - name: Bundle (debug key, not for customers)
+        run: npx tauri build --bundles appimage,deb,rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: abay-linux-test-build
+          path: |
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+          retention-days: 7

@@ -3,8 +3,10 @@
 // own files. Usage: node scripts/updater-json.mjs <flavor|suite> <version> <download-base-url>
 // `{slug}` in the base URL is replaced, e.g. https://abaytools.com/downloads/{slug}
 // Prints the paths to upload, one per line.
+// Linux: `... <flavor> <version> <base> linux` renames the AppImage (+ .sig), .deb and .rpm and writes
+// <slug>-linux.json; `merge <windows.json> <linux.json>` then combines both into one feed on stdout.
 import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FLAVORS } from "./flavors.mjs";
 
@@ -16,17 +18,57 @@ export function slugFor(flavor) {
   return f.slug;
 }
 
-/** The Tauri updater's static JSON format for one Windows installer. */
-export function feed({ version, signature, url, date }) {
-  return { version, notes: "", pub_date: date, platforms: { "windows-x86_64": { signature, url } } };
+/** The Tauri updater's static JSON format for one installer (Windows NSIS or Linux AppImage). */
+export function feed({ version, signature, url, date, platform = "windows-x86_64" }) {
+  return { version, notes: "", pub_date: date, platforms: { [platform]: { signature, url } } };
+}
+
+/** One feed with every platform; versions must match (same release). */
+export function mergeFeeds(...feeds) {
+  const [first] = feeds;
+  for (const f of feeds) if (f.version !== first.version) throw new Error(`version mismatch: ${f.version} vs ${first.version}`);
+  return { ...first, platforms: Object.assign({}, ...feeds.map((f) => f.platforms)) };
+}
+
+function linux(slug, version, base) {
+  const bundle = join(fileURLToPath(new URL("..", import.meta.url)), "src-tauri", "target", "release", "bundle");
+  const find = (sub, suffix) => {
+    const f = readdirSync(join(bundle, sub)).find((n) => n.includes(version) && n.endsWith(suffix));
+    if (!f) throw new Error(`No ${version} ${suffix} in ${sub}`);
+    return join(bundle, sub, f);
+  };
+  const out = [];
+  const move = (from, name) => {
+    const to = join(dirname(from), name);
+    renameSync(from, to);
+    out.push(to);
+    return to;
+  };
+  const app = find("appimage", ".AppImage");
+  const appName = `abay-${slug}_${version}_amd64.AppImage`;
+  move(app, appName);
+  const sig = move(`${app}.sig`, `${appName}.sig`);
+  move(find("deb", ".deb"), `abay-${slug}_${version}_amd64.deb`);
+  move(find("rpm", ".rpm"), `abay-${slug}-${version}.x86_64.rpm`);
+  const url = `${base.replaceAll("{slug}", slug).replace(/\/$/, "")}/${appName}`;
+  const json = join(bundle, `${slug}-linux.json`);
+  const signature = readFileSync(sig, "utf8").trim();
+  writeFileSync(json, JSON.stringify(feed({ version, signature, url, date: new Date().toISOString(), platform: "linux-x86_64" }), null, 2) + "\n");
+  console.log([...out, json].join("\n"));
 }
 
 function main() {
-  const [flavor, rawVersion, base] = process.argv.slice(2);
+  if (process.argv[2] === "merge") {
+    const feeds = process.argv.slice(3).map((f) => JSON.parse(readFileSync(f, "utf8")));
+    console.log(JSON.stringify(mergeFeeds(...feeds), null, 2));
+    return;
+  }
+  const [flavor, rawVersion, base, platform] = process.argv.slice(2);
   if (!flavor || !rawVersion || !base) throw new Error("usage: updater-json.mjs <flavor> <version> <download-base-url>");
   const version = rawVersion.replace(/^v/, "");
   if (!/^\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(version)) throw new Error(`Bad version "${rawVersion}"`);
   const slug = slugFor(flavor);
+  if (platform === "linux") return linux(slug, version, base);
   const dir = join(fileURLToPath(new URL("..", import.meta.url)), "src-tauri", "target", "release", "bundle", "nsis");
   const exe = readdirSync(dir).find((f) => f.endsWith(`_${version}_x64-setup.exe`));
   if (!exe) throw new Error(`No ${version} installer in ${dir}`);

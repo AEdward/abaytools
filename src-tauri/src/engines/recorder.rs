@@ -94,6 +94,8 @@ pub enum Grabber {
     Gdi,
     /// Desktop Duplication (GPU): much faster, one monitor only, no single windows.
     Dda,
+    /// Linux X11 (`x11grab`): screens and regions; a window is turned into its rectangle first.
+    X11,
 }
 
 /// Desktop Duplication is used for a screen or region when the PC has one monitor
@@ -125,6 +127,10 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
             // Frames arrive as GPU textures; bring them to system memory for the encoder.
             vf = format!("hwdownload,format=bgra,{vf}");
         }
+        (Source::Screen { x, y, width, height } | Source::Region { x, y, width, height }, Grabber::X11) => {
+            a.extend([s("-f"), s("x11grab"), s("-framerate"), o.fps.to_string(), s("-draw_mouse"), s(if o.cursor { "1" } else { "0" })]);
+            a.extend([s("-video_size"), format!("{}x{}", width & !1, height & !1), s("-i"), x11_input(&x11_display(), *x, *y)]);
+        }
         (source, _) => {
             a.extend([s("-f"), s("gdigrab"), s("-framerate"), o.fps.to_string()]);
             a.extend([s("-draw_mouse"), s(if o.cursor { "1" } else { "0" })]);
@@ -141,7 +147,11 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
     match &o.camera {
         Some(cam) => {
             // The camera is a second input; the screen filters move into the graph with the overlay.
-            a.extend([s("-f"), s("dshow"), s("-rtbufsize"), s("256M"), s("-i"), format!("video={cam}")]);
+            if grabber == Grabber::X11 {
+                a.extend([s("-f"), s("v4l2"), s("-i"), s(v4l2_device(cam))]);
+            } else {
+                a.extend([s("-f"), s("dshow"), s("-rtbufsize"), s("256M"), s("-i"), format!("video={cam}")]);
+            }
             let screen_h = match &o.source {
                 Source::Screen { height, .. } | Source::Region { height, .. } => Some(*height),
                 Source::Window { .. } => None,
@@ -158,6 +168,50 @@ pub fn capture_args(o: &RecordOptions, out: &Path, enc: H264Encoder, grabber: Gr
     a.extend([s("-b:v"), s(if o.fps == 60 { "16000k" } else { "10000k" })]);
     a.extend([s("-f"), s("matroska"), s("-progress"), s("pipe:1"), s("-nostats"), p(out)]);
     a
+}
+
+/// The X display to record (`DISPLAY`, normally ":0").
+fn x11_display() -> String {
+    std::env::var("DISPLAY").ok().filter(|d| !d.trim().is_empty()).unwrap_or_else(|| s(":0"))
+}
+
+/// x11grab input: `<display>+x,y`. Pure.
+pub fn x11_input(display: &str, x: i32, y: i32) -> String {
+    format!("{display}+{},{}", x.max(0), y.max(0))
+}
+
+/// Linux webcams are listed as "<name> (/dev/videoN)"; ffmpeg needs the device path. Pure.
+pub fn v4l2_device(cam: &str) -> &str {
+    cam.rsplit_once(" (").and_then(|(_, d)| d.strip_suffix(')')).filter(|d| d.starts_with("/dev/video")).unwrap_or(cam)
+}
+
+/// PulseAudio/PipeWire sources from `pactl list sources`: (name, description) for real inputs
+/// (microphones), skipping the ".monitor" sources that echo speakers. Pure.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn parse_pulse_sources(text: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut name: Option<String> = None;
+    for line in text.lines().map(str::trim) {
+        if let Some(n) = line.strip_prefix("Name:") {
+            name = Some(n.trim().to_string());
+        } else if let Some(d) = line.strip_prefix("Description:")
+            && let Some(n) = name.take()
+            && !n.ends_with(".monitor")
+        {
+            out.push((n, d.trim().to_string()));
+        }
+    }
+    out
+}
+
+/// `parec` for one audio track as raw 48 kHz stereo 16-bit (safe to stop at any moment). Pure.
+pub fn parec_args(device: &str) -> Vec<String> {
+    vec![format!("--device={device}"), s("--raw"), s("--format=s16le"), s("--rate=48000"), s("--channels=2"), s("--latency-msec=50")]
+}
+
+/// Raw track (from [`parec_args`]) -> WAV, so the normal mux can use it. Pure.
+pub fn raw_to_wav_args(raw: &Path, wav: &Path) -> Vec<String> {
+    vec![s("-hide_banner"), s("-nostdin"), s("-y"), s("-f"), s("s16le"), s("-ar"), s("48000"), s("-ac"), s("2"), s("-i"), p(raw), p(wav)]
 }
 
 fn p(x: &Path) -> String {

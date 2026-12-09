@@ -277,6 +277,8 @@
     "sameFormat": "Files already in the chosen format will be skipped with an error.",
     "loInstall": "Install LibreOffice for me (free, about 350 MB)",
     "loInstallWhy": "Best-quality PDFs, and Excel and PowerPoint files. Downloaded from libreoffice.org and checked before installing.",
+    "loLinux": "Install LibreOffice from your system's software store (Ubuntu Software, GNOME Software, Discover) or with your package manager, then click Check again.",
+    "loCheck": "Check again",
     "loDownloading": "Downloading LibreOffice… {done} of {total}",
     "loVerifying": "Checking the download…",
     "loInstalling": "Installing… Windows may ask for permission.",

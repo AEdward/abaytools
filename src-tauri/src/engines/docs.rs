@@ -230,7 +230,17 @@ fn standard_libreoffice_paths() -> Vec<PathBuf> {
             v.push(home.join("Applications/LibreOffice.app/Contents/MacOS/soffice"));
         }
     } else {
-        v.extend(["/usr/bin/soffice".into(), "/usr/local/bin/soffice".into(), "/opt/libreoffice/program/soffice".into()]);
+        // Distribution packages, the official .deb/.rpm (/opt/libreofficeX.Y), Snap and Flatpak.
+        v.extend(["/usr/bin/soffice".into(), "/usr/local/bin/soffice".into(), "/usr/lib/libreoffice/program/soffice".into(), "/opt/libreoffice/program/soffice".into()]);
+        if let Ok(dir) = std::fs::read_dir("/opt") {
+            let mut opt: Vec<PathBuf> = dir.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("libreoffice"))).collect();
+            opt.sort();
+            v.extend(opt.into_iter().rev().map(|p| p.join("program").join("soffice")));
+        }
+        v.extend(["/usr/bin/libreoffice".into(), "/snap/bin/libreoffice".into(), "/var/lib/flatpak/exports/bin/org.libreoffice.LibreOffice".into()]);
+        if let Some(home) = dirs::home_dir() {
+            v.push(home.join(".local/share/flatpak/exports/bin/org.libreoffice.LibreOffice"));
+        }
     }
     v
 }

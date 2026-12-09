@@ -1,5 +1,6 @@
 # Release: push a tag like v0.2.0 -> the All-in-One app and every standalone app, each with its
 # own installer and update feed (<slug>-latest.json), in one draft GitHub release.
+# Linux (AppImage + .deb + .rpm) builds alongside; the feeds job merges both into <slug>-latest.json.
 # Secrets and setup: docs/RELEASING.md. macOS joins after the macOS phase.
 name: release
 
@@ -103,3 +104,65 @@ jobs:
           node scripts/updater-json.mjs ${{ matrix.flavor }} "$GITHUB_REF_NAME" "$base" > files.txt
           mapfile -t files < files.txt
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
+  build-linux:
+    needs: checks
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf             libdbus-1-dev libxdo-dev libasound2-dev libxcb1-dev libxrandr-dev libpipewire-0.3-dev libgbm-dev             cmake build-essential rpm unzip
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: linux-${{ matrix.flavor }}
+      - run: npm ci
+      - run: npm run fetch-binaries -- --triple x86_64-unknown-linux-gnu
+      - run: bash scripts/build-whisper-linux.sh
+      - name: Build
+        env:
+          ABAY_LICENSE_PUBLIC_KEY: ${{ secrets.ABAY_LICENSE_PUBLIC_KEY }}
+          ABAY_LICENSE_API: https://abaytools.com
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ "${{ matrix.flavor }}" = suite ]; then
+            npx tauri build --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json
+          else
+            npm run build:flavor -- ${{ matrix.flavor }} --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json
+          fi
+      - name: Upload packages + Linux feed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOWNLOAD_BASE_URL: ${{ vars.DOWNLOAD_BASE_URL }}
+        run: |
+          base="${DOWNLOAD_BASE_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}}"
+          node scripts/updater-json.mjs ${{ matrix.flavor }} "$GITHUB_REF_NAME" "$base" linux > files.txt
+          mapfile -t files < files.txt
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
+  # One update feed per app with both platforms (the Windows job wrote Windows only).
+  feeds:
+    needs: [build, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge Windows + Linux feeds
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          mkdir feeds && cd feeds
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "*-latest.json" --pattern "*-linux.json"
+          for win in *-latest.json; do
+            slug=${win%-latest.json}
+            [ -f "$slug-linux.json" ] || continue
+            node ../scripts/updater-json.mjs merge "$win" "$slug-linux.json" > merged.json && mv merged.json "$win"
+            gh release upload "$GITHUB_REF_NAME" "$win" --repo "$GITHUB_REPOSITORY" --clobber
+          done

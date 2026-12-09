@@ -50,6 +50,10 @@ arboard = { version = "3", default-features = false, features = ["image-data"] }
 ab_glyph = "0.2"
 tract-onnx = "0.23.11"
 
+# Linux keeps license data in the Secret Service (GNOME Keyring / KWallet).
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
 

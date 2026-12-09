@@ -192,3 +192,25 @@ fn title_cards_wrap_the_edit() {
     assert!(ExportOptions::from_json(&json!({ "segments": [{ "start": 0, "end": 5, "speed": 1 }], "intro": { "text": " " } })).is_err());
     assert!(ExportOptions::from_json(&json!({ "segments": [{ "start": 0, "end": 5, "speed": 1 }], "outro": { "text": "x", "seconds": 30 } })).is_err());
 }
+
+#[test]
+fn linux_x11_capture_args() {
+    let o = RecordOptions::from_json(&json!({ "source": { "kind": "region", "x": 10, "y": 20, "width": 801, "height": 601 }, "camera": "HD Webcam (/dev/video2)" })).unwrap();
+    let a = capture_args(&o, Path::new("o.mkv"), H264Encoder::OpenH264, Grabber::X11);
+    assert!(has(&a, &["-f", "x11grab", "-framerate", "30", "-draw_mouse", "1", "-video_size", "800x600", "-i"]));
+    assert!(a.iter().any(|v| v.ends_with("+10,20")), "display plus offset: {a:?}");
+    assert!(has(&a, &["-f", "v4l2", "-i", "/dev/video2"]) && !a.contains(&"dshow".to_string()));
+    assert_eq!(x11_input(":1", -5, 7), ":1+0,7");
+    assert_eq!(v4l2_device("Cam (/dev/video0)"), "/dev/video0");
+    assert_eq!(v4l2_device("odd name"), "odd name");
+}
+
+#[test]
+fn linux_pulse_sources_and_parec() {
+    let text = "Source #0\n\tState: SUSPENDED\n\tName: alsa_output.pci.analog-stereo.monitor\n\tDescription: Monitor of Built-in Audio\nSource #1\n\tName: alsa_input.usb-mic\n\tDescription: USB Microphone\n";
+    assert_eq!(parse_pulse_sources(text), vec![("alsa_input.usb-mic".to_string(), "USB Microphone".to_string())]);
+    let a = parec_args("@DEFAULT_MONITOR@");
+    assert!(has(&a, &["--device=@DEFAULT_MONITOR@", "--raw", "--format=s16le", "--rate=48000", "--channels=2"]));
+    let w = raw_to_wav_args(Path::new("m.raw"), Path::new("m.wav"));
+    assert!(has(&w, &["-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "m.raw"]) && w.last().unwrap() == "m.wav");
+}

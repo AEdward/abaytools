@@ -27,6 +27,8 @@ pub struct Recorder {
 #[serde(rename_all = "camelCase")]
 pub struct Sources {
     pub supported: bool,
+    /// Why recording is unavailable here (e.g. a Linux Wayland session).
+    pub reason: Option<String>,
     pub microphones: Vec<String>,
     pub windows: Vec<String>,
     /// Webcams for the overlay (DirectShow names).
@@ -35,6 +37,9 @@ pub struct Sources {
 
 /// Webcams ffmpeg can open on Windows (from its DirectShow device list).
 async fn cameras() -> Vec<String> {
+    if cfg!(target_os = "linux") {
+        return linux_cameras();
+    }
     if !cfg!(windows) {
         return Vec::new();
     }
@@ -45,6 +50,24 @@ async fn cameras() -> Vec<String> {
         Ok(Ok(out)) => recorder::parse_cameras(&String::from_utf8_lossy(&out.stderr)),
         _ => Vec::new(),
     }
+}
+
+/// Linux webcams (Video4Linux) as "<name> (/dev/videoN)"; metadata-only nodes are skipped.
+fn linux_cameras() -> Vec<String> {
+    let Ok(dir) = std::fs::read_dir("/sys/class/video4linux") else { return Vec::new() };
+    let mut v: Vec<(String, String)> = dir
+        .flatten()
+        .filter_map(|e| {
+            let node = e.file_name().to_string_lossy().into_owned();
+            // Each camera also exposes a second node for metadata; its "index" is not 0.
+            let index = std::fs::read_to_string(e.path().join("index")).unwrap_or_else(|_| "0".into());
+            (index.trim() == "0").then_some(())?;
+            let name = std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string();
+            Some((node.clone(), format!("{name} (/dev/{node})")))
+        })
+        .collect();
+    v.sort();
+    v.into_iter().map(|(_, n)| n).collect()
 }
 
 #[derive(Clone, Serialize)]
@@ -68,9 +91,12 @@ struct Finished {
 #[tauri::command]
 pub async fn recorder_sources() -> Sources {
     let cams = cameras().await;
-    let mut s = tauri::async_runtime::spawn_blocking(|| Sources { supported: cfg!(windows), microphones: capture::microphones(), windows: capture::windows(), cameras: vec![] })
-        .await
-        .unwrap_or(Sources { supported: false, microphones: vec![], windows: vec![], cameras: vec![] });
+    let mut s = tauri::async_runtime::spawn_blocking(|| {
+        let reason = capture::recording_supported().err();
+        Sources { supported: reason.is_none(), reason, microphones: capture::microphones(), windows: capture::windows(), cameras: vec![] }
+    })
+    .await
+    .unwrap_or(Sources { supported: false, reason: None, microphones: vec![], windows: vec![], cameras: vec![] });
     s.cameras = cams;
     s
 }

@@ -7,6 +7,9 @@ import { formatSize } from "@/lib/format";
 import { friendlyError } from "@/lib/errors";
 import { isSofficePath } from "./options";
 
+/** Linux has no one-click LibreOffice install: people use their own software store. */
+const isLinux = () => typeof navigator !== "undefined" && /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+
 const link = "text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
 
 /** Where LibreOffice is (custom path first), and a function to look again (after installing). */
@@ -92,7 +95,14 @@ export function LibreofficeStatus({ found, onInstalled, pdf }: { found: string |
       </div>
       {!found && pdf && (
         <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted p-3">
-          {busy ? (
+          {isLinux() ? (
+            <>
+              <span className="flex-1">{t("docs.loLinux")}</span>
+              <button type="button" onClick={onInstalled} className={link}>
+                {t("docs.loCheck")}
+              </button>
+            </>
+          ) : busy ? (
             <div className="flex min-w-64 flex-1 flex-col gap-1.5" role="status">
               <span>{phaseText}</span>
               <div className="h-1.5 rounded-full bg-border">

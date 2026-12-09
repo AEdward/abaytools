@@ -43,7 +43,7 @@ describe("build flavors", () => {
 });
 
 // @ts-expect-error plain .mjs build script without types
-import { feed, slugFor } from "./updater-json.mjs";
+import { feed, mergeFeeds, slugFor } from "./updater-json.mjs";
 
 describe("update feeds", () => {
   it("each app has its own slug, matching its update address", () => {
@@ -60,5 +60,11 @@ describe("update feeds", () => {
       pub_date: "2026-12-03T00:00:00Z",
       platforms: { "windows-x86_64": { signature: "sig", url: "https://x/a.exe" } },
     });
+  });
+  it("merges the Windows and Linux feeds of one release", () => {
+    const win = feed({ version: "0.2.0", signature: "w", url: "https://x/a.exe", date: "d" });
+    const lin = feed({ version: "0.2.0", signature: "l", url: "https://x/a.AppImage", date: "d", platform: "linux-x86_64" });
+    expect(Object.keys(mergeFeeds(win, lin).platforms).sort()).toEqual(["linux-x86_64", "windows-x86_64"]);
+    expect(() => mergeFeeds(win, { ...lin, version: "0.1.0" })).toThrow();
   });
 });

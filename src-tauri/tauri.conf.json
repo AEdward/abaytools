@@ -48,9 +48,17 @@
     ],
     "resources": {
       "binaries/qpdf/": "qpdf/",
-        "binaries/whisper/": "whisper/",
+      "binaries/whisper/": "whisper/",
       "binaries/pdfium/": "pdfium/",
       "binaries/tesseract/": "tesseract/"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["tesseract-ocr", "pulseaudio-utils", "xdotool"]
+      },
+      "rpm": {
+        "depends": ["tesseract", "pulseaudio-utils", "xdotool"]
+      }
     }
   },
   "plugins": {

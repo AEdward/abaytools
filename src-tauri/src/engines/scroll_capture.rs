@@ -67,29 +67,17 @@ pub fn append(whole: &RgbaImage, next: &RgbaImage, rows: u32) -> RgbaImage {
 }
 
 /// Runs the capture on monitor `monitor` (index), area in that monitor's pixels. Blocking.
-#[cfg(windows)]
 pub fn capture(monitor: usize, x: u32, y: u32, w: u32, h: u32, progress: &dyn Fn(u32)) -> AppResult<RgbaImage> {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT};
-    use windows_sys::Win32::UI::WindowsAndMessaging::SetCursorPos;
-
     let xerr = |e: xcap::XCapError| AppError::Other(format!("screen capture failed: {e}"));
     let mon = xcap::Monitor::all().map_err(xerr)?.into_iter().nth(monitor).ok_or_else(|| AppError::Other("that screen is gone".into()))?;
     let (mx, my) = (mon.x().map_err(xerr)?, mon.y().map_err(xerr)?);
+    let (cx, cy) = (mx + (x + w / 2) as i32, my + (y + h / 2) as i32);
     let shot = || -> AppResult<RgbaImage> {
         let full = mon.capture_image().map_err(xerr)?;
         Ok(imageops::crop_imm(&full, x, y, w.min(full.width() - x), h.min(full.height() - y)).to_image())
     };
-    let wheel = || {
-        // Point at the middle of the area so the right thing scrolls, then three wheel notches down.
-        unsafe {
-            SetCursorPos(mx + (x + w / 2) as i32, my + (y + h / 2) as i32);
-            let input = INPUT {
-                r#type: INPUT_MOUSE,
-                Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: (-360i32) as u32, dwFlags: MOUSEEVENTF_WHEEL, time: 0, dwExtraInfo: 0 } },
-            };
-            SendInput(1, &input, std::mem::size_of::<INPUT>() as i32);
-        }
-    };
+    let wheel = || wheel_down(cx, cy);
+    wheel_available()?;
 
     let mut whole = shot()?;
     let mut last = whole.clone();
@@ -120,9 +108,48 @@ pub fn capture(monitor: usize, x: u32, y: u32, w: u32, h: u32, progress: &dyn Fn
     Ok(whole)
 }
 
+/// Points at (x, y) on the desktop and turns the wheel three notches down.
+#[cfg(windows)]
+fn wheel_down(x: i32, y: i32) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SetCursorPos;
+    // SAFETY: plain input calls with a fully initialised INPUT.
+    unsafe {
+        SetCursorPos(x, y);
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: (-360i32) as u32, dwFlags: MOUSEEVENTF_WHEEL, time: 0, dwExtraInfo: 0 } },
+        };
+        SendInput(1, &input, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+#[cfg(windows)]
+fn wheel_available() -> AppResult<()> {
+    Ok(())
+}
+
+/// Linux (X11): `xdotool mousemove x y click --repeat 3 5` (button 5 = wheel down).
 #[cfg(not(windows))]
-pub fn capture(_monitor: usize, _x: u32, _y: u32, _w: u32, _h: u32, _progress: &dyn Fn(u32)) -> AppResult<RgbaImage> {
-    Err(AppError::Unsupported("scrolling capture is available on Windows for now".into()))
+fn wheel_down(x: i32, y: i32) {
+    let _ = std::process::Command::new("xdotool").args(xdotool_args(x, y)).status();
+}
+
+#[cfg(not(windows))]
+fn wheel_available() -> AppResult<()> {
+    let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
+    let ok = !wayland && std::process::Command::new("xdotool").arg("version").output().is_ok_and(|o| o.status.success());
+    if ok {
+        Ok(())
+    } else {
+        Err(AppError::Unsupported("scrolling capture on Linux needs an X11 session and the \"xdotool\" program (install it from your system's software store)".into()))
+    }
+}
+
+/// Arguments for one scroll step with xdotool. Pure.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn xdotool_args(x: i32, y: i32) -> Vec<String> {
+    ["mousemove", &x.to_string(), &y.to_string(), "click", "--repeat", "3", "5"].map(String::from).to_vec()
 }
 
 #[cfg(test)]
@@ -155,5 +182,10 @@ mod tests {
         let blank = RgbaImage::from_pixel(200, 300, image::Rgba([255, 255, 255, 255]));
         assert_eq!(new_rows(&window(&p, 0, 300), &blank), None);
         assert_eq!(new_rows(&blank, &window(&p, 0, 300)), None, "a blank band cannot be placed");
+    }
+
+    #[test]
+    fn xdotool_scroll_step() {
+        assert_eq!(xdotool_args(640, -20), ["mousemove", "640", "-20", "click", "--repeat", "3", "5"]);
     }
 }

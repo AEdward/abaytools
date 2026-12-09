@@ -1,5 +1,7 @@
-//! Live screen recording (Windows): ffmpeg gdigrab for video, one segment per pause;
+//! Live screen recording. Windows: ffmpeg gdigrab/ddagrab for video, one segment per pause;
 //! cpal (WASAPI) for microphone and system audio (loopback), written to WAV.
+//! Linux (X11): ffmpeg x11grab for video; `parec` (PulseAudio or PipeWire) records the microphone
+//! and the speakers' monitor as raw audio, only while a segment runs.
 //!
 //! Sync: audio is only written while the "active clock" runs. The clock starts when ffmpeg
 //! reports its first frame for a segment and stops on pause, so audio and the joined video
@@ -208,9 +210,44 @@ pub fn microphones() -> Vec<String> {
     cpal::default_host().input_devices().map(|ds| ds.filter_map(|d| d.name().ok()).collect()).unwrap_or_default()
 }
 
-#[cfg(not(windows))]
+/// Linux: microphone descriptions from PulseAudio/PipeWire (`pactl`).
+#[cfg(target_os = "linux")]
+pub fn microphones() -> Vec<String> {
+    pulse_sources().into_iter().map(|(_, d)| d).collect()
+}
+
+#[cfg(target_os = "linux")]
+fn pulse_sources() -> Vec<(String, String)> {
+    std::process::Command::new("pactl")
+        .args(["list", "sources"])
+        .env("LC_ALL", "C")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| recorder::parse_pulse_sources(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default()
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn microphones() -> Vec<String> {
     Vec::new()
+}
+
+/// Whether this system can record the screen; the reason for the user when not.
+pub fn recording_supported() -> Result<(), String> {
+    if cfg!(windows) {
+        return Ok(());
+    }
+    if cfg!(target_os = "linux") {
+        let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
+        let x11 = std::env::var("DISPLAY").is_ok_and(|d| !d.is_empty());
+        return if wayland || !x11 {
+            Err("Screen recording on Linux needs an X11 session for now. At the sign-in screen, choose \"Ubuntu on Xorg\" (or your system's X11 option).".into())
+        } else {
+            Ok(())
+        };
+    }
+    Err("screen recording on this system is not available yet".into())
 }
 
 /// Titles of visible top-level windows, for "record a window".
@@ -247,7 +284,25 @@ pub fn windows() -> Vec<String> {
 
 #[cfg(not(windows))]
 pub fn windows() -> Vec<String> {
-    Vec::new()
+    let mut v: Vec<String> = xcap::Window::all()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|w| !w.is_minimized().unwrap_or(true))
+        .filter_map(|w| w.title().ok())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Linux records a window as its rectangle (x11grab cannot follow a window by title).
+#[cfg(not(windows))]
+fn window_rect(title: &str) -> AppResult<recorder::Source> {
+    let gone = || AppError::Other(format!("the window \"{title}\" is not open any more"));
+    let w = xcap::Window::all().map_err(|_| gone())?.into_iter().find(|w| w.title().is_ok_and(|t| t == title)).ok_or_else(gone)?;
+    let (x, y, width, height) = (w.x().map_err(|_| gone())?, w.y().map_err(|_| gone())?, w.width().map_err(|_| gone())?, w.height().map_err(|_| gone())?);
+    Ok(recorder::Source::Region { x: x.max(0), y: y.max(0), width, height })
 }
 
 // ---------- video segments ----------
@@ -328,24 +383,44 @@ pub struct Session {
     segments: Vec<PathBuf>,
     current: Option<Segment>,
     audio: Option<AudioCapture>,
+    /// Linux: (pulse device, raw file) per track, and the `parec` processes of the running segment.
+    pulse: Vec<(String, PathBuf)>,
+    parec: Vec<Child>,
     pub clock: Clock,
     pub state: State,
 }
 
 impl Session {
     pub async fn start(opts: RecordOptions, out_dir: PathBuf, enc: H264Encoder) -> AppResult<Self> {
-        if !cfg!(windows) {
-            return Err(AppError::Unsupported("screen recording on this system is not available yet".into()));
-        }
+        recording_supported().map_err(AppError::Unsupported)?;
+        #[allow(unused_mut)]
+        let mut opts = opts;
         let work = WorkDir::new()?;
         let clock: Clock = Arc::default();
-        let audio = if opts.mic.is_some() || opts.system_audio {
-            Some(AudioCapture::start(work.path(), opts.mic.clone(), opts.system_audio, clock.clone())?)
+        let mut pulse = Vec::new();
+        let (audio, grabber) = if cfg!(target_os = "linux") {
+            #[cfg(not(windows))]
+            if let recorder::Source::Window { title } = &opts.source {
+                opts.source = window_rect(title)?;
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(mic) = &opts.mic {
+                let name = pulse_sources().into_iter().find(|(_, d)| d == mic).map(|(n, _)| n).ok_or_else(|| AppError::Other(format!("the microphone \"{mic}\" is not connected")))?;
+                pulse.push((name, work.path().join("mic.raw")));
+            }
+            if opts.system_audio {
+                pulse.push(("@DEFAULT_MONITOR@".to_string(), work.path().join("system.raw")));
+            }
+            (None, Grabber::X11)
         } else {
-            None
+            let audio = if opts.mic.is_some() || opts.system_audio {
+                Some(AudioCapture::start(work.path(), opts.mic.clone(), opts.system_audio, clock.clone())?)
+            } else {
+                None
+            };
+            (audio, recorder::pick_grabber(&opts.source, monitor_count()))
         };
-        let grabber = recorder::pick_grabber(&opts.source, monitor_count());
-        let mut s = Self { opts, enc, grabber, work, out_dir, segments: Vec::new(), current: None, audio, clock, state: State::Recording };
+        let mut s = Self { opts, enc, grabber, work, out_dir, segments: Vec::new(), current: None, audio, pulse, parec: Vec::new(), clock, state: State::Recording };
         s.begin_segment().await?;
         Ok(s)
     }
@@ -364,6 +439,25 @@ impl Session {
         self.clock.lock().unwrap().start();
         self.segments.push(path);
         self.current = Some(seg);
+        self.start_parec()?;
+        Ok(())
+    }
+
+    /// Linux: one `parec` per track, appending raw audio to that track's file (pauses simply
+    /// record nothing, like the video). Started once the video has its first frame.
+    fn start_parec(&mut self) -> AppResult<()> {
+        for (device, raw) in &self.pulse {
+            let file = std::fs::OpenOptions::new().create(true).append(true).open(raw)?;
+            let child = tokio::process::Command::new("parec")
+                .args(recorder::parec_args(device))
+                .stdin(std::process::Stdio::null())
+                .stdout(file)
+                .stderr(std::process::Stdio::null())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(|_| AppError::Other("recording sound needs PulseAudio or PipeWire (the \"parec\" program, in pulseaudio-utils)".into()))?;
+            self.parec.push(child);
+        }
         Ok(())
     }
 
@@ -384,6 +478,9 @@ impl Session {
             return Ok(());
         }
         self.clock.lock().unwrap().stop();
+        for mut p in self.parec.drain(..) {
+            let _ = p.kill().await;
+        }
         if let Some(seg) = self.current.take() {
             stop_segment(seg).await?;
         }
@@ -407,7 +504,15 @@ impl Session {
     /// Ends the recording and writes `Recording <date time>.mp4` into the output folder.
     pub async fn finish(mut self) -> AppResult<PathBuf> {
         self.pause().await?;
-        let audio = self.audio.take().map(|a| a.finish()).unwrap_or_default();
+        let mut audio = self.audio.take().map(|a| a.finish()).unwrap_or_default();
+        for (_, raw) in &self.pulse {
+            if std::fs::metadata(raw).is_ok_and(|m| m.len() > 0) {
+                let wav = raw.with_extension("wav");
+                let cmd = sidecar::command("ffmpeg", &recorder::raw_to_wav_args(raw, &wav))?;
+                sidecar::run_with_timeout(cmd, "ffmpeg", sidecar::ENGINE_TIMEOUT).await?;
+                audio.push(wav);
+            }
+        }
         let list = self.work.path().join("segments.txt");
         std::fs::write(&list, recorder::concat_list(&self.segments))?;
         let name = format!("Recording {}", chrono::Local::now().format("%Y-%m-%d %H-%M-%S"));

@@ -369,3 +369,13 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - **Blur faces** (Image Converter, Pro): UltraFace RFB-320 (MIT, 1.1 MB, downloaded on first use, pinned SHA-256); anchors + softmax + box decoding + NMS written in Rust; faces grown 15% and blurred with sigma ≈ size/8. Verified on a standard test portrait.
 - **Upscale 2×/4×** (Image Converter, Pro): Real-ESRGAN general x4v3 (BSD-3, 4.9 MB, downloaded on first use); 96 px tiles with 8 px overlap; 2× is the 4× result scaled down; alpha kept; pictures up to 2000 px.
 - Comparison pages on the website updated; new Abay vs iLovePDF (28 of 33) and Abay vs iLoveIMG.
+
+## 2026-12-09: Linux version (stages 1 and 2)
+- Target: x86_64 glibc (Ubuntu 22.04+ / Fedora), built on ubuntu-22.04 runners. AppImage is the self-updating package; .deb/.rpm update through the website for now.
+- Tesseract has no portable Linux build: packages depend on the distro's tesseract and we ship only the language data. The AppImage needs it installed for OCR (clear message if missing).
+- whisper.cpp has no official Linux binary: compiled in CI from the pinned, SHA-checked source tarball (CPU, no -march=native).
+- qpdf's Linux zip needs its own libraries: they sit next to it and sidecar.rs sets LD_LIBRARY_PATH for folder engines.
+- Recording: X11 only for now (x11grab). Sound comes from `parec` per recording segment as raw PCM (safe to stop at any moment), converted to WAV before the normal mux, so pauses stay in sync like the Windows path. A window is recorded as its rectangle at start.
+- Wayland recording is deferred: ffmpeg cannot use the screen-share portal; the recorder shows how to choose the X11 session.
+- Website keeps "Linux coming soon" until a real-machine test passes.
+

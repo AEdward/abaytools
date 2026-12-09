@@ -43,6 +43,8 @@ export interface CompressPlan {
 /** Screen Recorder. Mirrors Rust `commands::recorder`. */
 export interface RecorderSources {
   supported: boolean;
+  /** Why recording is unavailable (e.g. Linux Wayland). */
+  reason?: string | null;
   microphones: string[];
   windows: string[];
   cameras: string[];
