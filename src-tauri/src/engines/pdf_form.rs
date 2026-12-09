@@ -40,6 +40,61 @@ fn black() -> String {
     "#000000".into()
 }
 
+/// A picture placed on a page: top-left (x, y) and width as fractions of the page; the height
+/// follows the picture's shape.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageBox {
+    pub page: usize,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub path: std::path::PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ShapeKind {
+    Rect,
+    Ellipse,
+    Line,
+    /// A see-through filled box over text (like a marker pen).
+    Highlight,
+}
+
+/// A shape on a page: box (x, y, w, h) as fractions of the page, from the top-left. A line runs
+/// from the box's top-left to its bottom-right corner.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShapeBox {
+    pub page: usize,
+    pub kind: ShapeKind,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    #[serde(default = "red")]
+    pub color: String,
+    /// Fill the inside (rectangles and ellipses).
+    #[serde(default)]
+    pub filled: bool,
+    /// Line width in points.
+    #[serde(default = "two")]
+    pub stroke: f32,
+}
+
+fn red() -> String {
+    "#dc2626".into()
+}
+fn two() -> f32 {
+    2.0
+}
+
+/// A box given as fractions from the top-left -> (left, bottom, right, top) in PDF points. Pure.
+pub fn page_rect(x: f32, y: f32, w: f32, h: f32, (pw, ph): (f32, f32)) -> (f32, f32, f32, f32) {
+    (x * pw, ph - (y + h) * ph, (x + w) * pw, ph - y * ph)
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FillSpec {
@@ -48,15 +103,19 @@ pub struct FillSpec {
     pub values: BTreeMap<String, String>,
     #[serde(default)]
     pub texts: Vec<TextBox>,
+    #[serde(default)]
+    pub images: Vec<ImageBox>,
+    #[serde(default)]
+    pub shapes: Vec<ShapeBox>,
 }
 
 impl FillSpec {
     pub fn validate(&self) -> AppResult<()> {
         let bad = |m: &str| Err(AppError::InvalidOptions(m.into()));
-        if self.values.is_empty() && self.texts.is_empty() {
-            return bad("fill in a field or add some text");
+        if self.values.is_empty() && self.texts.is_empty() && self.images.is_empty() && self.shapes.is_empty() {
+            return bad("fill in a field or add text, a picture or a shape");
         }
-        if self.values.len() > 2000 || self.texts.len() > 500 {
+        if self.values.len() > 2000 || self.texts.len() > 500 || self.images.len() > 100 || self.shapes.len() > 500 {
             return bad("too many changes in one go");
         }
         if self.values.values().any(|v| v.chars().count() > 5000) {
@@ -70,6 +129,24 @@ impl FillSpec {
                 return bad("text must be on the page, size 4-96");
             }
             crate::engines::image::parse_hex_color(&t.color)?;
+        }
+        let inside = |v: f32| (0.0..=1.0).contains(&v);
+        for i in &self.images {
+            if i.page == 0 || !inside(i.x) || !inside(i.y) || !(0.01..=1.0).contains(&i.width) {
+                return bad("each picture needs a page and a place on it");
+            }
+            if !i.path.is_file() {
+                return bad("a picture file is missing");
+            }
+        }
+        for s in &self.shapes {
+            if s.page == 0 || !inside(s.x) || !inside(s.y) || !inside(s.x + s.w) || !inside(s.y + s.h) || s.w < 0.0 || s.h < 0.0 {
+                return bad("each shape must be on the page");
+            }
+            if !(0.25..=20.0).contains(&s.stroke) {
+                return bad("line width must be 0.25-20 points");
+            }
+            crate::engines::image::parse_hex_color(&s.color)?;
         }
         Ok(())
     }
@@ -105,5 +182,18 @@ mod tests {
     #[test]
     fn origin_from_top_left_fractions() {
         assert_eq!(text_origin(0.1, 0.25, (600.0, 800.0), 10.0), (60.0, 590.0));
+    }
+
+    #[test]
+    fn shapes_and_pictures_validate_and_map_to_points() {
+        assert_eq!(page_rect(0.1, 0.25, 0.5, 0.25, (600.0, 800.0)), (60.0, 400.0, 360.0, 600.0));
+        let shape = |x: f32, w: f32| ShapeBox { page: 1, kind: ShapeKind::Rect, x, y: 0.1, w, h: 0.1, color: "#ff0000".into(), filled: false, stroke: 2.0 };
+        let spec = |shapes: Vec<ShapeBox>| FillSpec { shapes, ..Default::default() };
+        assert!(spec(vec![shape(0.1, 0.5)]).validate().is_ok(), "a shape alone is enough");
+        assert!(spec(vec![shape(0.8, 0.5)]).validate().is_err(), "off the page");
+        let pic = FillSpec { images: vec![ImageBox { page: 1, x: 0.1, y: 0.1, width: 0.3, path: "missing.png".into() }], ..Default::default() };
+        assert!(pic.validate().unwrap_err().to_string().contains("missing"));
+        let json: FillSpec = serde_json::from_value(serde_json::json!({ "shapes": [{ "page": 2, "kind": "highlight", "x": 0, "y": 0, "w": 1, "h": 0.05 }] })).unwrap();
+        assert_eq!((json.shapes[0].kind, json.shapes[0].color.as_str(), json.shapes[0].stroke), (ShapeKind::Highlight, "#dc2626", 2.0));
     }
 }

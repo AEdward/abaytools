@@ -246,9 +246,15 @@ fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult
     let mut doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
     let fail = |e: PdfiumError| AppError::Other(format!("PDF edit failed: {e}"));
     let total = doc.pages().len() as usize;
-    if let Some(t) = spec.texts.iter().find(|t| t.page > total) {
-        return Err(AppError::InvalidOptions(format!("page {} does not exist; this PDF has {total} pages", t.page)));
+    let max_page = spec.texts.iter().map(|t| t.page).chain(spec.images.iter().map(|i| i.page)).chain(spec.shapes.iter().map(|s| s.page)).max().unwrap_or(0);
+    if max_page > total {
+        return Err(AppError::InvalidOptions(format!("page {max_page} does not exist; this PDF has {total} pages")));
     }
+    let pictures: Vec<image::DynamicImage> = spec
+        .images
+        .iter()
+        .map(|i| image::open(&i.path).map_err(|e| AppError::Unsupported(format!("picture {}: {e}", i.path.display()))))
+        .collect::<AppResult<_>>()?;
     let font = if spec.texts.iter().any(|t| needs_unicode_font(&t.text)) {
         let path = unicode_font().ok_or_else(|| AppError::Unsupported("no font found for this text".into()))?;
         doc.fonts_mut().load_true_type_from_file(&path, true).map_err(fail)?
@@ -281,6 +287,29 @@ fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult
             }
         }
         let (pw, ph) = (page.width().value, page.height().value);
+        // Shapes first, so text and pictures added in the same go sit on top.
+        for s in spec.shapes.iter().filter(|s| s.page == i + 1) {
+            use super::pdf_form::{page_rect, ShapeKind};
+            let [r, g, b] = crate::engines::image::parse_hex_color(&s.color)?;
+            let (l, bt, rt, tp) = page_rect(s.x, s.y, s.w, s.h, (pw, ph));
+            let rect = PdfRect::new_from_values(bt, l, tp, rt);
+            let solid = PdfColor::new(r, g, b, 255);
+            let width = Some(PdfPoints::new(s.stroke));
+            let objects = page.objects_mut();
+            match s.kind {
+                ShapeKind::Rect => objects.create_path_object_rect(rect, Some(solid), width, s.filled.then_some(solid)).map(|_| ()),
+                ShapeKind::Ellipse => objects.create_path_object_ellipse(rect, Some(solid), width, s.filled.then_some(solid)).map(|_| ()),
+                ShapeKind::Line => objects.create_path_object_line(PdfPoints::new(l), PdfPoints::new(tp), PdfPoints::new(rt), PdfPoints::new(bt), solid, PdfPoints::new(s.stroke)).map(|_| ()),
+                ShapeKind::Highlight => objects.create_path_object_rect(rect, None, None, Some(PdfColor::new(r, g, b, 90))).map(|_| ()),
+            }
+            .map_err(fail)?;
+        }
+        for (img_box, pic) in spec.images.iter().zip(&pictures).filter(|(b, _)| b.page == i + 1) {
+            let w = img_box.width * pw;
+            let h = w * pic.height() as f32 / pic.width().max(1) as f32;
+            let (x, top) = (img_box.x * pw, ph - img_box.y * ph);
+            page.objects_mut().create_image_object(PdfPoints::new(x), PdfPoints::new(top - h), pic, Some(PdfPoints::new(w)), Some(PdfPoints::new(h))).map_err(fail)?;
+        }
         for t in spec.texts.iter().filter(|t| t.page == i + 1) {
             let [r, g, b] = crate::engines::image::parse_hex_color(&t.color)?;
             // One text object per line, so multi-line notes keep their line breaks.
@@ -519,6 +548,104 @@ fn crop(input: &Path, out: &Path, m: [f32; 4]) -> AppResult<()> {
     Ok(())
 }
 
+/// Every page's characters with their positions, for table extraction. Blocking.
+fn page_glyphs(path: &Path) -> AppResult<Vec<Vec<super::pdf_tables::Glyph>>> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(path, None).map_err(open_err)?;
+    let mut pages = Vec::new();
+    for page in doc.pages().iter() {
+        let Ok(text) = page.text() else {
+            pages.push(Vec::new());
+            continue;
+        };
+        let glyphs = text
+            .chars()
+            .iter()
+            .filter_map(|c| {
+                let ch = c.unicode_char()?;
+                let b = c.loose_bounds().ok()?;
+                Some(super::pdf_tables::Glyph { ch, left: b.left().value, right: b.right().value, bottom: b.bottom().value, top: b.top().value })
+            })
+            .collect();
+        pages.push(glyphs);
+    }
+    Ok(pages)
+}
+
+/// PDF -> sheets ("Page 1", ...) rebuilt from the text positions.
+pub async fn tables(input: &Path) -> AppResult<Vec<super::sheets::Sheet>> {
+    let src = input.to_path_buf();
+    let pages = tauri::async_runtime::spawn_blocking(move || page_glyphs(&src)).await.map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+    Ok(super::pdf_tables::to_sheets(&pages))
+}
+
+/// Pages as JPEGs (at most 2000 px wide) for PowerPoint slides. Blocking.
+fn slide_images(input: &Path, progress: &dyn Fn(f32), cancelled: &dyn Fn() -> bool) -> AppResult<Vec<(Vec<u8>, u32, u32)>> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let count = doc.pages().len() as usize;
+    let mut out = Vec::with_capacity(count);
+    for (i, page) in doc.pages().iter().enumerate() {
+        if cancelled() {
+            return Err(AppError::Cancelled);
+        }
+        let scale = (150.0 / 72.0f32).min(2000.0 / page.width().value.max(1.0));
+        let image = page.render_with_config(&PdfRenderConfig::new().scale_page_by_factor(scale)).and_then(|b| b.as_image()).map_err(|e| AppError::Other(e.to_string()))?;
+        let rgb = image.to_rgb8();
+        let mut jpg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 88).encode_image(&rgb).map_err(|e| AppError::Other(e.to_string()))?;
+        out.push((jpg, rgb.width(), rgb.height()));
+        progress((i + 1) as f32 / count as f32);
+    }
+    Ok(out)
+}
+
+/// Pages as 200 DPI JPEGs in `dir` plus their text runs, for PDF/A. Blocking.
+fn pdfa_pages(input: &Path, dir: &Path, progress: &dyn Fn(f32), cancelled: &dyn Fn() -> bool) -> AppResult<Vec<super::pdfa::Page>> {
+    let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium()?.load_pdf_from_file(input, None).map_err(open_err)?;
+    let count = doc.pages().len() as usize;
+    let cfg = PdfRenderConfig::new().scale_page_by_factor(200.0 / 72.0);
+    let mut out = Vec::with_capacity(count);
+    for (i, page) in doc.pages().iter().enumerate() {
+        if cancelled() {
+            return Err(AppError::Cancelled);
+        }
+        let image = page.render_with_config(&cfg).and_then(|b| b.as_image()).map_err(|e| AppError::Other(e.to_string()))?;
+        let name = format!("p{:04}.jpg", i + 1);
+        let mut f = std::io::BufWriter::new(std::fs::File::create(dir.join(&name))?);
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, 85).encode_image(&image.to_rgb8()).map_err(|e| AppError::Other(e.to_string()))?;
+        let (w, h) = (page.width().value, page.height().value);
+        let glyphs: Vec<super::pdf_tables::Glyph> = page
+            .text()
+            .map(|t| {
+                t.chars()
+                    .iter()
+                    .filter_map(|c| {
+                        let b = c.loose_bounds().ok()?;
+                        Some(super::pdf_tables::Glyph { ch: c.unicode_char()?, left: b.left().value, right: b.right().value, bottom: b.bottom().value, top: b.top().value })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(super::pdfa::Page { width: w, height: h, image: name, runs: super::pdf_tables::runs(&glyphs, h) });
+        progress((i + 1) as f32 / count as f32);
+    }
+    Ok(out)
+}
+
+/// The text of a PDF (pages separated by blank lines) or of a .txt / .md file.
+async fn document_text(input: &Path) -> AppResult<String> {
+    let ext = input.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if ext == "txt" || ext == "md" {
+        let bytes = std::fs::read(input)?;
+        return Ok(String::from_utf8_lossy(&bytes).into_owned());
+    }
+    let src = input.to_path_buf();
+    let pages = tauri::async_runtime::spawn_blocking(move || page_texts(&src)).await.map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+    Ok(pages.join("\n\n"))
+}
+
 /// The text of every page, one entry per page. Blocking.
 fn page_texts(path: &Path) -> AppResult<Vec<String>> {
     let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
@@ -600,6 +727,62 @@ pub async fn run(
             progress(0.1);
             super::docs::pdf_to_office(&soffice, first, tmp.path(), *format).await?;
             vec![tmp.persist(out_dir, &stem, format.ext())?]
+        }
+        PdfOptions::ToSheet { format } => {
+            let sheets = tables(first).await?;
+            progress(0.6);
+            return super::docs::write_sheets(sheets, out_dir, &stem, *format).await.inspect(|_| progress(1.0));
+        }
+        PdfOptions::Summarize { .. } | PdfOptions::Translate { .. } => {
+            let text = document_text(first).await?;
+            progress(0.05);
+            let cancelled = &cancelled;
+            let (answer, name, ext) = match opts {
+                PdfOptions::Summarize { length } => (super::ai_text::summarize(&text, *length, &|p| progress(0.05 + 0.95 * p), cancelled).await?, format!("{stem} (summary)"), "md"),
+                PdfOptions::Translate { to } => (super::ai_text::translate(&text, to, &|p| progress(0.05 + 0.95 * p), cancelled).await?, format!("{stem} ({to})"), "txt"),
+                _ => unreachable!("matched above"),
+            };
+            vec![write_output(out_dir, &name, ext, answer.as_bytes(), || false)?]
+        }
+        PdfOptions::ToPdfa => {
+            let work = WorkDir::new()?;
+            let (input, dir) = (first.clone(), work.path().to_path_buf());
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<f32>();
+            let job = tauri::async_runtime::spawn_blocking(move || pdfa_pages(&input, &dir, &|p| {
+                let _ = tx.send(p);
+            }, &cancelled));
+            let mut job = std::pin::pin!(job);
+            let pages = loop {
+                tokio::select! {
+                    Some(p) = rx.recv() => progress(0.6 * p),
+                    res = &mut job => break res.map_err(|e| AppError::Other(format!("worker crashed: {e}")))??,
+                }
+            };
+            let (typ, pdf) = (work.path().join("doc.typ"), work.path().join("doc.pdf"));
+            std::fs::write(&typ, super::pdfa::typst_source(&pages))?;
+            let cmd = sidecar::command("typst", &super::pdfa::typst_pdfa_args(&typ, &pdf, work.path()))?;
+            sidecar::run_with_timeout(cmd, "Typst", ENGINE_TIMEOUT).await?;
+            let name = format!("{stem} (PDF-A)");
+            let tmp = TempOutput::new(out_dir, &name);
+            std::fs::copy(&pdf, tmp.path())?;
+            vec![tmp.persist(out_dir, &name, "pdf")?]
+        }
+        PdfOptions::ToSlides => {
+            let input = first.clone();
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<f32>();
+            let job = tauri::async_runtime::spawn_blocking(move || slide_images(&input, &|p| {
+                let _ = tx.send(p);
+            }, &cancelled));
+            let mut job = std::pin::pin!(job);
+            let pages = loop {
+                tokio::select! {
+                    Some(p) = rx.recv() => progress(0.9 * p),
+                    res = &mut job => break res.map_err(|e| AppError::Other(format!("worker crashed: {e}")))??,
+                }
+            };
+            let tmp = TempOutput::new(out_dir, &stem);
+            super::pptx::write(&pages, tmp.path())?;
+            vec![tmp.persist(out_dir, &stem, "pptx")?]
         }
         PdfOptions::Redact { terms } => {
             let name = format!("{stem} (redacted)");

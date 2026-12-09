@@ -294,15 +294,17 @@ Built after or alongside desktop polish; the desktop app cannot be sold without 
 - [x] PDF: redact, repair, crop pages, compare
 - [x] Scrolling capture (Windows)
 - [x] Free recording length: **keep 15 minutes** (decided 2026-12-09)
-- [ ] PDF to Excel (simple tables): text lines split into columns by the gaps; good for bank statements and price lists, weaker on complex layouts
-- [ ] PDF to PowerPoint (simple): one slide per page, the page as a picture (not editable text)
-- [ ] Later: PDF editor (images/shapes), PDF/A, AI summary/translate
+- [x] PDF to Excel (simple tables): XLSX / ODS / CSV, one sheet per page, numbers as numbers (built 2026-12-09, no LibreOffice)
+- [x] PDF to PowerPoint (simple): one slide per page as a picture (built 2026-12-09)
+- [x] PDF editor: pictures, rectangles, ellipses, lines, highlights in "Fill & edit" (2026-12-09)
+- [x] PDF/A-2b (archive): pages as 200 DPI pictures + invisible text layer, via Typst (2026-12-09)
+- [x] AI summary + translate (Pro): llama.cpp b13098 + Qwen2.5 1.5B Instruct Q4 (1.1 GB, downloaded once) (2026-12-09) — needs a real run with the model
 
 ## Next products (decided 2026-12-09)
 - [ ] **Abay Audio Converter & Editor** (next product): MP3/M4A/WAV/FLAC/OGG/Opus/AAC conversion, waveform editor (trim, cut, fade in/out, join, volume, speed, normalise), ringtone maker; **Vocal Remover** as its Pro AI feature (separate voice and music, on-device model downloaded on first use)
 - [ ] **Abay Background Remover** as its own small app (reuses the Image Converter's AI): bulk folders, new background colour/image, transparent PNG
 - [ ] Website free online tools (search traffic): **QR & Barcode generator**, **Favicon & Icon maker**
-- [ ] **Spreadsheets in the Document Converter**: CSV / XLSX / ODS between each other and to PDF (with PDF to Excel above)
+- [x] **Spreadsheets in the Document Converter**: CSV / TSV / XLSX / XLS / ODS -> XLSX / ODS / CSV / PDF (built-in; PDF uses LibreOffice when installed, else Typst tables) (2026-12-09)
 - [ ] **Abay eBook Converter** later: EPUB and PDF first; MOBI/AZW3 only after the engine licence question is settled (Calibre is GPL)
 - [ ] Skipped: Font Converter
 

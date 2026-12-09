@@ -80,7 +80,14 @@ pub fn enqueue_jobs(
             DocOptions::from_json(&options)?;
             false
         }
-        ToolId::Pdf => PdfOptions::from_json(&options)?.combines_inputs(),
+        ToolId::Pdf => {
+            let o = PdfOptions::from_json(&options)?;
+            if matches!(o, PdfOptions::Summarize { .. } | PdfOptions::Translate { .. }) {
+                needs_ai(&limits)?;
+                models::require(ModelId::Assistant)?;
+            }
+            o.combines_inputs()
+        }
         ToolId::Screenshot => return Err(crate::error::AppError::InvalidOptions("screenshots are taken with the capture commands".into())),
         ToolId::Recorder => {
             crate::engines::recorder::ExportOptions::from_json(&options)?;

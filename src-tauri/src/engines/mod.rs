@@ -1,3 +1,4 @@
+pub mod ai_text;
 pub mod capture;
 pub mod compress;
 pub mod docs;
@@ -11,6 +12,10 @@ pub mod pdf_stamp;
 pub mod pdf_write;
 pub mod qpdf;
 pub mod pdf_compare;
+pub mod pdf_tables;
+pub mod pdfa;
+pub mod pptx;
+pub mod sheets;
 pub mod scroll_capture;
 pub mod faces;
 pub mod upscale;

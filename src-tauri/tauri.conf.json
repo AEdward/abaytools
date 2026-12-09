@@ -49,6 +49,7 @@
     "resources": {
       "binaries/qpdf/": "qpdf/",
       "binaries/whisper/": "whisper/",
+      "binaries/llama/": "llama/",
       "binaries/pdfium/": "pdfium/",
       "binaries/tesseract/": "tesseract/"
     },

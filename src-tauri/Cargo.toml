@@ -49,6 +49,10 @@ xcap = "0.9"
 arboard = { version = "3", default-features = false, features = ["image-data"] }
 ab_glyph = "0.2"
 tract-onnx = "0.23.11"
+rust_xlsxwriter = { version = "0.105.0", default-features = false }
+calamine = { version = "0.40.0", default-features = false }
+csv = { version = "1.4.0", default-features = false }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # Linux keeps license data in the Secret Service (GNOME Keyring / KWallet).
 [target.'cfg(target_os = "linux")'.dependencies]

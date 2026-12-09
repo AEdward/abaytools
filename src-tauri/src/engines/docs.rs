@@ -20,6 +20,9 @@ pub enum DocFormat {
     Rtf,
     Txt,
     Pdf,
+    Xlsx,
+    Ods,
+    Csv,
 }
 
 impl DocFormat {
@@ -33,7 +36,14 @@ impl DocFormat {
             Self::Rtf => "rtf",
             Self::Txt => "txt",
             Self::Pdf => "pdf",
+            Self::Xlsx => "xlsx",
+            Self::Ods => "ods",
+            Self::Csv => "csv",
         }
+    }
+    /// A spreadsheet format (Excel, OpenDocument or CSV).
+    pub fn is_sheet(self) -> bool {
+        matches!(self, Self::Xlsx | Self::Ods | Self::Csv)
     }
     /// Pandoc writer name (not used for PDF).
     fn writer(self) -> &'static str {
@@ -79,12 +89,15 @@ pub fn pandoc_reader(ext: &str) -> Option<&'static str> {
     })
 }
 
+/// Spreadsheet inputs we read ourselves.
+pub const SHEET_INPUTS: &[&str] = &["csv", "tsv", "xlsx", "xlsm", "xls", "ods"];
+
 /// Inputs LibreOffice opens directly when making a PDF.
 const OFFICE_INPUTS: &[&str] = &["doc", "docx", "odt", "rtf", "txt", "html", "htm", "xls", "xlsx", "ods", "ppt", "pptx", "odp"];
 
 
 pub const NEEDS_LIBREOFFICE_PDF: &str = "PDF to Word needs LibreOffice (free). Install it with one click on the Document Converter page, or set its location in Settings.";
-pub const NEEDS_LIBREOFFICE: &str = "Excel, PowerPoint and .doc files need LibreOffice to become PDFs. Install it with one click on the Document Converter page, or set its location in Settings.";
+pub const NEEDS_LIBREOFFICE: &str = "PowerPoint and .doc files need LibreOffice to become PDFs. Install it with one click on the Document Converter page, or set its location in Settings.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -94,6 +107,12 @@ pub enum Route {
     PdfToOffice,
     /// Markdown/EPUB -> DOCX with Pandoc, then DOCX -> PDF with LibreOffice.
     PandocThenOffice { from: &'static str },
+    /// Spreadsheet -> spreadsheet (CSV / XLSX / ODS), built in.
+    Sheet,
+    /// Spreadsheet -> PDF tables laid out by Typst (no LibreOffice).
+    SheetTypst,
+    /// PDF -> spreadsheet: tables rebuilt from the text positions (built in).
+    PdfTables,
     /// No LibreOffice: Pandoc lays the document out with the bundled Typst engine. Fine for
     /// ordinary documents; complex Word layouts may differ.
     PandocTypst { from: &'static str },
@@ -104,6 +123,20 @@ pub fn route(input_ext: &str, out: DocFormat, has_libreoffice: bool) -> AppResul
     let same = ext == out.ext() || (out == DocFormat::Md && ext == "markdown") || (out == DocFormat::Html && ext == "htm");
     if same {
         return Err(AppError::Unsupported(format!("this file is already {}", out.ext().to_uppercase())));
+    }
+    let sheet_in = SHEET_INPUTS.contains(&ext.as_str());
+    if sheet_in && out.is_sheet() {
+        return Ok(Route::Sheet);
+    }
+    if sheet_in && out == DocFormat::Pdf {
+        // LibreOffice keeps Excel's own layout; without it, plain tables.
+        return Ok(if has_libreoffice && ext != "tsv" { Route::Office } else { Route::SheetTypst });
+    }
+    if out.is_sheet() {
+        return if ext == "pdf" { Ok(Route::PdfTables) } else { Err(AppError::Unsupported("only spreadsheets and PDFs can become Excel, ODS or CSV".into())) };
+    }
+    if sheet_in {
+        return Err(AppError::Unsupported("a spreadsheet can become Excel, ODS, CSV or PDF".into()));
     }
     if ext == "pdf" {
         if !matches!(out, DocFormat::Docx | DocFormat::Odt | DocFormat::Rtf | DocFormat::Txt | DocFormat::Md) {
@@ -328,6 +361,28 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progres
             let work = WorkDir::new()?;
             office_to_pdf(soffice.as_deref().expect("route checked"), input, tmp.path(), &work).await?;
         }
+        Route::Sheet => {
+            let (src, fmt) = (input.to_path_buf(), opts.format);
+            let sheets = tauri::async_runtime::spawn_blocking(move || super::sheets::read(&src)).await.map_err(|e| AppError::Other(e.to_string()))??;
+            progress(0.5);
+            return write_sheets(sheets, output_dir, &stem, fmt).await;
+        }
+        Route::PdfTables => {
+            let sheets = super::pdf::tables(input).await?;
+            progress(0.5);
+            return write_sheets(sheets, output_dir, &stem, opts.format).await;
+        }
+        Route::SheetTypst => {
+            let src = input.to_path_buf();
+            let sheets = tauri::async_runtime::spawn_blocking(move || super::sheets::read(&src)).await.map_err(|e| AppError::Other(e.to_string()))??;
+            let work = WorkDir::new()?;
+            let (typ, pdf) = (work.path().join("sheet.typ"), work.path().join("sheet.pdf"));
+            fs::write(&typ, super::sheets::typst_tables(&sheets))?;
+            progress(0.4);
+            let cmd = sidecar::command("typst", &typst_args(&typ, &pdf, work.path()))?;
+            sidecar::run_with_timeout(cmd, "Typst", ENGINE_TIMEOUT).await?;
+            fs::copy(&pdf, tmp.path())?;
+        }
         Route::PandocTypst { from } => {
             // Pandoc picks PDF output from the ".pdf" name, so it writes into a work folder first.
             let work = WorkDir::new()?;
@@ -349,6 +404,32 @@ pub async fn convert(input: &Path, output_dir: &Path, opts: &DocOptions, progres
     }
     progress(1.0);
     Ok(vec![tmp.persist(output_dir, &stem, opts.format.ext())?])
+}
+
+/// Writes sheets as `format`: one Excel/ODS file, or one CSV per sheet ("name - sheet.csv").
+pub async fn write_sheets(sheets: Vec<super::sheets::Sheet>, out_dir: &Path, stem: &str, format: DocFormat) -> AppResult<Vec<PathBuf>> {
+    if sheets.is_empty() {
+        return Err(AppError::Unsupported("no table text was found (a scanned PDF needs OCR first: PDF Toolkit → Make searchable)".into()));
+    }
+    let (dir, stem) = (out_dir.to_path_buf(), stem.to_string());
+    tauri::async_runtime::spawn_blocking(move || -> AppResult<Vec<PathBuf>> {
+        let one = |name: &str, f: &dyn Fn(&Path) -> AppResult<()>| -> AppResult<PathBuf> {
+            let tmp = TempOutput::new(&dir, name);
+            f(tmp.path())?;
+            tmp.persist(&dir, name, format.ext())
+        };
+        Ok(match format {
+            DocFormat::Csv if sheets.len() == 1 => vec![one(&stem, &|p| super::sheets::write_csv(&sheets[0], p))?],
+            DocFormat::Csv => {
+                let names = super::sheets::sheet_names(&sheets);
+                sheets.iter().zip(names).map(|(s, n)| one(&format!("{stem} - {n}"), &|p| super::sheets::write_csv(s, p))).collect::<AppResult<_>>()?
+            }
+            DocFormat::Ods => vec![one(&stem, &|p| super::sheets::write_ods(&sheets, p))?],
+            _ => vec![one(&stem, &|p| super::sheets::write_xlsx(&sheets, p))?],
+        })
+    })
+    .await
+    .map_err(|e| AppError::Other(e.to_string()))?
 }
 
 #[cfg(test)]

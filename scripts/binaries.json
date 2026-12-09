@@ -290,6 +290,41 @@
       "_note": "No official Linux binary: scripts/build-whisper-linux.sh compiles this pinned source (MIT) into binaries/whisper/.",
       "url": "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/b5907.tar.gz",
       "sha256": "6896da37782405144d9c26160d51bac9eca265dfe6b15c744b25342aa46fd56b"
+    },
+    {
+      "id": "llama.cpp-b13098-win64",
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13098/llama-b13098-bin-win-cpu-x64.zip",
+      "sha256": "edb9bea2c1365f09508dbe6e1090e31c20ba4c3af64540494da4bef56b120283",
+      "_note": "MIT. CPU build for AI summary/translate; ggml picks the best CPU backend DLL at run time. The text model is downloaded by the app on first use.",
+      "dir": "llama",
+      "from": "",
+      "include": [
+        "^llama-completion-impl\\.dll$",
+        "^llama\\.dll$",
+        "^llama-common\\.dll$",
+        "^mtmd\\.dll$",
+        "^ggml(-base|-cpu-[a-z0-9]+)?\\.dll$",
+        "^libomp\\.dll$"
+      ],
+      "extra": {
+        "llama-completion.exe": "llama.exe"
+      }
+    },
+    {
+      "id": "llama.cpp-b13098-linux64",
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13098/llama-b13098-bin-ubuntu-x64.tar.gz",
+      "sha256": "6e9891c4d3af850a1f879aae301e2cc0c45f30d5da2efae9551788cfe2e627e8",
+      "_note": "MIT. Program + its .so files in one folder; sidecar.rs sets LD_LIBRARY_PATH.",
+      "dir": "llama",
+      "from": "llama-b13098",
+      "include": [
+        "^lib(llama|llama-common|llama-completion-impl|mtmd|ggml|ggml-base|ggml-cpu-[a-z0-9]+)\\.so(\\.\\d+)*$"
+      ],
+      "extra": {
+        "llama-completion": "llama"
+      }
     }
   ],
   "tools": {

@@ -382,3 +382,11 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Website shows Linux downloads only when `ABAY_LINUX_DOWNLOADS=true`, after the real-PC test.
 - Hosting: Yegara cPanel. Free recording length stays 15 minutes.
 
+## 2026-12-09: PDF to Excel/PowerPoint, spreadsheets, PDF editor, PDF/A, AI text
+- PDF to Excel: PDFium gives every character with its box; lines are grouped by vertical centre, split into cells at gaps over 0.55× the line height (word spaces are ~0.25×), and cell left edges are clustered into page-wide columns. One sheet per page. Simple and predictable; merged cells and rotated text are not handled.
+- PDF to PowerPoint: our own minimal PPTX writer (master, layout, theme, one picture per slide). Pages as pictures, as planned ("simple").
+- Spreadsheets: calamine reads XLSX/XLS/ODS, the csv crate reads CSV (delimiter sniffed, Latin-1 fallback); rust_xlsxwriter writes XLSX; ODS is written by hand (mimetype + manifest + content.xml); CSV is written as UTF-8 with BOM so Excel shows Amharic. Sheet -> PDF prefers LibreOffice (keeps Excel's print layout) and falls back to Typst tables.
+- PDF editor: added pictures and shapes (rect, ellipse, line, highlight) to the existing "Fill" operation instead of a new tool; shapes are drawn first so text and pictures sit on top.
+- PDF/A: Typst 0.15 cannot embed PDF pages in PDF/A, and Ghostscript is AGPL. So each page becomes a 200 DPI picture with the original text placed invisibly over it (searchable, valid PDF/A-2b). Form fields and links are dropped (documented in the UI).
+- AI summary/translate: llama.cpp (MIT) `llama-completion` as a folder engine, Qwen2.5 1.5B Instruct Q4_K_M (Apache-2.0, 1.1 GB) downloaded on first use and checked by SHA-256. Long texts: 6000-character pieces summarised, then combined (in groups of 8 when needed); translation in 2500-character pieces. Pro only. Amharic translation quality is limited with a 1.5B model (said in the UI).
+

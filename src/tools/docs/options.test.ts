@@ -8,7 +8,7 @@ describe("docsBlocker", () => {
     expect(docsBlocker(["a.docx"], "pdf", true)).toBeNull();
   });
   it("Office-only inputs must go to PDF", () => {
-    expect(docsBlocker(["a.md", "b.XLSX"], "docx", true)).toBe("docs.officeOnlyPdf");
+    expect(docsBlocker(["a.md", "b.PPTX"], "docx", true)).toBe("docs.officeOnlyPdf");
     expect(docsBlocker(["a.md", "b.html"], "epub", false)).toBeNull();
   });
 });
@@ -19,6 +19,16 @@ describe("isSofficePath", () => {
     expect(isSofficePath("/Applications/LibreOffice.app/Contents/MacOS/soffice")).toBe(true);
     expect(isSofficePath("C:\\Windows\\System32\\cmd.exe")).toBe(false);
     expect(isSofficePath("C:\\x\\notsoffice.exe")).toBe(false);
+  });
+});
+
+describe("spreadsheets", () => {
+  it("convert between CSV, Excel and ODS, and to PDF without LibreOffice", () => {
+    expect(docsBlocker(["a.csv", "b.xls"], "xlsx", false)).toBeNull();
+    expect(docsBlocker(["a.xlsx"], "pdf", false)).toBeNull();
+    expect(docsBlocker(["a.xlsx"], "docx", true)).toBe("docs.sheetTargets");
+    expect(docsBlocker(["a.docx"], "csv", true)).toBe("docs.toSheetFrom");
+    expect(docsBlocker(["a.pdf"], "xlsx", false)).toBeNull(); // PDF tables: built in
   });
 });
 

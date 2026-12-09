@@ -265,7 +265,10 @@
       "epub": "E-book (EPUB)",
       "rtf": "Rich Text (RTF)",
       "txt": "Plain text",
-      "pdf": "PDF"
+      "pdf": "PDF",
+      "xlsx": "Excel (XLSX)",
+      "ods": "OpenDocument sheet (ODS)",
+      "csv": "CSV"
     },
     "loFound": "LibreOffice found: PDF output and Excel/PowerPoint files are available.",
     "loMissing": "LibreOffice is not installed. Word and other documents still become PDFs with the built-in engine (complex layouts may look different); Excel and PowerPoint need LibreOffice.",
@@ -273,7 +276,9 @@
     "loChoose": "Choose soffice…",
     "loReset": "Use automatic",
     "loInvalid": "Pick the soffice program from your LibreOffice folder.",
-    "officeOnlyPdf": "Excel, PowerPoint and .doc files can only be converted to PDF.",
+    "officeOnlyPdf": "PowerPoint and .doc files can only be converted to PDF.",
+    "sheetTargets": "A spreadsheet can become Excel (XLSX), ODS, CSV or PDF.",
+    "toSheetFrom": "Only spreadsheets (CSV, Excel, ODS) and PDFs can become Excel, ODS or CSV.",
     "sameFormat": "Files already in the chosen format will be skipped with an error.",
     "loInstall": "Install LibreOffice for me (free, about 350 MB)",
     "loInstallWhy": "Best-quality PDFs, and Excel and PowerPoint files. Downloaded from libreoffice.org and checked before installing.",
@@ -284,7 +289,7 @@
     "loInstalling": "Installing… Windows may ask for permission.",
     "loInstalled": "LibreOffice is installed.",
     "needsLo": "Excel, PowerPoint and old .doc files need LibreOffice to become PDFs. Install it with the button above.",
-    "pdfTargets": "A PDF can become Word (DOCX), ODT, RTF, Markdown or plain text.",
+    "pdfTargets": "A PDF can become Word (DOCX), ODT, RTF, Markdown, plain text, Excel, ODS or CSV.",
     "pdfNeedsLo": "PDF to Word needs LibreOffice (free). Install it with one click above."
   },
   "pdf": {
@@ -340,12 +345,32 @@
         "desc": "Place your signature image on a page."
       },
       "fill": {
-        "name": "Fill & add text",
-        "desc": "Fill in PDF forms, or write text anywhere on a page."
+        "name": "Fill & edit",
+        "desc": "Fill in forms; add text, pictures, shapes and highlights to pages."
       },
       "toWord": {
         "name": "PDF to Word",
         "desc": "Turn a PDF into an editable Word document (or ODT, RTF, text)."
+      },
+      "toExcel": {
+        "name": "PDF to Excel",
+        "desc": "Turn tables in a PDF into a spreadsheet (Excel, ODS or CSV)."
+      },
+      "toPowerPoint": {
+        "name": "PDF to PowerPoint",
+        "desc": "Each page becomes a slide."
+      },
+      "summarize": {
+        "name": "AI summary",
+        "desc": "Get the main points of a long PDF in seconds to minutes (Pro)."
+      },
+      "translate": {
+        "name": "AI translate",
+        "desc": "Translate a PDF's text into another language (Pro)."
+      },
+      "pdfa": {
+        "name": "PDF/A (archive)",
+        "desc": "Make a long-term archive copy (PDF/A-2b) for offices and courts."
       },
       "redact": {
         "name": "Redact",
@@ -467,7 +492,23 @@
       "size": "Size",
       "color": "Colour",
       "remove": "Remove",
-      "nothing": "Fill in a field or add some text.",
+      "nothing": "Fill in a field, or add text, a picture or a shape.",
+      "needPicture": "Choose a picture file.",
+      "offPage": "A shape goes past the edge of the page.",
+      "addPicture": "Add picture",
+      "choosePicture": "Choose picture…",
+      "width": "Width %",
+      "height": "Height %",
+      "addShape": "Add shape",
+      "shapes": {
+        "rect": "Rectangle",
+        "ellipse": "Circle / ellipse",
+        "line": "Line",
+        "highlight": "Highlight"
+      },
+      "filled": "Filled",
+      "lineWidth": "Line width",
+      "editNote": "Positions are % of the page from its top-left corner. Shapes go under text and pictures.",
       "spots": {
         "topLeft": "Top left",
         "topCenter": "Top centre",
@@ -491,6 +532,26 @@
       "txt": "Plain text (.txt)",
       "note": "Uses LibreOffice (free; install it from the Document Converter page). Text and pictures come across; complex layouts may shift. Scanned PDFs need Make searchable (OCR) first.",
       "md": "Markdown (.md)"
+    },
+    "toExcel": {
+      "xlsx": "Excel (.xlsx)",
+      "ods": "OpenDocument (.ods)",
+      "csv": "CSV (.csv, one file per page)",
+      "note": "Each page becomes a sheet. Text is split into columns where it lines up, which works well for bank statements, price lists and reports. Numbers become real numbers you can add up. Scanned PDFs need Make searchable (OCR) first. No LibreOffice needed."
+    },
+    "ai": {
+      "length": "Summary",
+      "short": "Short (key points)",
+      "detailed": "Detailed (section by section)",
+      "to": "Translate into",
+      "summaryNote": "Saved as a Markdown file next to the PDF. Runs on this computer, so long documents take a few minutes. Always check important facts against the original. Scanned PDFs need Make searchable (OCR) first.",
+      "translateNote": "Saved as a text file with the paragraphs kept. Runs on this computer and works best for common languages; Amharic and other less common languages are rougher. Layout and pictures are not kept."
+    },
+    "pdfa": {
+      "note": "Makes a PDF/A-2b copy: every page is kept as a sharp picture (200 DPI) with its text laid over it, so it looks the same, can still be searched and copied, and opens the same way in years to come. Form fields and links are not kept. The original file is not changed."
+    },
+    "toPowerPoint": {
+      "note": "Each page becomes one slide showing the page as a picture, so it looks exactly like the PDF. The text on the slides is not editable. No LibreOffice needed."
     },
     "redact": {
       "terms": "Words or phrases to black out (one per line)",
@@ -815,7 +876,8 @@
     "downloading": "Downloading the AI model: {done} of {total}",
     "cancel": "Cancel",
     "whySpeech": "It runs on this computer: your audio never leaves it.",
-    "whyBackground": "It runs on this computer: your pictures never leave it."
+    "whyBackground": "It runs on this computer: your pictures never leave it.",
+    "whyText": "It runs on this computer: your documents never leave it."
   },
   "codec": {
     "label": "Codec",

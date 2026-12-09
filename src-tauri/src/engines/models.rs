@@ -19,6 +19,8 @@ pub enum ModelId {
     Faces,
     /// Real-ESRGAN general x4v3 (BSD-3): makes pictures bigger and sharper, about 4.9 MB.
     Upscale,
+    /// Qwen2.5 1.5B Instruct, 4-bit (Apache-2.0): summaries and translation, about 1.1 GB.
+    Assistant,
 }
 
 pub struct ModelSpec {
@@ -29,7 +31,7 @@ pub struct ModelSpec {
 }
 
 impl ModelId {
-    pub const ALL: [ModelId; 5] = [ModelId::SpeechStandard, ModelId::SpeechBetter, ModelId::Background, ModelId::Faces, ModelId::Upscale];
+    pub const ALL: [ModelId; 6] = [ModelId::SpeechStandard, ModelId::SpeechBetter, ModelId::Background, ModelId::Faces, ModelId::Upscale, ModelId::Assistant];
 
     pub fn spec(self) -> ModelSpec {
         match self {
@@ -63,6 +65,12 @@ impl ModelId {
                 sha256: "1940a93ee08283a0a7286183186357b1688fe9fa8ede74604b424586aaddf112",
                 bytes: 4_866_417,
             },
+            ModelId::Assistant => ModelSpec {
+                file: "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+                url: "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+                sha256: "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+                bytes: 1_117_320_736,
+            },
         }
     }
 }
@@ -95,6 +103,7 @@ pub fn require(id: ModelId) -> AppResult<PathBuf> {
             ModelId::Background => "background model",
             ModelId::Faces => "face model",
             ModelId::Upscale => "upscaling model",
+            ModelId::Assistant => "AI text model",
             _ => "speech model",
         };
         AppError::InvalidOptions(format!("download the {what} first (it is needed once)"))

@@ -11,6 +11,28 @@ fn routes() {
     assert_eq!(route("pptx", Pdf, true).unwrap(), Route::Office);
     assert_eq!(route("md", Pdf, true).unwrap(), Route::PandocThenOffice { from: "markdown" });
     assert_eq!(route("epub", Pdf, true).unwrap(), Route::PandocThenOffice { from: "epub" });
+    // Spreadsheets.
+    assert_eq!(route("csv", Xlsx, false).unwrap(), Route::Sheet);
+    assert_eq!(route("xls", Ods, false).unwrap(), Route::Sheet);
+    assert_eq!(route("ODS", Csv, false).unwrap(), Route::Sheet);
+    assert_eq!(route("xlsx", Pdf, true).unwrap(), Route::Office);
+    assert_eq!(route("tsv", Pdf, true).unwrap(), Route::SheetTypst);
+    assert_eq!(route("pdf", Xlsx, false).unwrap(), Route::PdfTables, "PDF tables need no LibreOffice");
+}
+
+#[tokio::test]
+async fn spreadsheet_conversions_end_to_end() {
+    let d = tempfile::tempdir().unwrap();
+    let csv = d.path().join("prices.csv");
+    std::fs::write(&csv, "item,price
+tea,12.5
+").unwrap();
+    let opts = |f: &str| DocOptions::from_json(&json!({ "format": f })).unwrap();
+    let x = convert(&csv, d.path(), &opts("xlsx"), &|_| {}).await.unwrap();
+    assert!(x[0].ends_with("prices.xlsx"));
+    let o = convert(&x[0], d.path(), &opts("ods"), &|_| {}).await.unwrap();
+    let back = crate::engines::sheets::read(&o[0]).unwrap();
+    assert_eq!(back[0].rows[1][1], crate::engines::sheets::Cell::Number(12.5));
 }
 
 #[test]
@@ -20,9 +42,10 @@ fn route_errors_are_clear() {
     // Without LibreOffice, documents still become PDFs through Pandoc + Typst; spreadsheets and slides cannot.
     assert_eq!(route("docx", Pdf, false).unwrap(), Route::PandocTypst { from: "docx" });
     assert_eq!(route("md", Pdf, false).unwrap(), Route::PandocTypst { from: "markdown" });
-    assert!(msg(route("xlsx", Pdf, false)).contains("need LibreOffice"));
+    assert_eq!(route("xlsx", Pdf, false).unwrap(), Route::SheetTypst, "spreadsheets: built-in tables");
     assert!(msg(route("pptx", Pdf, false)).contains("need LibreOffice"));
-    assert!(msg(route("xlsx", Docx, true)).contains("only be converted to PDF"));
+    assert!(msg(route("xlsx", Docx, true)).contains("Excel, ODS, CSV or PDF"));
+    assert!(msg(route("docx", Xlsx, true)).contains("only spreadsheets and PDFs"));
     assert!(msg(route("docx", Docx, true)).contains("already DOCX"));
     assert!(msg(route("markdown", Md, true)).contains("already"));
     assert!(msg(route("exe", Html, true)).contains("not supported"));

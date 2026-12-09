@@ -1,6 +1,6 @@
 // PDF Toolkit options. Shape must match Rust `engines::qpdf::PdfOptions` (tag "op").
 
-export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill" | "toWord" | "redact" | "repair" | "crop" | "compare" | "scan";
+export type OpId = "merge" | "split" | "compress" | "pages" | "toImages" | "fromImages" | "protect" | "unlock" | "ocr" | "number" | "watermark" | "sign" | "fill" | "toWord" | "toExcel" | "toPowerPoint" | "pdfa" | "summarize" | "translate" | "redact" | "repair" | "crop" | "compare" | "scan";
 export type StampCard = "number" | "watermark" | "sign";
 export type Edge = "topLeft" | "topCenter" | "topRight" | "bottomLeft" | "bottomCenter" | "bottomRight";
 /** Mirrors Rust `engines::pdf_stamp::StampSpec`. */
@@ -44,6 +44,11 @@ export type PdfOptions =
   | { op: "stamp"; card: StampCard; spec: StampSpec }
   | { op: "fill"; spec: FillSpec }
   | { op: "toOffice"; format: "docx" | "odt" | "rtf" | "txt" | "md"; libreofficePath?: string }
+  | { op: "toSheet"; format: "xlsx" | "ods" | "csv" }
+  | { op: "toSlides" }
+  | { op: "toPdfa" }
+  | { op: "summarize"; length: "short" | "detailed" }
+  | { op: "translate"; to: string }
   | { op: "scan"; languages: OcrLang[] }
   | { op: "redact"; terms: string[] }
   | { op: "repair" }
@@ -66,12 +71,35 @@ export interface TextBox {
   size: number;
   color: string;
 }
+export interface ImageBox {
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  path: string;
+}
+export type ShapeKind = "rect" | "ellipse" | "line" | "highlight";
+export interface ShapeBox {
+  page: number;
+  kind: ShapeKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  filled: boolean;
+  stroke: number;
+}
 export interface FillSpec {
   values: Record<string, string>;
   texts: TextBox[];
+  images?: ImageBox[];
+  shapes?: ShapeBox[];
 }
 
 export const PDF_EXTS = ["pdf"];
+/** Languages for AI translation (Rust `ai_text::LANGUAGES`). */
+export const LANGUAGES = ["English", "Amharic", "Arabic", "Chinese", "Dutch", "French", "German", "Hindi", "Indonesian", "Italian", "Japanese", "Korean", "Polish", "Portuguese", "Russian", "Spanish", "Swahili", "Turkish", "Ukrainian", "Vietnamese"];
 export const IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "avif", "heic", "heif"];
 
 export interface OpInfo {
@@ -96,6 +124,11 @@ export const OPS: OpInfo[] = [
   { id: "sign", accept: PDF_EXTS },
   { id: "fill", accept: PDF_EXTS },
   { id: "toWord", accept: PDF_EXTS },
+  { id: "toExcel", accept: PDF_EXTS },
+  { id: "toPowerPoint", accept: PDF_EXTS },
+  { id: "pdfa", accept: PDF_EXTS },
+  { id: "summarize", accept: [...PDF_EXTS, "txt", "md"] },
+  { id: "translate", accept: [...PDF_EXTS, "txt", "md"] },
   { id: "scan", accept: IMAGE_EXTS, ordered: true },
   { id: "redact", accept: PDF_EXTS },
   { id: "crop", accept: PDF_EXTS },
@@ -149,6 +182,16 @@ export function defaultOptions(op: OpId): PdfOptions {
       return { op, spec: { values: {}, texts: [] } };
     case "toWord":
       return { op: "toOffice", format: "docx" };
+    case "toExcel":
+      return { op: "toSheet", format: "xlsx" };
+    case "toPowerPoint":
+      return { op: "toSlides" };
+    case "pdfa":
+      return { op: "toPdfa" };
+    case "summarize":
+      return { op, length: "short" };
+    case "translate":
+      return { op, to: "English" };
     case "redact":
       return { op, terms: [] };
     case "scan":
@@ -168,7 +211,9 @@ export function pdfBlocker(o: PdfOptions, files: string[], confirm = ""): string
   switch (o.op) {
     case "fill":
       if (files.length !== 1) return files.length ? "pdf.onlyOne" : "pdf.pickOne";
-      if (Object.keys(o.spec.values).length === 0 && o.spec.texts.length === 0) return "pdf.fill.nothing";
+      if (Object.keys(o.spec.values).length === 0 && o.spec.texts.length === 0 && !o.spec.images?.length && !o.spec.shapes?.length) return "pdf.fill.nothing";
+      if (o.spec.images?.some((i) => !i.path)) return "pdf.fill.needPicture";
+      if (o.spec.shapes?.some((s) => s.x + s.w > 1 || s.y + s.h > 1)) return "pdf.fill.offPage";
       if (o.spec.texts.some((t) => !t.text.trim())) return "pdf.stamp.needText";
       return null;
     case "stamp": {

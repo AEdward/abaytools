@@ -3,7 +3,7 @@ import { api, inTauri } from "@/lib/tauri";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { friendlyError } from "@/lib/errors";
-import type { FormField, PdfOptions, TextBox } from "./options";
+import type { FormField, ImageBox, PdfOptions, ShapeBox, ShapeKind, TextBox } from "./options";
 
 const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 
@@ -31,6 +31,12 @@ export function FillPanel({ o, set, file }: { o: Fill; set: (o: PdfOptions) => v
   const error = loaded?.file === file ? loaded.error : null;
   const spec = o.spec;
   const setValue = (name: string, v: string) => set({ ...o, spec: { ...spec, values: { ...spec.values, [name]: v } } });
+  const images = spec.images ?? [];
+  const shapes = spec.shapes ?? [];
+  const setImage = (i: number, p: Partial<ImageBox>) => set({ ...o, spec: { ...spec, images: images.map((b, k) => (k === i ? { ...b, ...p } : b)) } });
+  const setShape = (i: number, p: Partial<ShapeBox>) => set({ ...o, spec: { ...spec, shapes: shapes.map((b, k) => (k === i ? { ...b, ...p } : b)) } });
+  const pct = (v: number) => Math.round(v * 100);
+  const frac = (v: string) => Math.min(1, Math.max(0, Number(v) / 100));
   const setText = (i: number, p: Partial<TextBox>) => set({ ...o, spec: { ...spec, texts: spec.texts.map((b, k) => (k === i ? { ...b, ...p } : b)) } });
 
   useEffect(() => {
@@ -139,6 +145,97 @@ export function FillPanel({ o, set, file }: { o: Fill; set: (o: PdfOptions) => v
         >
           + {t("pdf.fill.addText")}
         </button>
+      </section>
+
+      <section className="flex flex-col gap-3 border-t border-border pt-4">
+        {images.map((b, i) => (
+          <div key={`img${i}`} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
+            <button
+              type="button"
+              onClick={async () => {
+                const p = await api.pickImage();
+                if (p) setImage(i, { path: p });
+              }}
+              className="max-w-64 truncate rounded-md border border-border-strong px-3 py-1.5 hover:bg-muted"
+              title={b.path || undefined}
+            >
+              {b.path ? b.path.split(/[\\/]/).pop() : t("pdf.fill.choosePicture")}
+            </button>
+            <label className="flex items-center gap-1.5">
+              {t("pdf.fill.page")}
+              <input type="number" min={1} value={b.page} onChange={(e) => setImage(i, { page: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} className={cn(field, "w-16")} />
+            </label>
+            <label className="flex items-center gap-1.5">
+              {t("pdf.fill.across")}
+              <input type="number" min={0} max={100} value={pct(b.x)} onChange={(e) => setImage(i, { x: frac(e.target.value) })} className={cn(field, "w-16")} />
+            </label>
+            <label className="flex items-center gap-1.5">
+              {t("pdf.fill.down")}
+              <input type="number" min={0} max={100} value={pct(b.y)} onChange={(e) => setImage(i, { y: frac(e.target.value) })} className={cn(field, "w-16")} />
+            </label>
+            <label className="flex items-center gap-1.5">
+              {t("pdf.fill.width")}
+              <input type="number" min={1} max={100} value={pct(b.width)} onChange={(e) => setImage(i, { width: Math.max(0.01, frac(e.target.value)) })} className={cn(field, "w-16")} />
+            </label>
+            <button type="button" onClick={() => set({ ...o, spec: { ...spec, images: images.filter((_, k) => k !== i) } })} className="ml-auto text-red-600 hover:underline">
+              {t("pdf.fill.remove")}
+            </button>
+          </div>
+        ))}
+        {shapes.map((b, i) => (
+          <div key={`shape${i}`} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3">
+            <select value={b.kind} onChange={(e) => setShape(i, { kind: e.target.value as ShapeKind })} className={field} aria-label={t("pdf.fill.addShape")}>
+              {(["rect", "ellipse", "line", "highlight"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t(`pdf.fill.shapes.${k}`)}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5">
+              {t("pdf.fill.page")}
+              <input type="number" min={1} value={b.page} onChange={(e) => setShape(i, { page: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} className={cn(field, "w-16")} />
+            </label>
+            {(["x", "y", "w", "h"] as const).map((k) => (
+              <label key={k} className="flex items-center gap-1.5">
+                {t({ x: "pdf.fill.across", y: "pdf.fill.down", w: "pdf.fill.width", h: "pdf.fill.height" }[k])}
+                <input type="number" min={0} max={100} value={pct(b[k])} onChange={(e) => setShape(i, { [k]: frac(e.target.value) })} className={cn(field, "w-16")} />
+              </label>
+            ))}
+            <input type="color" value={b.color} onChange={(e) => setShape(i, { color: e.target.value })} aria-label={t("pdf.fill.color")} className="h-8 w-10 rounded" />
+            {(b.kind === "rect" || b.kind === "ellipse") && (
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={b.filled} onChange={(e) => setShape(i, { filled: e.target.checked })} className="accent-primary" />
+                {t("pdf.fill.filled")}
+              </label>
+            )}
+            {b.kind !== "highlight" && (
+              <label className="flex items-center gap-1.5">
+                {t("pdf.fill.lineWidth")}
+                <input type="number" min={0.25} max={20} step={0.5} value={b.stroke} onChange={(e) => setShape(i, { stroke: Math.min(20, Math.max(0.25, Number(e.target.value) || 2)) })} className={cn(field, "w-16")} />
+              </label>
+            )}
+            <button type="button" onClick={() => set({ ...o, spec: { ...spec, shapes: shapes.filter((_, k) => k !== i) } })} className="ml-auto text-red-600 hover:underline">
+              {t("pdf.fill.remove")}
+            </button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => set({ ...o, spec: { ...spec, images: [...images, { page: 1, x: 0.1, y: 0.1, width: 0.3, path: "" }] } })}
+            className="w-fit rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-muted"
+          >
+            + {t("pdf.fill.addPicture")}
+          </button>
+          <button
+            type="button"
+            onClick={() => set({ ...o, spec: { ...spec, shapes: [...shapes, { page: 1, kind: "rect", x: 0.1, y: 0.1, w: 0.3, h: 0.1, color: "#dc2626", filled: false, stroke: 2 }] } })}
+            className="w-fit rounded-md border border-border-strong px-3 py-1.5 font-semibold hover:bg-muted"
+          >
+            + {t("pdf.fill.addShape")}
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("pdf.fill.editNote")}</p>
       </section>
     </div>
   );

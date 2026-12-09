@@ -76,6 +76,22 @@ pub enum PdfOptions {
     Repair,
     /// Trim page edges by a percentage of each side: [top, right, bottom, left].
     Crop { margins: [f32; 4] },
+    /// PDF -> spreadsheet (simple tables from the text positions): Excel, ODS or CSV.
+    ToSheet {
+        #[serde(default = "xlsx")]
+        format: crate::engines::docs::DocFormat,
+    },
+    /// AI summary (Markdown) of a PDF or text file, on this computer.
+    Summarize {
+        #[serde(default = "short")]
+        length: crate::engines::ai_text::SummaryLength,
+    },
+    /// AI translation of a PDF's or text file's text, on this computer.
+    Translate { to: String },
+    /// PDF/A-2b for archiving: pages as pictures with their text kept (searchable).
+    ToPdfa,
+    /// PDF -> PowerPoint (simple): one slide per page, the page as a picture.
+    ToSlides,
     /// Show what changed between two PDFs (text), as a report you open in the browser.
     Compare,
     /// Scan to PDF: photos or scans of pages -> one searchable PDF (images joined, then OCR).
@@ -106,6 +122,8 @@ impl PdfOptions {
             Self::Crop { margins } if margins.iter().any(|m| !m.is_finite() || !(0.0..=45.0).contains(m)) => return bad("each margin must be 0 to 45%"),
             Self::Crop { margins } if margins[0] + margins[2] >= 90.0 || margins[1] + margins[3] >= 90.0 => return bad("the margins would leave nothing of the page"),
             Self::ToOffice { format, .. } if !matches!(format, crate::engines::docs::DocFormat::Docx | crate::engines::docs::DocFormat::Odt | crate::engines::docs::DocFormat::Rtf | crate::engines::docs::DocFormat::Txt | crate::engines::docs::DocFormat::Md) => return bad("choose Word, ODT, RTF, Markdown or text"),
+            Self::Translate { to } if !crate::engines::ai_text::LANGUAGES.contains(&to.as_str()) => return bad("choose a language from the list"),
+            Self::ToSheet { format } if !format.is_sheet() => return bad("choose Excel, ODS or CSV"),
             Self::Stamp { spec } => spec.validate()?,
             Self::Fill { spec } => spec.validate()?,
             Self::Compress { dpi: Some(d), .. } if !(50..=300).contains(d) => return bad("image resolution must be 50-300 DPI"),
@@ -118,6 +136,14 @@ impl PdfOptions {
     pub fn combines_inputs(&self) -> bool {
         matches!(self, Self::Merge | Self::FromImages | Self::Compare | Self::Scan { .. })
     }
+}
+
+fn short() -> crate::engines::ai_text::SummaryLength {
+    crate::engines::ai_text::SummaryLength::Short
+}
+
+fn xlsx() -> crate::engines::docs::DocFormat {
+    crate::engines::docs::DocFormat::Xlsx
 }
 
 fn docx() -> crate::engines::docs::DocFormat {

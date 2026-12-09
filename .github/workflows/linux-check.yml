@@ -36,6 +36,7 @@ jobs:
           LD_LIBRARY_PATH=$b/qpdf $b/qpdf/qpdf --version | head -1
           test -f $b/pdfium/libpdfium.so
           $b/whisper/whisper --help >/dev/null 2>&1 || $b/whisper/whisper -h | head -2
+          LD_LIBRARY_PATH=$b/llama $b/llama/llama --version 2>&1 | head -3
       - name: Lint, types, tests
         run: |
           npm run lint

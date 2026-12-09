@@ -88,7 +88,7 @@ export function AiModelGate({ id, ai, onReady }: { id: ModelId; ai: boolean; onR
           <button type="button" onClick={download} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:bg-primary-hover">
             {t("ai.download").replace("{size}", formatSize(status.bytes))}
           </button>
-          <span className="text-xs text-muted-foreground">{t(id.startsWith("speech") ? "ai.whySpeech" : "ai.whyBackground")}</span>
+          <span className="text-xs text-muted-foreground">{t(id.startsWith("speech") ? "ai.whySpeech" : id === "assistant" ? "ai.whyText" : "ai.whyBackground")}</span>
         </div>
       )}
       {error && (

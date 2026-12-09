@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Camera, Crop, Diff, Droplets, Eraser, FileImage, FileStack, FileText, Hash, Images, Lock, LockOpen, Minimize2, PenLine, RotateCw, ScanText, Scissors, TextCursorInput, Wrench } from "lucide-react";
+import { ArrowLeft, Camera, Archive, Crop, Diff, Languages, Sparkles, Droplets, Eraser, FileImage, FileStack, FileText, Hash, Images, Lock, LockOpen, Minimize2, PenLine, Presentation, Sheet, RotateCw, ScanText, Scissors, TextCursorInput, Wrench } from "lucide-react";
 import { useSettings } from "@/store/settings";
 import { ToolWorkspace } from "@/components/ToolWorkspace";
 import { api, inTauri, type Job } from "@/lib/tauri";
 import { formatSize, percentSaved } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { OPS, defaultOptions, pdfBlocker, type Level, type OcrLang, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
+import { LANGUAGES, OPS, defaultOptions, pdfBlocker, type Level, type OcrLang, type OpId, type PageEdit, type PdfOptions, type SplitMode } from "./options";
 import { PageEditor } from "./PageEditor";
 import { StampPanel } from "./StampPanel";
 import { FillPanel } from "./FillPanel";
+import { AiModelGate } from "@/components/AiModel";
+import { useLimits } from "@/license/store";
 
 const field = "rounded-md border border-border-strong bg-background px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-primary";
 const ICONS: Record<OpId, typeof FileStack> = {
@@ -27,6 +29,11 @@ const ICONS: Record<OpId, typeof FileStack> = {
   sign: PenLine,
   fill: TextCursorInput,
   toWord: FileText,
+  toExcel: Sheet,
+  toPowerPoint: Presentation,
+  pdfa: Archive,
+  summarize: Sparkles,
+  translate: Languages,
   redact: Eraser,
   crop: Crop,
   repair: Wrench,
@@ -97,6 +104,7 @@ function OpPanel({
   setConfirm: (s: string) => void;
 }) {
   const onPages = useCallback((pages: PageEdit[]) => set({ op: "pages", pages }), [set]);
+  const ai = useLimits("pdf").ai;
   switch (o.op) {
     case "merge":
     case "fromImages":
@@ -253,6 +261,55 @@ function OpPanel({
           <p className="text-xs text-muted-foreground">{t("pdf.toWord.note")}</p>
         </div>
       );
+    case "toSheet":
+      return (
+        <div className="flex flex-col gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.toWord.format")}</span>
+            <select value={o.format} onChange={(e) => set({ op: "toSheet", format: e.target.value as typeof o.format })} className={field}>
+              <option value="xlsx">{t("pdf.toExcel.xlsx")}</option>
+              <option value="ods">{t("pdf.toExcel.ods")}</option>
+              <option value="csv">{t("pdf.toExcel.csv")}</option>
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("pdf.toExcel.note")}</p>
+        </div>
+      );
+    case "summarize":
+      return (
+        <div className="flex flex-col gap-3 text-sm">
+          <AiModelGate id="assistant" ai={ai} />
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.ai.length")}</span>
+            <select value={o.length} onChange={(e) => set({ op: "summarize", length: e.target.value as typeof o.length })} className={field}>
+              <option value="short">{t("pdf.ai.short")}</option>
+              <option value="detailed">{t("pdf.ai.detailed")}</option>
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("pdf.ai.summaryNote")}</p>
+        </div>
+      );
+    case "translate":
+      return (
+        <div className="flex flex-col gap-3 text-sm">
+          <AiModelGate id="assistant" ai={ai} />
+          <label className="flex items-center gap-2">
+            <span className="text-muted-foreground">{t("pdf.ai.to")}</span>
+            <select value={o.to} onChange={(e) => set({ op: "translate", to: e.target.value })} className={field}>
+              {LANGUAGES.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">{t("pdf.ai.translateNote")}</p>
+        </div>
+      );
+    case "toPdfa":
+      return <p className="text-sm text-muted-foreground">{t("pdf.pdfa.note")}</p>;
+    case "toSlides":
+      return <p className="text-sm text-muted-foreground">{t("pdf.toPowerPoint.note")}</p>;
     case "redact":
       return (
         <div className="flex flex-col gap-2 text-sm">

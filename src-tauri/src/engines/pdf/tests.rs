@@ -337,3 +337,60 @@ async fn pdf_to_markdown() {
     let md = std::fs::read_to_string(&out[0]).unwrap();
     assert!(md.contains("Meeting notes Abay"), "{md}");
 }
+
+/// A one-page PDF with a small price table, made by the bundled Typst.
+async fn table_pdf(dir: &Path) -> PathBuf {
+    let typ = dir.join("t.typ");
+    std::fs::write(&typ, "#set page(width: 300pt, height: 200pt)\n#table(columns: 3, stroke: none, [Item], [Qty], [Price], [Tea], [2], [12.50], [Coffee beans], [1], [1,250.00])\n").unwrap();
+    let pdf = dir.join("prices.pdf");
+    let cmd = sidecar::command("typst", &crate::engines::docs::typst_args(&typ, &pdf, dir)).unwrap();
+    sidecar::run_with_timeout(cmd, "Typst", ENGINE_TIMEOUT).await.unwrap();
+    pdf
+}
+
+#[tokio::test]
+async fn pdf_to_excel_powerpoint_and_pdfa() {
+    let d = tempfile::tempdir().unwrap();
+    let pdf = table_pdf(d.path()).await;
+
+    let x = go(&[pdf.clone()], d.path(), json!({ "op": "toSheet", "format": "xlsx" })).await.unwrap();
+    let sheets = crate::engines::sheets::read(&x[0]).unwrap();
+    use crate::engines::sheets::Cell;
+    let rows = &sheets[0].rows;
+    assert_eq!(rows[0], [Cell::Text("Item".into()), Cell::Text("Qty".into()), Cell::Text("Price".into())], "{rows:?}");
+    assert_eq!(rows[2], [Cell::Text("Coffee beans".into()), Cell::Number(1.0), Cell::Number(1250.0)], "{rows:?}");
+
+    let p = go(&[pdf.clone()], d.path(), json!({ "op": "toSlides" })).await.unwrap();
+    assert!(p[0].ends_with("prices.pptx"));
+    let z = zip::ZipArchive::new(std::fs::File::open(&p[0]).unwrap()).unwrap();
+    assert!(z.file_names().any(|n| n == "ppt/slides/slide1.xml"));
+
+    let a = go(&[pdf.clone()], d.path(), json!({ "op": "toPdfa" })).await.unwrap();
+    assert!(a[0].ends_with("prices (PDF-A).pdf"));
+    let bytes = std::fs::read(&a[0]).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("pdfaid:part"), "PDF/A metadata");
+    let text = page_texts(&a[0]).unwrap().concat();
+    assert!(text.contains("Coffee") && text.contains("1,250.00"), "text kept: {text}");
+}
+
+#[tokio::test]
+async fn edit_adds_shapes_and_pictures() {
+    let d = tempfile::tempdir().unwrap();
+    let pdf = sample_pdf(d.path(), "a.pdf", &[400]);
+    let logo = d.path().join("logo.png");
+    image::RgbaImage::from_pixel(20, 10, image::Rgba([0, 0, 255, 255])).save(&logo).unwrap();
+    let out = go(&[pdf.clone()], d.path(), json!({ "op": "fill", "spec": {
+        "shapes": [{ "page": 1, "kind": "rect", "x": 0.1, "y": 0.1, "w": 0.3, "h": 0.3, "filled": true, "color": "#00ff00" },
+                   { "page": 1, "kind": "highlight", "x": 0.5, "y": 0.5, "w": 0.4, "h": 0.2 }],
+        "images": [{ "page": 1, "x": 0.6, "y": 0.1, "width": 0.2, "path": logo }]
+    } })).await.unwrap();
+    // Render and look: the green box and the blue picture are there.
+    let _g = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
+    let doc = pdfium().unwrap().load_pdf_from_file(&out[0], None).unwrap();
+    let img = doc.pages().get(0).unwrap().render_with_config(&PdfRenderConfig::new().set_target_width(400)).unwrap().as_image().unwrap().to_rgb8();
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    let px = |fx: f32, fy: f32| *img.get_pixel((w * fx) as u32, (h * fy) as u32);
+    assert!(px(0.25, 0.25)[1] > 200 && px(0.25, 0.25)[0] < 80, "green box: {:?}", px(0.25, 0.25));
+    assert!(px(0.7, 0.15)[2] > 200 && px(0.7, 0.15)[0] < 80, "blue picture: {:?}", px(0.7, 0.15));
+    let _ = (pdf, h);
+}
