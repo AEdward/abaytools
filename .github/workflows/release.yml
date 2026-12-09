@@ -135,6 +135,8 @@ jobs:
           # linuxdeploy: no FUSE on runners; its old strip breaks on newer .so files.
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
+          # linuxdeploy must find the .so files our folder engines (qpdf, llama) bring along.
+          LD_LIBRARY_PATH: ${{ github.workspace }}/src-tauri/binaries/qpdf:${{ github.workspace }}/src-tauri/binaries/llama
         run: |
           if [ "${{ matrix.flavor }}" = suite ]; then
             npx tauri build --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json

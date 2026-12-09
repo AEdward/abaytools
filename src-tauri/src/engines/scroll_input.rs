@@ -3,6 +3,7 @@
 //! (the system asks once per capture; the pointer must stay over the page, as Wayland apps may
 //! not move it).
 
+#[cfg_attr(windows, allow(unused_imports))] // AppError: Linux/macOS branches only
 use crate::error::{AppError, AppResult};
 
 pub enum Scroller {

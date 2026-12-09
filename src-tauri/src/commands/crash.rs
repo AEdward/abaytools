@@ -21,6 +21,9 @@ pub fn scrub(text: &str, user: Option<&str>) -> String {
             Some((i, c)) if c.is_whitespace() || matches!(c, '"' | '\'' | '`') => (&token[..i], &token[i..]),
             _ => (token, ""),
         };
+        // Trailing punctuation ("file.rs:42:" or "a@b.com,") is kept outside the checked word.
+        let cut = word.trim_end_matches([':', ',', ';', '.', ')']).len();
+        let (word, punct) = word.split_at(cut);
         let is_path = word.len() > 2 && (word.as_bytes().get(1) == Some(&b':') && matches!(word.as_bytes().get(2), Some(b'\\') | Some(b'/'))
             || word.starts_with("/home/") || word.starts_with("/Users/") || word.starts_with("/tmp/") || word.starts_with("\\\\"));
         if is_path {
@@ -34,6 +37,7 @@ pub fn scrub(text: &str, user: Option<&str>) -> String {
         } else {
             out.push_str(word);
         }
+        out.push_str(punct);
         out.push_str(sep);
     }
     if let Some(u) = user.filter(|u| u.len() >= 3) {
