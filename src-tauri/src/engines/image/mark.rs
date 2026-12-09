@@ -67,20 +67,33 @@ pub fn place(pos: Position, (iw, ih): (u32, u32), (w, h): (u32, u32)) -> (i64, i
     }
 }
 
-fn font_dir() -> Option<PathBuf> {
+/// Candidate font files, most preferred first: Arial, then Ebrima (Amharic) and Segoe UI on Windows;
+/// Arial on macOS; DejaVu Sans, Noto Sans Ethiopic and Abyssinica SIL (Amharic) on Linux.
+fn font_candidates() -> Vec<PathBuf> {
     if cfg!(windows) {
-        std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts"))
-    } else {
-        Some(PathBuf::from("/Library/Fonts"))
+        let Some(dir) = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts")) else { return Vec::new() };
+        return ["arial.ttf", "ebrima.ttf", "segoeui.ttf"].iter().map(|n| dir.join(n)).collect();
     }
+    [
+        "/Library/Fonts/Arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansEthiopic-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSansEthiopic-Regular.ttf",
+        "/usr/share/fonts/truetype/abyssinica/AbyssinicaSIL-Regular.ttf",
+        "/usr/share/fonts/sil-abyssinica-fonts/AbyssinicaSIL-Regular.ttf",
+        "/usr/share/fonts/sil-abyssinica/AbyssinicaSIL-Regular.ttf",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect()
 }
 
-/// A system font that has every character of `text`: Arial first, then Ebrima (Amharic), Segoe UI.
+/// A system font that has every character of `text` (see [`font_candidates`]).
 fn font_for(text: &str) -> AppResult<FontVec> {
-    let dir = font_dir();
     let mut tried = false;
-    for name in ["arial.ttf", "ebrima.ttf", "segoeui.ttf", "Arial.ttf"] {
-        let Some(path) = dir.as_ref().map(|d| d.join(name)).filter(|p| p.is_file()) else { continue };
+    for path in font_candidates().into_iter().filter(|p| p.is_file()) {
         let Ok(font) = FontVec::try_from_vec(std::fs::read(&path)?) else { continue };
         tried = true;
         if text.chars().filter(|c| !c.is_whitespace()).all(|c| font.glyph_id(c).0 != 0) {

@@ -54,10 +54,10 @@
     },
     "linux": {
       "deb": {
-        "depends": ["tesseract-ocr", "pulseaudio-utils", "xdotool"]
+        "depends": ["tesseract-ocr", "pulseaudio-utils", "xdotool", "fonts-dejavu-core", "fonts-sil-abyssinica"]
       },
       "rpm": {
-        "depends": ["tesseract", "pulseaudio-utils", "xdotool"]
+        "depends": ["tesseract", "pulseaudio-utils", "xdotool", "dejavu-sans-fonts", "sil-abyssinica-fonts"]
       }
     }
   },
