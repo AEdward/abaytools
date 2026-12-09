@@ -371,7 +371,7 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Comparison pages on the website updated; new Abay vs iLovePDF (28 of 33) and Abay vs iLoveIMG.
 
 ## 2026-12-09: Linux version (stages 1 and 2)
-- Target: x86_64 glibc (Ubuntu 22.04+ / Fedora), built on ubuntu-22.04 runners. AppImage is the self-updating package; .deb/.rpm update through the website for now.
+- Target: x86_64 glibc (Ubuntu 24.04+, Fedora 40+, Debian 13), built on ubuntu-24.04 runners: xcap's PipeWire bindings need PipeWire 1.0 headers, which 22.04 lacks. AppImage is the self-updating package; .deb/.rpm update through the website for now.
 - Tesseract has no portable Linux build: packages depend on the distro's tesseract and we ship only the language data. The AppImage needs it installed for OCR (clear message if missing).
 - whisper.cpp has no official Linux binary: compiled in CI from the pinned, SHA-checked source tarball (CPU, no -march=native).
 - qpdf's Linux zip needs its own libraries: they sit next to it and sidecar.rs sets LD_LIBRARY_PATH for folder engines.
