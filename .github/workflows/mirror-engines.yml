@@ -1,0 +1,47 @@
+# Keeps our copy of every pinned engine download on R2 (downloads.abaytools.com/engines), so builds
+# still work after upstream deletes old files (fetch-binaries.mjs tries the mirror first).
+# Runs when binaries.json changes, monthly, or by hand. Only new files are uploaded.
+name: mirror-engines
+
+on:
+  push:
+    branches: [main]
+    paths: [scripts/binaries.json]
+  schedule:
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: { group: publish-r2, cancel-in-progress: false }
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: ${{ vars.R2_BUCKET || 'abay-downloads' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip until R2 is set up
+        id: ready
+        run: echo "ok=$([ -n "$AWS_ACCESS_KEY_ID" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ok == 'yes'
+        with: { node-version: 22 }
+      - name: Download what the mirror is missing
+        if: steps.ready.outputs.ok == 'yes'
+        run: node scripts/mirror-engines.mjs
+      - name: Upload (engine files never change, so they are cached for a year)
+        if: steps.ready.outputs.ok == 'yes'
+        run: |
+          shopt -s nullglob
+          for f in mirror/*; do
+            aws s3 cp --endpoint-url "$R2_ENDPOINT" "$f" "s3://$BUCKET/engines/$(basename "$f")" --cache-control "public, max-age=31536000, immutable"
+          done

@@ -157,7 +157,7 @@ Works without opening the app: Abay Tools runs in the system tray and listens fo
 - [x] Auto-updater (Tauri updater, signed `latest.json`): checks on start (once a day) and from Settings; banner "Install and restart". Key + steps in `docs/RELEASING.md`. *(goes live once `latest.json` is hosted on abaytools.com)*
 - [ ] Signed installers: Windows Authenticode, macOS Developer ID + notarisation (no "unknown publisher" warnings). **(decide: buy a certificate; options in `docs/RELEASING.md`)**
 - [x] GitHub Actions release workflow (spec §10): tag `v*` → checks → Windows installer + updater files in a draft release; refuses to build without the production license key. *(needs the secrets from `docs/RELEASING.md`; macOS added after the macOS phase)*
-- [ ] Mirror pinned engine downloads to our own storage (BtbN ffmpeg autobuilds get deleted over time). **(after hosting is decided)**
+- [x] Engine mirror on R2 (`engines/`, mirror-engines workflow; fetch-binaries tries it first) (2026-12-09)
 - [x] Trim the Tesseract bundle: only the 26 DLLs tesseract.exe loads (about 46 MB less). `libtesseract` alone is 101 MB.
 - [x] Friendly errors everywhere (one plain sentence; raw logs behind "Details" in job rows). Empty states: each tool already opens on its drop zone.
 - [x] Accessibility pass (keyboard, focus, contrast): global focus ring, 3:1 input borders, dark-mode contrast, labelled progress bars, job results announced to screen readers, labelled tool navigation.
@@ -319,19 +319,20 @@ Order: Windows launch -> **Linux** -> Mac.
 - [x] Website: Linux downloads (AppImage/.deb/.rpm) behind `ABAY_LINUX_DOWNLOADS=true`.
 - [ ] **Real-PC test** (Ubuntu 24.04 Wayland + Xorg, Fedora): checklist in `docs/LINUX.md`. **(manual, owner)**
 - [ ] Then: set `ABAY_LINUX_DOWNLOADS=true` on the website; submit Snap + Flathub (needs the .deb on abaytools.com). **(manual)**
-- [ ] Not possible yet: scrolling capture on Wayland (no way to send scroll events), single-window recording on Wayland.
+- [x] Scrolling capture on Wayland: scroll steps through the remote-desktop portal (system asks once; pointer stays over the page) (2026-12-09)
+- [ ] Single-window recording on Wayland: needs our own PipeWire reader for a portal *window* stream (xcap records monitors only). Screen and area work.
 
 ## Growth and trust (decided 2026-12-09)
 Priority order: product quality and trust -> app stores and download sites -> reviews and Product Hunt -> referral/affiliate -> communities, YouTube, partnerships -> analytics.
 - [ ] **Microsoft Store** listing (free for individuals; trusted; no SmartScreen warning without buying a certificate) — best quick win
-- [ ] **winget** and **Chocolatey** packages (resubmit per version)
+- [ ] **winget** and **Chocolatey** packages: files generated per release by publish-r2 (2026-12-09); submit by hand (docs/RELEASING.md)
 - [ ] **Download sites**: Softpedia, Uptodown, MajorGeeks, FileHorse (+ AlternativeTo)
 - [ ] **Flathub** and **Snap** (with the Linux version); Mac App Store + Homebrew later (with Mac)
 - [ ] **VirusTotal**: scan each installer, link the clean result on the download page
-- [ ] **Review requests**: after a successful job, ask once (Trustpilot, G2, Capterra, Product Hunt)
-- [ ] **In-app "What's new"** after each update (from admin → App releases notes)
-- [ ] **Opt-in crash/error reports** (off by default, never file contents)
-- [ ] **Education plan** for schools and students (discount code or plan)
+- [x] **Review request**: once, after 5 successful jobs (Trustpilot) (2026-12-09); add G2/Capterra/Product Hunt links when listed
+- [x] **In-app "What's new"** after each update (notes in en.json `changelog`) (2026-12-09)
+- [x] **Opt-in crash/error reports** (off by default; paths, names and e-mails removed; admin → App crash reports) (2026-12-09)
+- [x] **Education plan**: abaytools.com/education, 50% single-use code sent to a school email (2026-12-09)
 - [ ] **Free Pro licences for reviewers** (bloggers/YouTubers) — possible today from admin
 - [ ] **Affiliate program** via Paddle (our partner codes already track sales)
 - [ ] **Product Hunt** launch per major tool; **YouTube tutorials** (faceless channels); helpful answers on Reddit/Quora

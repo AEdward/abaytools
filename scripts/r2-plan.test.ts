@@ -33,4 +33,12 @@ describe("R2 upload plan", () => {
     expect(p.fits).toBe(true);
     expect(plan([], [{ name: "abay-all-in-one_x64-setup.exe", size: 10 * GB }]).fits).toBe(false);
   });
+
+  it("keeps the engine mirror and counts its size", () => {
+    const engines = [{ key: "engines/abc-ffmpeg.zip", size: 4 * GB }];
+    const p = plan(engines, [{ name: "abay-all-in-one_x64-setup.exe", size: 4 * GB }]);
+    expect(p.deletes).toEqual([]);
+    expect(p.totalAfter).toBe(8 * GB);
+    expect(plan(engines, [{ name: "abay-all-in-one_x64-setup.exe", size: 6 * GB }]).fits).toBe(false);
+  });
 });

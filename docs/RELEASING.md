@@ -49,6 +49,16 @@ feeds, so an app never sees an update before its file is there.
 Local builds (`npm run tauri build`) don't make updater files and need no secrets. They use the
 dev license key, so **never give a locally built installer to customers.**
 
+## winget and Chocolatey (after each published release)
+The `publish-r2` run attaches **store-manifests-<tag>** (Actions -> the run -> Artifacts):
+- `winget/`: the 3 manifests for `AbayTools.AllInOne`. First time: fork `microsoft/winget-pkgs`, copy
+  them to `manifests/a/AbayTools/AllInOne/<version>/`, open a pull request. Later versions: the same
+  with the new folder (or `wingetcreate update AbayTools.AllInOne -v <version> -u <url> --submit`).
+- `chocolatey/`: `choco pack` in that folder, then `choco push abay-all-in-one.<version>.nupkg
+  --source https://push.chocolatey.org/` with your Chocolatey API key (first versions are reviewed
+  by people, which takes a few days).
+Both point at the stable R2 link and pin the installer's SHA-256, so publish to R2 first.
+
 ## Windows signing (Authenticode): not set up yet
 
 Without it, Windows SmartScreen shows "Windows protected your PC / unknown publisher".

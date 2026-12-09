@@ -76,8 +76,8 @@ pub fn capture(monitor: usize, x: u32, y: u32, w: u32, h: u32, progress: &dyn Fn
         let full = mon.capture_image().map_err(xerr)?;
         Ok(imageops::crop_imm(&full, x, y, w.min(full.width() - x), h.min(full.height() - y)).to_image())
     };
-    let wheel = || wheel_down(cx, cy);
-    wheel_available()?;
+    let scroller = super::scroll_input::Scroller::open()?;
+    let wheel = || scroller.down(cx, cy);
 
     let mut whole = shot()?;
     let mut last = whole.clone();
@@ -106,50 +106,6 @@ pub fn capture(monitor: usize, x: u32, y: u32, w: u32, h: u32, progress: &dyn Fn
         last = next;
     }
     Ok(whole)
-}
-
-/// Points at (x, y) on the desktop and turns the wheel three notches down.
-#[cfg(windows)]
-fn wheel_down(x: i32, y: i32) {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_WHEEL, MOUSEINPUT};
-    use windows_sys::Win32::UI::WindowsAndMessaging::SetCursorPos;
-    // SAFETY: plain input calls with a fully initialised INPUT.
-    unsafe {
-        SetCursorPos(x, y);
-        let input = INPUT {
-            r#type: INPUT_MOUSE,
-            Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: (-360i32) as u32, dwFlags: MOUSEEVENTF_WHEEL, time: 0, dwExtraInfo: 0 } },
-        };
-        SendInput(1, &input, std::mem::size_of::<INPUT>() as i32);
-    }
-}
-
-#[cfg(windows)]
-fn wheel_available() -> AppResult<()> {
-    Ok(())
-}
-
-/// Linux (X11): `xdotool mousemove x y click --repeat 3 5` (button 5 = wheel down).
-#[cfg(not(windows))]
-fn wheel_down(x: i32, y: i32) {
-    let _ = std::process::Command::new("xdotool").args(xdotool_args(x, y)).status();
-}
-
-#[cfg(not(windows))]
-fn wheel_available() -> AppResult<()> {
-    let wayland = std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.eq_ignore_ascii_case("wayland"));
-    let ok = !wayland && std::process::Command::new("xdotool").arg("version").output().is_ok_and(|o| o.status.success());
-    if ok {
-        Ok(())
-    } else {
-        Err(AppError::Unsupported("scrolling capture on Linux needs an X11 session and the \"xdotool\" program (install it from your system's software store)".into()))
-    }
-}
-
-/// Arguments for one scroll step with xdotool. Pure.
-#[cfg_attr(windows, allow(dead_code))]
-pub fn xdotool_args(x: i32, y: i32) -> Vec<String> {
-    ["mousemove", &x.to_string(), &y.to_string(), "click", "--repeat", "3", "5"].map(String::from).to_vec()
 }
 
 #[cfg(test)]
@@ -186,6 +142,6 @@ mod tests {
 
     #[test]
     fn xdotool_scroll_step() {
-        assert_eq!(xdotool_args(640, -20), ["mousemove", "640", "-20", "click", "--repeat", "3", "5"]);
+        assert_eq!(crate::engines::scroll_input::xdotool_args(640, -20), ["mousemove", "640", "-20", "click", "--repeat", "3", "5"]);
     }
 }

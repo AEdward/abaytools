@@ -36,6 +36,8 @@ export default function SettingsPage({ onOpenLicense }: { onOpenLicense: () => v
   const theme = useSettings((s) => s.theme);
   const setTheme = useSettings((s) => s.setTheme);
   const loPath = useSettings((s) => s.libreofficePath);
+  const crash = useSettings((s) => s.crashReports);
+  const setCrash = useSettings((s) => s.setCrashReports);
   const [lo, recheckLo] = useLibreoffice(loPath);
   const info = useLicense((s) => s.info);
   const [prefs, setPrefs] = useState<AppPrefs | null>(null);
@@ -160,6 +162,13 @@ export default function SettingsPage({ onOpenLicense }: { onOpenLicense: () => v
           {updates.state.at === "error" && <span className="text-red-600">{t("updates.failed").replace("{e}", updates.state.message)}</span>}
         </div>
         <p className="text-muted-foreground">{t("capture.privacy")}</p>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" checked={crash} onChange={(e) => setCrash(e.target.checked)} className="mt-0.5 accent-primary" />
+          <span>
+            {t("settings.crashReports")}
+            <span className="block text-xs text-muted-foreground">{t("settings.crashReportsHelp")}</span>
+          </span>
+        </label>
         <button type="button" onClick={() => openUrl(brand.productUrl)} className="w-fit text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary">
           {brand.productUrl.replace(/^https?:\/\//, "")}
         </button>

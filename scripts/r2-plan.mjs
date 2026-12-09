@@ -22,6 +22,9 @@ export function keyFor(name) {
   return pkg ? `${pkg[1]}/${name}` : null;
 }
 
+/** Engine copies (scripts/mirror-engines.mjs): never deleted by a release, but they use space. */
+export const KEEP_PREFIX = "engines/";
+
 /**
  * existing: [{key,size}] in the bucket; incoming: [{name,size,path}] from the release.
  * Returns uploads (packages first, feeds last, so an app never sees a feed before its file),
@@ -33,10 +36,11 @@ export function plan(existing, incoming, limit = LIMIT_BYTES) {
     .filter((f) => f.key)
     .sort((a, b) => Number(a.key.endsWith("latest.json")) - Number(b.key.endsWith("latest.json")) || a.key.localeCompare(b.key));
   const keep = new Set(uploads.map((u) => u.key));
-  const deletes = existing.filter((o) => !keep.has(o.key)).map((o) => o.key);
-  const totalAfter = uploads.reduce((n, u) => n + u.size, 0);
+  const deletes = existing.filter((o) => !keep.has(o.key) && !o.key.startsWith(KEEP_PREFIX)).map((o) => o.key);
+  const engines = existing.filter((o) => o.key.startsWith(KEEP_PREFIX)).reduce((n, o) => n + o.size, 0);
+  const totalAfter = engines + uploads.reduce((n, u) => n + u.size, 0);
   // While uploading, replaced files still count until overwritten: the peak is the larger of the two.
-  const peak = Math.max(totalAfter, existing.filter((o) => keep.has(o.key)).reduce((n, o) => n + o.size, 0));
+  const peak = Math.max(totalAfter, engines + existing.filter((o) => keep.has(o.key)).reduce((n, o) => n + o.size, 0));
   return { uploads, deletes, totalAfter, peak, fits: totalAfter <= limit && peak <= limit };
 }
 

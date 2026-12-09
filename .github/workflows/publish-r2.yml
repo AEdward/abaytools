@@ -64,3 +64,7 @@ jobs:
           done
       - name: Check the public address
         run: curl -fsSI "https://downloads.abaytools.com/all-in-one/latest.json" | head -5
+      - name: winget and Chocolatey package files for this version
+        run: node scripts/store-manifests.mjs "$TAG" release/abay-all-in-one_x64-setup.exe store-manifests
+      - uses: actions/upload-artifact@v4
+        with: { name: "store-manifests-${{ env.TAG }}", path: store-manifests }

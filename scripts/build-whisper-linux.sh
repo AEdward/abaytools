@@ -10,7 +10,8 @@ out="$root/src-tauri/binaries/whisper"
 stamp="$root/src-tauri/binaries/.whisper-linux.sha256"
 if [ -x "$out/whisper" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$sha" ]; then echo "whisper: up to date"; exit 0; fi
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-curl -fsSL --retry 3 -o "$work/src.tar.gz" "$url"
+mirror="${ABAY_ENGINE_MIRROR-https://downloads.abaytools.com/engines}/$sha-$(basename "$url")"
+curl -fsSL -o "$work/src.tar.gz" "$mirror" 2>/dev/null && echo "$sha  $work/src.tar.gz" | sha256sum -c - || curl -fsSL --retry 3 -o "$work/src.tar.gz" "$url"
 echo "$sha  $work/src.tar.gz" | sha256sum -c -
 tar -xzf "$work/src.tar.gz" -C "$work"
 src=$(find "$work" -maxdepth 1 -type d -name 'whisper.cpp-*')

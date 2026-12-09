@@ -147,6 +147,9 @@ export const api = {
   downloadModel: (id: ModelId) => invoke<void>("download_model", { id }),
   cancelModelDownload: () => invoke<void>("cancel_model_download"),
   removeModel: (id: ModelId) => invoke<void>("remove_model", { id }),
+  /** Saved crashes: sent when `send` (the user's opt-in), deleted either way. */
+  flushCrashReports: (send: boolean) => invoke<number>("flush_crash_reports", { send }),
+  sendErrorReport: (message: string) => invoke<void>("send_error_report", { message }),
   pdfFormFields: (path: string) => invoke<import("@/tools/pdf/options").FormField[]>("pdf_form_fields", { path }),
   pickSoffice: async (): Promise<string | null> => {
     const r = await open({ directory: false, multiple: false });

@@ -824,6 +824,8 @@
     "saved": "Saved and copied."
   },
   "settings": {
+    "crashReports": "Send anonymous crash reports",
+    "crashReportsHelp": "Off unless you turn it on. Only the error message, app version and system (Windows/Linux) are sent: never your files, their names or folders, or your name.",
     "title": "Settings",
     "intro": "Settings for the whole app. Options for a single conversion are on each tool's page.",
     "general": "General",
@@ -884,5 +886,20 @@
     "h264": "Standard (H.264, plays everywhere)",
     "av1": "Smaller file (AV1, slower)",
     "hint": "AV1 makes noticeably smaller files at the same quality, but takes longer and very old devices may not play it."
+  },
+  "notices": {
+    "whatsNew": "What's new in version {v}",
+    "gotIt": "Got it",
+    "review": "Enjoying Abay Tools? A short review helps other people find it.",
+    "leaveReview": "Leave a review",
+    "notNow": "Not now"
+  },
+  "changelog": {
+    "0.1.0": {
+      "1": "PDF to Excel, PDF to PowerPoint and PDF/A (archive) in the PDF Toolkit.",
+      "2": "Fill & edit: add pictures, shapes and highlights to PDF pages.",
+      "3": "Spreadsheets in the Document Converter: CSV, Excel and ODS.",
+      "4": "AI summary and translation of PDFs, on your own computer (Pro)."
+    }
   }
 }

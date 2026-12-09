@@ -14,6 +14,8 @@ import { useLicense, useLicenseBridge } from "@/license/store";
 import { LicenseDialog } from "@/license/LicenseDialog";
 import SettingsPage from "@/settings/SettingsPage";
 import { UpdateBanner } from "@/settings/UpdateBanner";
+import { ReviewPrompt, WhatsNew } from "@/settings/Notices";
+import { CrashReporter } from "@/settings/CrashReporter";
 import { AppIcon } from "@/components/AppIcon";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
@@ -90,6 +92,9 @@ export default function App() {
           </div>
         </header>
         <UpdateBanner />
+        <WhatsNew />
+        <CrashReporter />
+        <ReviewPrompt />
         <div className="flex min-h-0 flex-1">
           {!IS_STANDALONE && (
             <nav aria-label={t("app.toolsNav")} className="w-56 shrink-0 border-r border-border bg-muted p-2">

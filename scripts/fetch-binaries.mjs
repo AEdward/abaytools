@@ -57,7 +57,7 @@ function tarPath() {
 }
 
 /** Download with 3 attempts: GitHub release downloads drop now and then. */
-async function download(url, dest) {
+async function download(url, dest, tries = 3) {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(url);
@@ -65,15 +65,38 @@ async function download(url, dest) {
       await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
       return;
     } catch (e) {
-      if (attempt >= 3) throw new Error(`download failed after 3 attempts: ${e.message}`);
+      if (attempt >= tries) throw new Error(`download failed after ${tries} attempts: ${e.message}`);
       console.log(`  retrying (${e.message})...`);
       await new Promise((r) => setTimeout(r, 3000 * attempt));
     }
   }
 }
 
-/** Downloads `url` to `dest` and checks its SHA-256. */
+/**
+ * Our copy of every pinned download (scripts/mirror-engines.mjs keeps it filled), tried first:
+ * upstream autobuilds get deleted over time. ABAY_ENGINE_MIRROR="" turns it off.
+ */
+const MIRROR = process.env.ABAY_ENGINE_MIRROR ?? "https://downloads.abaytools.com/engines";
+
+/** Mirror address of a pinned file: its SHA-256 plus the original file name. Pure. */
+export function mirrorUrl(url, sha, base = MIRROR) {
+  const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "file");
+  return `${base.replace(/\/$/, "")}/${sha}-${name}`;
+}
+
+/** Downloads `url` (our mirror first) to `dest` and checks its SHA-256. */
 async function fetchVerified(url, dest, sha, id) {
+  if (MIRROR) {
+    try {
+      await download(mirrorUrl(url, sha), dest, 1);
+      if ((await sha256(dest)) === sha) {
+        console.log(`${id}: from the mirror`);
+        return;
+      }
+    } catch {
+      // Not mirrored yet: fall back to the original address.
+    }
+  }
   console.log(`${id}: downloading ${url}`);
   await download(url, dest);
   const got = await sha256(dest);

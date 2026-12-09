@@ -17,6 +17,7 @@ pub mod pdfa;
 pub mod pptx;
 pub mod sheets;
 pub mod scroll_capture;
+pub mod scroll_input;
 pub mod faces;
 pub mod upscale;
 pub mod models;

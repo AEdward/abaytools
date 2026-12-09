@@ -390,3 +390,12 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - PDF/A: Typst 0.15 cannot embed PDF pages in PDF/A, and Ghostscript is AGPL. So each page becomes a 200 DPI picture with the original text placed invisibly over it (searchable, valid PDF/A-2b). Form fields and links are dropped (documented in the UI).
 - AI summary/translate: llama.cpp (MIT) `llama-completion` as a folder engine, Qwen2.5 1.5B Instruct Q4_K_M (Apache-2.0, 1.1 GB) downloaded on first use and checked by SHA-256. Long texts: 6000-character pieces summarised, then combined (in groups of 8 when needed); translation in 2500-character pieces. Pro only. Amharic translation quality is limited with a 1.5B model (said in the UI).
 
+## 2026-12-09: small items
+- What's new: notes live in en.json `changelog` per version; shown once after the version changes (a fresh install only records its version).
+- Review request: once, after 5 successful jobs, to Trustpilot (needs no store listing). "Not now" also ends it.
+- Crash reports: off by default. Rust panics are saved to `<app data>/crashes` and sent on the next start only when on (deleted either way); window errors are sent live, at most 5 per session. Paths, e-mail addresses and the user name are removed in Rust before sending, because the window's security policy blocks other sites. Website: POST /api/crash (10/min per IP, 5,000 per day), admin "App crash reports" grouped by first line.
+- Engine mirror: content-addressed copies (`engines/<sha256>-<name>`) on the same R2 bucket; releases never delete them and the 9 GB guard counts them.
+- Education: 50% single-use code, valid 30 days, sent to the school address (that is the proof); one per school address; extra school domains via ABAY_EDUCATION_DOMAINS.
+- winget/Chocolatey: manifests generated from the published installer (stable R2 URL + SHA-256); submission stays manual (both need a person to open a PR or push with an API key).
+- Wayland scrolling capture: remote-desktop portal (ashpd, async-io like xcap) sends discrete scroll steps; Wayland apps cannot move the pointer, so the user keeps it over the page.
+
