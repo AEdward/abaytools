@@ -110,7 +110,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot]
+        # Linux: the All-in-One only (owner decision 2026-12-10; the single apps are Windows only).
+        flavor: [suite]
     steps:
       - uses: actions/checkout@v4
       - run: |

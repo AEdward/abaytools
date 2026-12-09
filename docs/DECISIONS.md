@@ -399,3 +399,4 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - winget/Chocolatey: manifests generated from the published installer (stable R2 URL + SHA-256); submission stays manual (both need a person to open a PR or push with an API key).
 - Wayland scrolling capture: remote-desktop portal (ashpd, async-io like xcap) sends discrete scroll steps; Wayland apps cannot move the pointer, so the user keeps it over the page.
 
+- 2026-12-10: Linux is offered as the All-in-One only (release.yml builds Linux for `suite`; the single apps are Windows only). A release drops from ~4.5 GB to ~1.5 GB on R2.

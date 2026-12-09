@@ -1,7 +1,7 @@
 # Abay Tools on Linux
 
 Supported: x86_64, Ubuntu 24.04+, Debian 13, Fedora 40+ (and other distributions with glibc 2.39+).
-Packages from `release.yml`: AppImage (updates itself), `.deb`, `.rpm`, for every app.
+Packages from `release.yml`: AppImage (updates itself), `.deb`, `.rpm`, for the **All-in-One app only** (owner decision 2026-12-10: the 7 single apps are Windows only).
 
 ## What comes from the system
 | Need | Ubuntu / Debian | Fedora | In the .deb/.rpm |
