@@ -4,7 +4,7 @@ export const brand = {
   shortName: "Abay",
   websiteUrl: "https://abaytools.com",
   productUrl: "https://abaytools.com/all-in-one",
-  pricingUrl: "https://abaytools.com/all-in-one/pricing",
+  pricingUrl: "https://abaytools.com/pricing",
   devicesUrl: "https://abaytools.com/account/devices",
   forgotPasswordUrl: "https://abaytools.com/forgot-password",
   licenseApiUrl: import.meta.env.DEV ? "http://localhost:8787" : "https://abaytools.com",

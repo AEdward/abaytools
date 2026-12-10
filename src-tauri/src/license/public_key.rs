@@ -7,5 +7,6 @@
 pub const DEV_PUBLIC_KEY: &str = "sqte8fhxQ9SHSrbng+lsnvStE9eUH3PivXGKUMubjZw=";
 
 pub fn public_key_b64() -> &'static str {
-    option_env!("ABAY_LICENSE_PUBLIC_KEY").unwrap_or(DEV_PUBLIC_KEY)
+    // A key pasted into the CI secret with a line break, spaces or quotes must still work.
+    option_env!("ABAY_LICENSE_PUBLIC_KEY").unwrap_or(DEV_PUBLIC_KEY).trim().trim_matches(['"', '\''])
 }

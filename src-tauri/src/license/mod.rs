@@ -66,6 +66,9 @@ pub enum LicenseError {
     WrongApp,
     #[error("the license data is damaged")]
     Malformed,
+    /// The public key built into the app is not a valid key: a build problem, not the customer's license.
+    #[error("this copy of the app has a broken license check (please download the latest version from abaytools.com)")]
+    BadAppKey,
     #[error("the license signature is not valid")]
     BadSignature,
     #[error("this license belongs to another computer")]
@@ -80,8 +83,8 @@ pub const OFFLINE_GRACE_DAYS: i64 = 14;
 /// Checks signature, device and expiry. `public_key` is base64.
 pub fn verify(s: &SignedLicense, public_key: &str, device_id: &str, now: DateTime<Utc>) -> Result<LicenseData, LicenseError> {
     let b64 = base64::engine::general_purpose::STANDARD;
-    let key_bytes: [u8; 32] = b64.decode(public_key).ok().and_then(|v| v.try_into().ok()).ok_or(LicenseError::Malformed)?;
-    let key = VerifyingKey::from_bytes(&key_bytes).map_err(|_| LicenseError::Malformed)?;
+    let key_bytes: [u8; 32] = b64.decode(public_key.trim()).ok().and_then(|v| v.try_into().ok()).ok_or(LicenseError::BadAppKey)?;
+    let key = VerifyingKey::from_bytes(&key_bytes).map_err(|_| LicenseError::BadAppKey)?;
     let sig_bytes = b64.decode(&s.signature).map_err(|_| LicenseError::BadSignature)?;
     let sig = Signature::from_slice(&sig_bytes).map_err(|_| LicenseError::BadSignature)?;
     key.verify_strict(s.license.as_bytes(), &sig).map_err(|_| LicenseError::BadSignature)?;

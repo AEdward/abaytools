@@ -28,6 +28,9 @@ jobs:
           for v in ABAY_LICENSE_PUBLIC_KEY TAURI_SIGNING_PRIVATE_KEY; do
             if [ -z "${!v}" ]; then echo "::error::secret $v is not set"; missing=1; fi
           done
+          # The license key must be one line of base64 that decodes to exactly 32 bytes (Ed25519).
+          n=$(printf '%s' "$ABAY_LICENSE_PUBLIC_KEY" | tr -d ' \r\n"' | base64 -d 2>/dev/null | wc -c)
+          if [ "$n" != 32 ]; then echo "::error::ABAY_LICENSE_PUBLIC_KEY is not a base64 32-byte key (decodes to $n bytes)"; missing=1; fi
           exit $missing
 
       - name: Tag matches the app version

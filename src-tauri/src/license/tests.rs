@@ -52,6 +52,15 @@ fn tampering_wrong_device_and_expiry_are_rejected() {
 }
 
 #[test]
+fn a_broken_built_in_key_is_not_blamed_on_the_license() {
+    let ok = license(r#"["*"]"#, None, None);
+    // A key pasted with a line break or spaces still works.
+    assert!(verify(&ok, &format!(" {}\n", pub_b64()), DEVICE, t(NOW)).is_ok());
+    assert_eq!(verify(&ok, "not-a-key", DEVICE, t(NOW)), Err(LicenseError::BadAppKey));
+    assert_eq!(verify(&ok, "AAAA", DEVICE, t(NOW)), Err(LicenseError::BadAppKey), "too short");
+}
+
+#[test]
 fn license_for_another_abay_product_is_rejected() {
     let other = sign(r#"{"app":"otherapp","key":"X","plan":"1y","products":["*"],"expires_at":null,"device_id":"dev-123","issued_at":"2026-11-30T10:00:00Z","validate_after":null}"#);
     assert_eq!(verify(&other, &pub_b64(), DEVICE, t(NOW)), Err(LicenseError::WrongApp));
