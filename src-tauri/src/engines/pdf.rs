@@ -40,6 +40,13 @@ fn open_err(e: PdfiumError) -> AppError {
     }
 }
 
+/// The name of one radio choice: "Option N" by its position. PDFium reports the group's current
+/// value rather than each choice's own name (and Linux builds report "Off"), which changes once a
+/// choice is made; the position never does, so filling works the same everywhere. Pure.
+pub fn radio_label(index_in_group: u32) -> String {
+    format!("Option {}", index_in_group + 1)
+}
+
 /// Small JPEG previews of every page (data URLs) for the page editor. Blocking.
 pub fn thumbnails(path: &Path, width: u16, max_pages: usize) -> AppResult<Vec<String>> {
     let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
@@ -207,7 +214,7 @@ pub fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
                 PdfFormFieldType::Checkbox => ("checkbox", field.as_checkbox_field().map(|f| f.is_checked().unwrap_or(false).to_string()), None),
                 PdfFormFieldType::RadioButton => {
                     let r = field.as_radio_button_field();
-                    let opt = r.and_then(|r| r.group_value());
+                    let opt = r.map(|r| radio_label(r.index_in_group()));
                     let on = r.is_some_and(|r| r.is_checked().unwrap_or(false));
                     ("radio", if on { opt.clone() } else { None }, opt)
                 }
@@ -278,7 +285,7 @@ fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult
                 }
                 PdfFormFieldType::RadioButton => {
                     if let Some(f) = field.as_radio_button_field_mut()
-                        && f.group_value().as_deref() == Some(value.as_str())
+                        && radio_label(f.index_in_group()) == *value
                     {
                         f.set_checked().map_err(fail)?;
                     }

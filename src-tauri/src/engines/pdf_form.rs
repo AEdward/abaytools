@@ -196,4 +196,11 @@ mod tests {
         let json: FillSpec = serde_json::from_value(serde_json::json!({ "shapes": [{ "page": 2, "kind": "highlight", "x": 0, "y": 0, "w": 1, "h": 0.05 }] })).unwrap();
         assert_eq!((json.shapes[0].kind, json.shapes[0].color.as_str(), json.shapes[0].stroke), (ShapeKind::Highlight, "#dc2626", 2.0));
     }
+
+    #[test]
+    fn radio_choices_get_a_name_even_without_export_values() {
+        use crate::engines::pdf::radio_label;
+        assert_eq!(radio_label(0), "Option 1");
+        assert_eq!(radio_label(1), "Option 2");
+    }
 }

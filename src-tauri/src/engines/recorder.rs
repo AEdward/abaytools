@@ -244,11 +244,11 @@ fn p(x: &Path) -> String {
     x.to_string_lossy().into_owned()
 }
 
-/// Arial for Latin text, Ebrima when the card has Ethiopic (Amharic) or other characters Arial lacks.
+/// Arial for Latin text; a font with Ge'ez (Ebrima on Windows, Abyssinica/Noto on Linux) when the card has Amharic or other characters Arial lacks.
 pub fn card_font(text: &str) -> Option<PathBuf> {
     if text.chars().any(|c| c as u32 > 0x024F) {
-        let ebrima = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts").join("ebrima.ttf"));
-        if let Some(f) = ebrima.filter(|f| f.is_file()) {
+        // Ebrima on Windows, Abyssinica SIL / Noto Sans Ethiopic on Linux.
+        if let Some(f) = super::pdf_stamp::unicode_font() {
             return Some(f);
         }
     }
@@ -398,7 +398,9 @@ pub fn export_filter(segs: &[Segment], has_audio: bool, watermark: Option<&str>)
 /// no escaping; ffmpeg runs in that folder. `font`: a font file that has the card's characters.
 pub fn card_filter(idx: usize, file: &str, font: Option<&Path>, (w, h): (u32, u32), label: &str) -> String {
     let font = font.map(|f| format!("fontfile='{}':", f.to_string_lossy().replace('\\', "/").replace(':', r"\:"))).unwrap_or_default();
-    format!("[{idx}:v]drawtext={font}textfile={file}:fontcolor=white:fontsize=h/12:line_spacing=h/40:x=(w-text_w)/2:y=(h-text_h)/2,scale={w}:{h},setsar=1,format=yuv420p[{label}]")
+    // line_spacing takes a plain number (some ffmpeg builds refuse an expression there).
+    let gap = (h / 40).max(2);
+    format!("[{idx}:v]drawtext={font}textfile={file}:fontcolor=white:fontsize=h/12:line_spacing={gap}:x=(w-text_w)/2:y=(h-text_h)/2,scale={w}:{h},setsar=1,format=yuv420p[{label}]")
 }
 
 #[cfg(test)]

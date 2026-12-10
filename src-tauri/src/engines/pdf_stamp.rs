@@ -143,8 +143,28 @@ pub fn signature_box(s: &Signature, (pw, ph): (f32, f32), aspect: f32) -> (f32, 
 
 /// Font file for text that Helvetica cannot draw (Amharic and other non-Latin scripts).
 pub fn unicode_font() -> Option<PathBuf> {
-    let dir = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts"))?;
-    ["ebrima.ttf", "segoeui.ttf", "arial.ttf"].into_iter().map(|f| dir.join(f)).find(|p| p.is_file())
+    unicode_font_candidates().into_iter().find(|p| p.is_file())
+}
+
+/// Fonts with Latin and Ge'ez (Amharic), most preferred first. Windows: Ebrima. Linux: Abyssinica
+/// SIL or Noto Sans Ethiopic (the .deb/.rpm install Abyssinica), then DejaVu for other scripts.
+pub fn unicode_font_candidates() -> Vec<PathBuf> {
+    if let Some(dir) = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts")) {
+        return ["ebrima.ttf", "segoeui.ttf", "arial.ttf"].into_iter().map(|f| dir.join(f)).collect();
+    }
+    [
+        "/usr/share/fonts/truetype/abyssinica/AbyssinicaSIL-Regular.ttf",
+        "/usr/share/fonts/sil-abyssinica-fonts/AbyssinicaSIL-Regular.ttf",
+        "/usr/share/fonts/sil-abyssinica/AbyssinicaSIL-Regular.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSansEthiopic-Regular.ttf",
+        "/usr/share/fonts/google-noto/NotoSansEthiopic-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ]
+    .iter()
+    .map(PathBuf::from)
+    .collect()
 }
 
 /// Helvetica only covers Latin-1.

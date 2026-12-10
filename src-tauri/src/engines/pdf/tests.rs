@@ -118,16 +118,19 @@ async fn not_a_pdf() {
 /// A white image with an English line (Arial) and an Amharic line (Ebrima, which has Ge'ez).
 /// Drawn by ffmpeg so no fixture files or fonts need to be committed.
 async fn text_image(dir: &Path) -> PathBuf {
+    // Windows: Arial + Ebrima. Linux: DejaVu + Abyssinica SIL (the CI installs both).
     let fonts = PathBuf::from(std::env::var("WINDIR").unwrap_or(r"C:\Windows".into())).join("Fonts");
+    let latin = if cfg!(windows) { fonts.join("arial.ttf") } else { PathBuf::from("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf") };
+    let ethiopic = if cfg!(windows) { fonts.join("ebrima.ttf") } else { crate::engines::pdf_stamp::unicode_font().expect("an Ethiopic font (fonts-sil-abyssinica)") };
     // ffmpeg filter syntax: forward slashes, and ':' escaped.
     let esc = |p: PathBuf| p.to_string_lossy().replace('\\', "/").replace(':', r"\:");
     std::fs::write(dir.join("en.txt"), "Hello Abay Tools").unwrap();
     std::fs::write(dir.join("am.txt"), "ሰላም ኢትዮጵያ").unwrap();
     let graph = format!(
         "drawtext=fontfile='{}':textfile='{}':fontsize=72:fontcolor=black:x=60:y=80,drawtext=fontfile='{}':textfile='{}':fontsize=72:fontcolor=black:x=60:y=240",
-        esc(fonts.join("arial.ttf")),
+        esc(latin),
         esc(dir.join("en.txt")),
-        esc(fonts.join("ebrima.ttf")),
+        esc(ethiopic),
         esc(dir.join("am.txt")),
     );
     let out = dir.join("scan.png");
