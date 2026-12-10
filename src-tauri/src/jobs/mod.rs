@@ -234,18 +234,22 @@ impl JobQueue {
 
 async fn run_job(inner: Arc<Inner>, job: Job, token: CancellationToken, runner: Runner) {
     let id = job.id;
+    // `biased`: a cancel always wins over a slot or a result that is ready at the same moment
+    // (tokio::select! otherwise picks at random, and a cancelled job could end as "Done").
     let _permit = tokio::select! {
-        p = inner.permits.clone().acquire_owned() => p.expect("semaphore never closed"),
+        biased;
         _ = token.cancelled() => return inner.set_status(id, JobStatus::Cancelled),
+        p = inner.permits.clone().acquire_owned() => p.expect("semaphore never closed"),
     };
     inner.set_status(id, JobStatus::Running { progress: 0.0 });
     let ctx = JobCtx { job, cancel: token.clone(), inner: inner.clone() };
     let status = tokio::select! {
+        biased;
+        _ = token.cancelled() => JobStatus::Cancelled,
         r = runner(ctx) => match r {
             Ok(outputs) => JobStatus::Done { outputs },
             Err(e) => JobStatus::Failed { error: e.to_string() },
         },
-        _ = token.cancelled() => JobStatus::Cancelled,
     };
     inner.set_status(id, status);
 }

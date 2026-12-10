@@ -38,17 +38,25 @@ async fn jobs_complete_with_progress_events() {
 #[tokio::test]
 async fn max_parallel_one_runs_jobs_one_at_a_time() {
     let (q, _) = queue(1);
-    let ids = enqueue(&q, 2, 20);
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    assert!(matches!(q.get(ids[0]).unwrap().status, JobStatus::Running { .. }));
-    assert_eq!(q.get(ids[1]).unwrap().status, JobStatus::Queued);
+    // Either job may take the one slot first; what matters is that only one runs. Wait for it to
+    // start (a fixed sleep was flaky on busy machines).
+    let ids = enqueue(&q, 2, 500);
+    let running = |q: &JobQueue| ids.iter().filter(|id| matches!(q.get(**id).unwrap().status, JobStatus::Running { .. })).count();
+    for _ in 0..400 {
+        if running(&q) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(running(&q), 1, "exactly one job runs");
+    assert_eq!(ids.iter().filter(|id| q.get(**id).unwrap().status == JobStatus::Queued).count(), 1, "the other waits");
     q.cancel_all();
 }
 
 #[tokio::test]
 async fn cancel_running_and_queued_jobs() {
     let (q, _) = queue(1);
-    let ids = enqueue(&q, 2, 50);
+    let ids = enqueue(&q, 2, 500); // long steps: nothing can finish before the cancel
     tokio::time::sleep(Duration::from_millis(30)).await;
     assert!(q.cancel(ids[0]));
     assert!(q.cancel(ids[1]));
