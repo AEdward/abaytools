@@ -358,3 +358,21 @@ Standalone flavor `todo` in this repo, NOT in the All-in-One bundle. Desktop fir
 - [ ] Phase 6: import/export, Microsoft Graph, email-to-task, calendar feed, NL dates, hashtags, grocery, print/email (4.12, F-14, F-4.12–4.14, F-2.7–2.9).
 - [ ] Phase 7: accessibility, polish, parity audit (docs/PARITY.md at 100%).
 - [ ] Later: mobile apps in React Native (v1.1), widgets, share sheet, watch (v1.2).
+
+## Abay Notes (product 2, after Abay To Do)
+Evernote alternative: offline-first notes that pair with Abay To Do.
+- [ ] Spec (owner's PDF, or a draft for the owner to approve): features, Evernote importer (.enex), sync, free vs Pro.
+- [ ] Decide: standalone flavor like To Do (likely, sharing To Do's sync engine and accounts).
+- [ ] Build phase by phase from the spec.
+
+## Abay Transcribe (product 3)
+Audio and video to text, on the computer, with the Whisper engine already shipped (recorder captions).
+- [ ] Spec: formats in/out (TXT, SRT, VTT, DOCX), languages, speaker labels, long files, free vs Pro limits.
+- [ ] Decide: standalone flavor; also offered inside the All-in-One?
+- [ ] Build phase by phase from the spec.
+
+## Abay PDF Editor (product 4)
+Acrobat alternative, building on the PDF Toolkit (Fill & edit, sign, OCR, PDF/A, PDF to Word/Excel/PowerPoint).
+- [ ] Spec: edit existing text and images, pages, forms, comments/annotations, redaction, compare, free vs Pro.
+- [ ] Decide: standalone flavor; how it relates to the PDF Toolkit inside the All-in-One.
+- [ ] Build phase by phase from the spec.
