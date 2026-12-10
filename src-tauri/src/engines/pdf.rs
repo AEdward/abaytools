@@ -40,13 +40,6 @@ fn open_err(e: PdfiumError) -> AppError {
     }
 }
 
-/// The name of one radio choice: "Option N" by its position. PDFium reports the group's current
-/// value rather than each choice's own name (and Linux builds report "Off"), which changes once a
-/// choice is made; the position never does, so filling works the same everywhere. Pure.
-pub fn radio_label(index_in_group: u32) -> String {
-    format!("Option {}", index_in_group + 1)
-}
-
 /// Small JPEG previews of every page (data URLs) for the page editor. Blocking.
 pub fn thumbnails(path: &Path, width: u16, max_pages: usize) -> AppResult<Vec<String>> {
     let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
@@ -199,8 +192,30 @@ async fn one(out_dir: &Path, name: &str, args: impl FnOnce(&Path) -> Vec<String>
     tmp.persist(out_dir, name, "pdf")
 }
 
-/// The form fields of a PDF, in page order; radio buttons with one name are one field. Blocking.
-pub fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
+/// The form fields of a PDF, in page order; radio buttons with one name are one field. Radio
+/// choices are read with qpdf (PDFium's checked state is unreliable for them).
+pub async fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
+    let p = path.to_path_buf();
+    let mut fields = tauri::async_runtime::spawn_blocking(move || read_form_fields(&p))
+        .await
+        .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+    if fields.iter().any(|f| f.kind == "radio") {
+        let work = WorkDir::new()?;
+        let json = work.path().join("doc.json");
+        run_qpdf(&qpdf::json_args(path, &json)).await?;
+        let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&json)?).map_err(|e| AppError::Other(format!("PDF form read failed: {e}")))?;
+        let chosen = super::pdf_form::radio_choices(&doc);
+        for f in fields.iter_mut().filter(|f| f.kind == "radio") {
+            if let Some(v) = chosen.get(&f.name) {
+                f.value = v.clone();
+            }
+        }
+    }
+    Ok(fields)
+}
+
+/// PDFium's view of the form fields. Blocking.
+fn read_form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
     use super::pdf_form::FormField;
     let _guard = PDFIUM.lock().unwrap_or_else(|p| p.into_inner());
     let doc = pdfium()?.load_pdf_from_file(path, None).map_err(open_err)?;
@@ -214,7 +229,7 @@ pub fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
                 PdfFormFieldType::Checkbox => ("checkbox", field.as_checkbox_field().map(|f| f.is_checked().unwrap_or(false).to_string()), None),
                 PdfFormFieldType::RadioButton => {
                     let r = field.as_radio_button_field();
-                    let opt = r.map(|r| radio_label(r.index_in_group()));
+                    let opt = r.map(|r| super::pdf_form::radio_label(r.index_in_group() as usize));
                     let on = r.is_some_and(|r| r.is_checked().unwrap_or(false));
                     ("radio", if on { opt.clone() } else { None }, opt)
                 }
@@ -245,6 +260,27 @@ pub fn form_fields(path: &Path) -> AppResult<Vec<super::pdf_form::FormField>> {
     Ok(out)
 }
 
+/// Writes form values into `input` (with qpdf, on the fields themselves) as `out`; a plain copy
+/// when there are none or the PDF has no matching fields.
+async fn fill_values(input: &Path, values: &std::collections::BTreeMap<String, String>, work: &Path, out: &Path) -> AppResult<()> {
+    let update = if values.is_empty() {
+        None
+    } else {
+        let json = work.join("doc.json");
+        run_qpdf(&qpdf::json_args(input, &json)).await?;
+        let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&json)?).map_err(|e| AppError::Other(format!("PDF form read failed: {e}")))?;
+        super::pdf_form::form_update(&doc, values)
+    };
+    match update {
+        Some(update) => {
+            let file = work.join("update.json");
+            std::fs::write(&file, serde_json::to_vec(&update).map_err(|e| AppError::Other(e.to_string()))?)?;
+            run_qpdf(&qpdf::update_json_args(input, &file, out)).await.map(|_| ())
+        }
+        None => std::fs::copy(input, out).map(|_| ()).map_err(Into::into),
+    }
+}
+
 /// Fills form fields and places new text on pages, writing a new PDF to `out`. Blocking.
 fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult<()> {
     use super::pdf_form::text_origin;
@@ -269,30 +305,8 @@ fn fill(input: &Path, out: &Path, spec: &super::pdf_form::FillSpec) -> AppResult
         doc.fonts_mut().helvetica()
     };
     for (i, mut page) in doc.pages().iter().enumerate() {
-        for mut annotation in page.annotations().iter() {
-            let Some(field) = annotation.as_form_field_mut() else { continue };
-            let Some(value) = field.name().and_then(|n| spec.values.get(&n)) else { continue };
-            match field.field_type() {
-                PdfFormFieldType::Text => {
-                    if let Some(f) = field.as_text_field_mut() {
-                        f.set_value(value).map_err(fail)?;
-                    }
-                }
-                PdfFormFieldType::Checkbox => {
-                    if let Some(f) = field.as_checkbox_field_mut() {
-                        f.set_checked(value == "true").map_err(fail)?;
-                    }
-                }
-                PdfFormFieldType::RadioButton => {
-                    if let Some(f) = field.as_radio_button_field_mut()
-                        && radio_label(f.index_in_group()) == *value
-                    {
-                        f.set_checked().map_err(fail)?;
-                    }
-                }
-                _ => {}
-            }
-        }
+        // Form values are written afterwards with qpdf (fill_values): PDFium puts them on the
+        // widget instead of the field, and writes checkbox states as text.
         let (pw, ph) = (page.width().value, page.height().value);
         // Shapes first, so text and pictures added in the same go sit on top.
         for s in spec.shapes.iter().filter(|s| s.page == i + 1) {
@@ -712,10 +726,13 @@ pub async fn run(
         PdfOptions::Fill { spec } => {
             let name = format!("{stem} (filled)");
             let tmp = TempOutput::new(out_dir, &name);
-            let (input, out, spec) = (first.clone(), tmp.path().to_path_buf(), spec.clone());
-            tauri::async_runtime::spawn_blocking(move || fill(&input, &out, &spec))
+            let work = WorkDir::new()?;
+            let drawn = work.path().join("drawn.pdf");
+            let (input, out, spec2) = (first.clone(), drawn.clone(), spec.clone());
+            tauri::async_runtime::spawn_blocking(move || fill(&input, &out, &spec2))
                 .await
                 .map_err(|e| AppError::Other(format!("worker crashed: {e}")))??;
+            fill_values(&drawn, &spec.values, work.path(), tmp.path()).await?;
             vec![tmp.persist(out_dir, &name, "pdf")?]
         }
         PdfOptions::Stamp { spec } => {

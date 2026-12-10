@@ -238,9 +238,7 @@ pub fn remove_model(id: ModelId) -> AppResult<()> {
 #[tauri::command]
 pub async fn pdf_form_fields(path: PathBuf) -> AppResult<Vec<crate::engines::pdf_form::FormField>> {
     fs_utils::validate_input(&path)?;
-    tauri::async_runtime::spawn_blocking(move || pdf::form_fields(&path))
-        .await
-        .map_err(|e| crate::error::AppError::Other(format!("worker crashed: {e}")))?
+    pdf::form_fields(&path).await
 }
 
 /// PDF page editor: a JPEG data URL per page (up to 500 pages), rendered off the UI thread.

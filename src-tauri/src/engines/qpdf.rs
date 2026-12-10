@@ -214,6 +214,20 @@ fn base() -> Vec<String> {
     vec![s("--warning-exit-0"), s("--no-warn")]
 }
 
+/// The whole PDF as qpdf JSON v2 (to read form fields). Pure.
+pub fn json_args(input: &Path, out: &Path) -> Vec<String> {
+    let mut a = base();
+    a.extend([s("--json-output=2"), p(input), p(out)]);
+    a
+}
+
+/// Applies a JSON v2 update (form values) and redraws form field appearances. Pure.
+pub fn update_json_args(input: &Path, update: &Path, out: &Path) -> Vec<String> {
+    let mut a = base();
+    a.extend([format!("--update-from-json={}", p(update)), s("--generate-appearances"), p(input), p(out)]);
+    a
+}
+
 pub fn npages_args(input: &Path) -> Vec<String> {
     vec![s("--show-npages"), p(input)]
 }

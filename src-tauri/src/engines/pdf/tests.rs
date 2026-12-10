@@ -229,7 +229,7 @@ async fn fill_form_fields_and_add_text() {
     let d = tempfile::tempdir().unwrap();
     let src = d.path().join("form.pdf");
     std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/form.pdf"), &src).unwrap();
-    let fields = form_fields(&src).unwrap();
+    let fields = form_fields(&src).await.unwrap();
     let kinds: Vec<(&str, &str)> = fields.iter().map(|f| (f.name.as_str(), f.kind.as_str())).collect();
     assert_eq!(kinds, [("full_name", "text"), ("agree", "checkbox"), ("plan", "radio"), ("country", "choice")]);
     let plan = fields.iter().find(|f| f.name == "plan").unwrap();
@@ -242,7 +242,7 @@ async fn fill_form_fields_and_add_text() {
         "texts": [{ "page": 1, "x": 0.1, "y": 0.5, "text": "Approved ሰላም\nsecond line", "size": 14, "color": "#0e4c92" }]
     } })).await.unwrap();
     assert!(out[0].file_name().unwrap().to_string_lossy().contains("(filled)"));
-    let after = form_fields(&out[0]).unwrap();
+    let after = form_fields(&out[0]).await.unwrap();
     let get = |n: &str| after.iter().find(|f| f.name == n).unwrap().value.clone();
     assert_eq!(get("full_name").as_deref(), Some("Abebe Kebede"));
     assert_eq!(get("agree").as_deref(), Some("true"));
