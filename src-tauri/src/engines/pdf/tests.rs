@@ -356,19 +356,19 @@ async fn pdf_to_excel_powerpoint_and_pdfa() {
     let d = tempfile::tempdir().unwrap();
     let pdf = table_pdf(d.path()).await;
 
-    let x = go(&[pdf.clone()], d.path(), json!({ "op": "toSheet", "format": "xlsx" })).await.unwrap();
+    let x = go(std::slice::from_ref(&pdf), d.path(), json!({ "op": "toSheet", "format": "xlsx" })).await.unwrap();
     let sheets = crate::engines::sheets::read(&x[0]).unwrap();
     use crate::engines::sheets::Cell;
     let rows = &sheets[0].rows;
     assert_eq!(rows[0], [Cell::Text("Item".into()), Cell::Text("Qty".into()), Cell::Text("Price".into())], "{rows:?}");
     assert_eq!(rows[2], [Cell::Text("Coffee beans".into()), Cell::Number(1.0), Cell::Number(1250.0)], "{rows:?}");
 
-    let p = go(&[pdf.clone()], d.path(), json!({ "op": "toSlides" })).await.unwrap();
+    let p = go(std::slice::from_ref(&pdf), d.path(), json!({ "op": "toSlides" })).await.unwrap();
     assert!(p[0].ends_with("prices.pptx"));
     let z = zip::ZipArchive::new(std::fs::File::open(&p[0]).unwrap()).unwrap();
     assert!(z.file_names().any(|n| n.is_ok_and(|n| n == "ppt/slides/slide1.xml")));
 
-    let a = go(&[pdf.clone()], d.path(), json!({ "op": "toPdfa" })).await.unwrap();
+    let a = go(std::slice::from_ref(&pdf), d.path(), json!({ "op": "toPdfa" })).await.unwrap();
     assert!(a[0].ends_with("prices (PDF-A).pdf"));
     let bytes = std::fs::read(&a[0]).unwrap();
     assert!(String::from_utf8_lossy(&bytes).contains("pdfaid:part"), "PDF/A metadata");
@@ -382,7 +382,7 @@ async fn edit_adds_shapes_and_pictures() {
     let pdf = sample_pdf(d.path(), "a.pdf", &[400]);
     let logo = d.path().join("logo.png");
     image::RgbaImage::from_pixel(20, 10, image::Rgba([0, 0, 255, 255])).save(&logo).unwrap();
-    let out = go(&[pdf.clone()], d.path(), json!({ "op": "fill", "spec": {
+    let out = go(std::slice::from_ref(&pdf), d.path(), json!({ "op": "fill", "spec": {
         "shapes": [{ "page": 1, "kind": "rect", "x": 0.1, "y": 0.1, "w": 0.3, "h": 0.3, "filled": true, "color": "#00ff00" },
                    { "page": 1, "kind": "highlight", "x": 0.5, "y": 0.5, "w": 0.4, "h": 0.2 }],
         "images": [{ "page": 1, "x": 0.6, "y": 0.1, "width": 0.2, "path": logo }]
