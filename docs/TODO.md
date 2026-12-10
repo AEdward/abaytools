@@ -344,7 +344,9 @@ Priority order: product quality and trust -> app stores and download sites -> re
 2. **Abay Notes**: Evernote alternative (its prices keep rising); pairs with To Do so people open Abay every day. Spec to come.
 3. **Abay Transcribe**: audio/video to text with the Whisper engine we already ship (recorder captions); replaces monthly transcription subscriptions. Spec to come.
 4. **Abay PDF Editor**: Acrobat alternative, highest value per user; builds on the PDF Toolkit's Fill & edit, sign, OCR and PDF/A. Spec to come.
-Earlier ideas (Audio Converter & Editor, Background Remover, eBook Converter) come after these unless the owner says otherwise.
+5. **Abay Audio Converter & Editor**: MP3/M4A/WAV/FLAC/OGG/Opus/AAC conversion, waveform editor (trim, cut, fade, join, volume, speed, normalise), ringtone maker; **Vocal Remover** as its Pro AI feature (details under "Next products").
+6. **Abay Background Remover**: own small app reusing the Image Converter's AI (bulk folders, new background, transparent PNG).
+7. **Abay eBook Converter** (later): EPUB and PDF first; MOBI/AZW3 only after the Calibre (GPL) licence question is settled.
 
 ## Abay To Do (decided 2026-12-10; spec: docs/ABAY_TODO_SPEC.md)
 Microsoft To Do replacement with full parity (every F-ID in spec Section 4 required for v1.0, all free).
