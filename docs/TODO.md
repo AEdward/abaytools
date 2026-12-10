@@ -338,3 +338,16 @@ Priority order: product quality and trust -> app stores and download sites -> re
 - [ ] **Owner**: company + bank set up to receive international payouts (Paddle, AdSense)
 - Adjusted: no upload "share links" (breaks "files never leave your computer"); browser extension later; Lemon Squeezy not needed (Paddle chosen)
 
+
+## Abay To Do (decided 2026-12-10; spec: docs/ABAY_TODO_SPEC.md)
+Microsoft To Do replacement with full parity (every F-ID in spec Section 4 required for v1.0, all free).
+Standalone flavor `todo` in this repo, NOT in the All-in-One bundle. Desktop first; mobile later (React Native).
+- [ ] Phase 0: `todo` flavor (own window, icon, name "Abay To Do", own updater feed), design tokens, CI; opens on Windows/Linux/Mac.
+- [ ] Phase 1: local SQLite DB; lists, groups, tasks, steps, notes offline (F-2, F-3, F-4, F-5).
+- [ ] Phase 2: due dates, reminders, repeat, OS notifications offline (F-6).
+- [ ] Phase 3: My Day + suggestions, smart lists, sort/group/search, settings, shortcuts (F-7, F-8, F-9, 4.15, 4.16).
+- [ ] Phase 4: accounts, sync engine (website /api/todo/v1), web app (F-1).
+- [ ] Phase 5: sharing, assignment, realtime, attachments, categories (F-10, F-11, F-13).
+- [ ] Phase 6: import/export, Microsoft Graph, email-to-task, calendar feed, NL dates, hashtags, grocery, print/email (4.12, F-14, F-4.12–4.14, F-2.7–2.9).
+- [ ] Phase 7: accessibility, polish, parity audit (docs/PARITY.md at 100%).
+- [ ] Later: mobile apps in React Native (v1.1), widgets, share sheet, watch (v1.2).
