@@ -6,11 +6,15 @@ use std::sync::Mutex;
 
 /// A 3 s 320x240 clip with a sine tone, made with ffmpeg itself (no fixture files to ship).
 async fn make_clip(dir: &Path, name: &str, muxer: &str) -> PathBuf {
+    make_clip_of(dir, name, muxer, "320x240", 3).await
+}
+
+async fn make_clip_of(dir: &Path, name: &str, muxer: &str, size: &str, secs: u32) -> PathBuf {
     let out = dir.join(name);
     let args: Vec<String> = [
         "-hide_banner", "-nostdin", "-v", "error", "-y",
-        "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=3",
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+        "-f", "lavfi", "-i", format!("testsrc=size={size}:rate=25:duration={secs}").as_str(),
+        "-f", "lavfi", "-i", format!("sine=frequency=440:duration={secs}").as_str(),
         "-c:v", "libopenh264", "-c:a", "aac", "-shortest", "-f", muxer,
     ]
     .iter()
@@ -77,7 +81,8 @@ async fn webm_gif_and_audio_only_source() {
 #[tokio::test]
 async fn cancel_kills_ffmpeg_and_leaves_no_file() {
     let d = tempfile::tempdir().unwrap();
-    let src = make_clip(d.path(), "clip.mp4", "mp4").await;
+    // A long, large clip: fast CI machines finished the 3-second one before the 300 ms timeout.
+    let src = make_clip_of(d.path(), "clip.mp4", "mp4", "1280x720", 60).await;
     let o = opts(json!({ "format": "webm", "quality": { "mode": "quality", "level": "high" } }));
     // Dropping the future is what job cancellation does.
     let r = tokio::time::timeout(Duration::from_millis(300), convert(&src, d.path(), &o, &Limits::paid(), &|_| {})).await;
