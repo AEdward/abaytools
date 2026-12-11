@@ -346,7 +346,16 @@ license products "*") unlocks every tool in every category; new tools join autom
   (To Do, Notes, Transcribe, PDF Editor), Writing & Text, Calculators, Traders, Content Creators, and more.
 - Form per product: a desktop app where it is needed (big, offline or file-heavy tools), web-only for others
   (simple tools such as many calculators and text tools). Decided product by product.
-- [ ] Website: catalogue by category (grow /online-tools into category pages, search across all tools), homepage message "hundreds of tools, one subscription".
+- [ ] **Website redesign for all categories** (not only Files & Media):
+  - [ ] New information architecture: a catalogue with the 6 category pages (Files & Media, Productivity, Writing & Text, Calculators, Trading & Investing, Content Creators), each listing its apps and web tools; "Coming soon" for planned ones.
+  - [ ] Homepage: "Hundreds of tools, one subscription" message, category cards, featured apps, search across every tool.
+  - [ ] Navigation: Tools menu grouped by category (desktop mega-menu, mobile accordion); search in the header.
+  - [ ] URLs: /files-media, /productivity, /writing, /calculators, /trading, /creators (keep today's tool and converter URLs working; redirects where pages move).
+  - [ ] Pricing page: one subscription unlocks every category; what is free vs paid per category.
+  - [ ] Download page: every desktop app by category (All-in-One for Files & Media, standalone apps like Abay To Do).
+  - [ ] Tool page template shared by all web tools (calculator, text tool, maker) with how-to, FAQ and related tools from the same category.
+  - [ ] SEO: sitemap and schema per category, OG images per category, internal links between categories.
+  - [ ] Admin: categories manageable (name, order, icon, description) so new tools appear without code changes where possible.
 - [ ] All-in-One app: hub that lists tools by category (opens built-in tools, links web-only ones).
 - [ ] Open questions for the owner: free tools with daily limits in every category?; which category comes right after Abay To Do?
 
