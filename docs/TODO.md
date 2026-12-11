@@ -350,7 +350,7 @@ license products "*") unlocks every tool in every category; new tools join autom
 - [ ] All-in-One app: hub that lists tools by category (opens built-in tools, links web-only ones).
 - [ ] Open questions for the owner: free tools with daily limits in every category?; which category comes right after Abay To Do?
 
-### Categories and products (draft 2026-12-11, names and order to be confirmed by the owner)
+### Categories and products (owner's focus 2026-12-11: these 6, in this order; names can still change)
 App = desktop app (offline, files, Pro features). Web = runs in the browser on abaytools.com (also listed in the app hub).
 
 **1. Files & Media** (exists)
@@ -378,30 +378,31 @@ App = desktop app (offline, files, Pro features). Web = runs in the browser on a
 - [ ] Web: unit converter, currency converter, BMI, tip and bill split, GPA
 - [ ] Web: Ethiopian salary: income tax and pension (local search traffic)
 
-**5. Business & Money**
-- [ ] Web: invoice, receipt and quotation makers (PDF)
-- [ ] Web: profit margin, markup, break-even, payslip
-- [ ] App: Abay Invoices (customers, invoice history, reminders) - later
-
-**6. Traders**
+**5. Trading & Investing** (working name; options: Markets, Money & Markets, Trading Desk)
 - [ ] Web: position size, risk/reward, pip value, lot size, compounding, margin
 - [ ] Web: trading session clock (Sydney, Tokyo, London, New York in local time)
 - [ ] App: Abay Trading Journal (trades, screenshots, stats) - later
 
-**7. Content Creators**
+**6. Content Creators**
 - [ ] Web: YouTube thumbnail maker, social media image sizes, teleprompter
 - [ ] App: auto subtitles / captions (Whisper) for videos
 - [ ] App: audio clean-up for voice (noise, levels)
 - [ ] Web / AI: title, description and hashtag helper
 
-**8. Developers** (web, strong search traffic)
+### Later categories (after the 6 above)
+**Business & Money**
+- [ ] Web: invoice, receipt and quotation makers (PDF)
+- [ ] Web: profit margin, markup, break-even, payslip
+- [ ] App: Abay Invoices (customers, invoice history, reminders) - later
+
+**Developers**
 - [ ] Web: JSON formatter/validator, Base64, URL encode/decode, hash (MD5/SHA), UUID, JWT decoder
 - [ ] Web: regex tester, cron explainer, colour converter, CSS/JS/HTML minify, timestamp converter
 
-**9. Design & Images** (web)
+**Design & Images**
 - [ ] Web: colour palette from an image, image cropper, collage maker, meme maker, photo EXIF/location remover
 
-**10. Security & Privacy** (web)
+**Security & Privacy**
 - [ ] Web: password generator, password strength check, file hash check
 - [ ] App: encrypt/decrypt files and folders - later
 
