@@ -378,7 +378,7 @@ App = desktop app (offline, files, Pro features). Web = runs in the browser on a
 - [ ] Web: unit converter, currency converter, BMI, tip and bill split, GPA
 - [ ] Web: Ethiopian salary: income tax and pension (local search traffic)
 
-**5. Trading & Investing** (working name; options: Markets, Money & Markets, Trading Desk)
+**5. Trading & Investing**
 - [ ] Web: position size, risk/reward, pip value, lot size, compounding, margin
 - [ ] Web: trading session clock (Sydney, Tokyo, London, New York in local time)
 - [ ] App: Abay Trading Journal (trades, screenshots, stats) - later
