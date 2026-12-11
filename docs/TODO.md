@@ -339,7 +339,18 @@ Priority order: product quality and trust -> app stores and download sites -> re
 - Adjusted: no upload "share links" (breaks "files never leave your computer"); browser extension later; Lemon Squeezy not needed (Paddle chosen)
 
 
-## Product order (2026-12-10): daily use, offline, cheap bundle
+## Vision (owner, 2026-12-11): one subscription, hundreds of tools, in categories
+Abay Tools becomes the place for the tools people need in every area. One subscription (Basic/Pro/Lifetime,
+license products "*") unlocks every tool in every category; new tools join automatically.
+- Categories (names to be decided): Files & Media (the 7 apps + online converters/makers, done), Productivity
+  (To Do, Notes, Transcribe, PDF Editor), Writing & Text, Calculators, Traders, Content Creators, and more.
+- Form per product: a desktop app where it is needed (big, offline or file-heavy tools), web-only for others
+  (simple tools such as many calculators and text tools). Decided product by product.
+- [ ] Website: catalogue by category (grow /online-tools into category pages, search across all tools), homepage message "hundreds of tools, one subscription".
+- [ ] All-in-One app: hub that lists tools by category (opens built-in tools, links web-only ones).
+- [ ] Open questions for the owner: free tools with daily limits in every category?; which category comes right after Abay To Do?
+
+
 1. **Abay To Do**: Microsoft To Do retirement gives a clear deadline and lots of searches (section below).
 2. **Abay Notes**: Evernote alternative (its prices keep rising); pairs with To Do so people open Abay every day. Spec to come.
 3. **Abay Transcribe**: audio/video to text with the Whisper engine we already ship (recorder captions); replaces monthly transcription subscriptions. Spec to come.

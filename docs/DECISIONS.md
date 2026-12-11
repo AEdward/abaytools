@@ -401,3 +401,4 @@ Decisions not covered by DEVELOPER_SPEC.md.
 
 - 2026-12-10: Linux is offered as the All-in-One only (release.yml builds Linux for `suite`; the single apps are Windows only). A release drops from ~4.5 GB to ~1.5 GB on R2.
 - 2026-12-10: Abay To Do (spec docs/ABAY_TODO_SPEC.md) is a standalone flavor in this repo, not included in the All-in-One bundle. Desktop first; mobile apps later in React Native (reuses the TypeScript sync engine, date parser and recurrence rules).
+- 2026-12-11: Vision: one subscription for hundreds of tools across categories (Files & Media, Productivity, Writing & Text, Calculators, Traders, Content Creators, ...). Each product is a desktop app where needed, web-only where that is enough, decided per product.
