@@ -381,11 +381,8 @@ App = desktop app (offline, files, Pro features). Web = runs in the browser on a
 - [ ] Web: readability score, reading time
 - [ ] App (Pro, AI on the computer): rewrite and grammar, summarise, translate
 
-**4. Calculators** (web)
-- [ ] Web: percentage, discount, VAT / sales tax, loan and mortgage, compound interest, savings goal
-- [ ] Web: age, date difference, add days to a date, working days
-- [ ] Web: unit converter, currency converter, BMI, tip and bill split, GPA
-- [ ] Web: Ethiopian salary: income tax and pension (local search traffic)
+**4. Calculators** (one app)
+- [ ] App: Abay Calculator (standalone): percentage, loan and mortgage, VAT and sales tax in one app
 
 **5. Trading & Investing**
 - [ ] Web: position size, risk/reward, pip value, lot size, compounding, margin
