@@ -350,6 +350,61 @@ license products "*") unlocks every tool in every category; new tools join autom
 - [ ] All-in-One app: hub that lists tools by category (opens built-in tools, links web-only ones).
 - [ ] Open questions for the owner: free tools with daily limits in every category?; which category comes right after Abay To Do?
 
+### Categories and products (draft 2026-12-11, names and order to be confirmed by the owner)
+App = desktop app (offline, files, Pro features). Web = runs in the browser on abaytools.com (also listed in the app hub).
+
+**1. Files & Media** (exists)
+- [x] App: Video Converter, Image Converter, Document Converter, PDF Toolkit, Video Compressor, Screen Recorder, Screenshot (All-in-One)
+- [x] Web: 200+ online converters, QR code, barcode and favicon makers
+- [ ] App: Abay PDF Editor (Acrobat alternative)
+- [ ] App: Abay Audio Converter & Editor (+ Vocal Remover, Pro)
+- [ ] App: Abay Background Remover
+- [ ] App: Abay eBook Converter (later)
+
+**2. Productivity**
+- [ ] App + web: Abay To Do (spec docs/ABAY_TODO_SPEC.md)
+- [ ] App + web: Abay Notes (Evernote alternative)
+- [ ] App: Abay Transcribe (audio/video to text, Whisper)
+- [ ] Web: Pomodoro timer, world clock / time-zone planner, countdown
+
+**3. Writing & Text** (mostly web)
+- [ ] Web: word and character counter, case converter, text compare (diff), find and replace, remove duplicates/line breaks, lorem ipsum
+- [ ] Web: readability score, reading time
+- [ ] App (Pro, AI on the computer): rewrite and grammar, summarise, translate
+
+**4. Calculators** (web)
+- [ ] Web: percentage, discount, VAT / sales tax, loan and mortgage, compound interest, savings goal
+- [ ] Web: age, date difference, add days to a date, working days
+- [ ] Web: unit converter, currency converter, BMI, tip and bill split, GPA
+- [ ] Web: Ethiopian salary: income tax and pension (local search traffic)
+
+**5. Business & Money**
+- [ ] Web: invoice, receipt and quotation makers (PDF)
+- [ ] Web: profit margin, markup, break-even, payslip
+- [ ] App: Abay Invoices (customers, invoice history, reminders) - later
+
+**6. Traders**
+- [ ] Web: position size, risk/reward, pip value, lot size, compounding, margin
+- [ ] Web: trading session clock (Sydney, Tokyo, London, New York in local time)
+- [ ] App: Abay Trading Journal (trades, screenshots, stats) - later
+
+**7. Content Creators**
+- [ ] Web: YouTube thumbnail maker, social media image sizes, teleprompter
+- [ ] App: auto subtitles / captions (Whisper) for videos
+- [ ] App: audio clean-up for voice (noise, levels)
+- [ ] Web / AI: title, description and hashtag helper
+
+**8. Developers** (web, strong search traffic)
+- [ ] Web: JSON formatter/validator, Base64, URL encode/decode, hash (MD5/SHA), UUID, JWT decoder
+- [ ] Web: regex tester, cron explainer, colour converter, CSS/JS/HTML minify, timestamp converter
+
+**9. Design & Images** (web)
+- [ ] Web: colour palette from an image, image cropper, collage maker, meme maker, photo EXIF/location remover
+
+**10. Security & Privacy** (web)
+- [ ] Web: password generator, password strength check, file hash check
+- [ ] App: encrypt/decrypt files and folders - later
+
 
 1. **Abay To Do**: Microsoft To Do retirement gives a clear deadline and lots of searches (section below).
 2. **Abay Notes**: Evernote alternative (its prices keep rising); pairs with To Do so people open Abay every day. Spec to come.
