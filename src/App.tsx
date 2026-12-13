@@ -17,6 +17,7 @@ import { UpdateBanner } from "@/settings/UpdateBanner";
 import { ReviewPrompt, WhatsNew } from "@/settings/Notices";
 import { CrashReporter } from "@/settings/CrashReporter";
 import { AppIcon } from "@/components/AppIcon";
+import JournalApp from "@/journal/JournalApp";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-primary";
 
@@ -41,7 +42,12 @@ function TrayNavigation() {
   return null;
 }
 
+/** The Trading Journal flavor has its own shell; every other flavor uses the tools shell. */
 export default function App() {
+  return FLAVOR === "journal" ? <JournalApp /> : <ToolsApp />;
+}
+
+function ToolsApp() {
   useJobEventsBridge();
   useLicenseBridge();
   const [licenseOpen, setLicenseOpen] = useState(false);

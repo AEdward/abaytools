@@ -12,6 +12,7 @@ const FILE: Record<Flavor, string> = {
   compress: "video-compressor",
   recorder: "screen-recorder",
   screenshot: "screenshot",
+  journal: "all-in-one", // until the journal icon is designed
 };
 
 export function iconUrl(flavor: Flavor): string | undefined {

@@ -1,17 +1,23 @@
 import { TOOLS, type ToolDef, type ToolId } from "@/tools/registry";
 import { brand, standaloneName } from "./brand";
 
-export type Flavor = "suite" | ToolId;
+/** "journal" is the Abay Trading Journal: its own app shell, not a tool page (docs/TRADING_JOURNAL_SPEC.md). */
+export type Flavor = "suite" | "journal" | ToolId;
+
+export const JOURNAL_NAME = "Abay Trading Journal";
 
 export function resolveFlavor(raw: string | undefined): Flavor {
+  if (raw === "journal") return "journal";
   return TOOLS.some((t) => t.id === raw) ? (raw as ToolId) : "suite";
 }
 
 export function toolsForFlavor(flavor: Flavor): ToolDef[] {
+  if (flavor === "journal") return [];
   return flavor === "suite" ? TOOLS : TOOLS.filter((t) => t.id === flavor);
 }
 
 export function appNameForFlavor(flavor: Flavor): string {
+  if (flavor === "journal") return JOURNAL_NAME;
   const tool = TOOLS.find((t) => t.id === flavor);
   return tool ? standaloneName(tool.standaloneName) : brand.name;
 }

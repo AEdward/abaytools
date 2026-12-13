@@ -909,5 +909,124 @@
       "3": "Spreadsheets in the Document Converter: CSV, Excel and ODS.",
       "4": "AI summary and translation of PDFs, on your own computer (Pro)."
     }
+  },
+  "journal": {
+    "nav": {
+      "label": "Journal sections",
+      "trades": "Trades",
+      "accounts": "Accounts",
+      "settings": "Settings"
+    },
+    "common": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "close": "Close",
+      "account": "Account",
+      "allAccounts": "All accounts",
+      "pro": "Pro",
+      "loadError": "The journal couldn't open its data folder. Check that Documents is available, then restart the app."
+    },
+    "accounts": {
+      "add": "Add account",
+      "edit": "Edit account",
+      "name": "Account name",
+      "namePlaceholder": "e.g. FTMO 100k or IC Markets live",
+      "kind": "Type",
+      "platform": "Platform",
+      "broker": "Broker or firm",
+      "login": "Account number",
+      "loginHint": "Optional. Used later to match MT5 imports.",
+      "currency": "Currency",
+      "startingBalance": "Starting balance",
+      "archive": "Archive",
+      "unarchive": "Restore",
+      "confirmDelete": "Delete \"{name}\" and all its trades? You can't undo this.",
+      "kinds": {
+        "live": "Live",
+        "demo": "Demo",
+        "prop": "Prop firm",
+        "backtest": "Backtest"
+      },
+      "platforms": {
+        "mt5": "MetaTrader 5",
+        "mt4": "MetaTrader 4",
+        "csv": "CSV file",
+        "manual": "Manual"
+      },
+      "emptyTitle": "No accounts yet",
+      "emptyBody": "Add the account you trade with. Each account keeps its own currency and trades."
+    },
+    "trades": {
+      "add": "Add trade",
+      "edit": "Edit trade",
+      "account": "Account",
+      "symbol": "Symbol",
+      "side": "Side",
+      "buy": "Buy",
+      "sell": "Sell",
+      "openTime": "Opened",
+      "closeTime": "Closed",
+      "entry": "Entry price",
+      "exit": "Exit price",
+      "stop": "Stop loss",
+      "target": "Take profit",
+      "volume": "Size",
+      "volumeHint": "Lots or units",
+      "gross": "Profit/loss",
+      "grossHint": "Before costs; minus for a loss",
+      "commission": "Commission",
+      "swap": "Swap",
+      "fees": "Other fees",
+      "costHint": "Cost, e.g. 7",
+      "swapHint": "Minus if you paid",
+      "notes": "Notes",
+      "open": "Open",
+      "confirmDelete": "Delete this trade? You can't undo this.",
+      "counts": "Total {total} · Won {won} · Lost {lost}",
+      "cols": {
+        "opened": "Opened",
+        "symbol": "Symbol",
+        "side": "Side",
+        "volume": "Size",
+        "entry": "Entry",
+        "exit": "Exit",
+        "duration": "Duration",
+        "net": "Net P&L",
+        "r": "R",
+        "result": "Result"
+      },
+      "results": {
+        "win": "Won",
+        "loss": "Lost",
+        "be": "Breakeven"
+      },
+      "noAccountTitle": "Start with an account",
+      "noAccountBody": "Add your trading account first, then your trades.",
+      "emptyTitle": "No trades yet",
+      "emptyBody": "Add a trade by hand. MT5 import comes next."
+    },
+    "settings": {
+      "journal": "Journal",
+      "timezone": "Time zone",
+      "timezoneHint": "Trade times, days and sessions use this zone.",
+      "pcZone": "This computer ({zone})",
+      "displayCurrency": "Display currency",
+      "displayCurrencyHint": "Totals across accounts are shown in this currency.",
+      "breakeven": "Breakeven range",
+      "breakevenHint": "Trades whose net P&L is within plus or minus this amount count as breakeven.",
+      "saved": "Saved.",
+      "app": "App",
+      "theme": "Theme",
+      "themes": {
+        "system": "Same as Windows",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "dataFolder": "Data folder",
+      "dataFolderHint": "Everything stays on this computer. Copy this folder to back it up.",
+      "license": "Plan and license"
+    }
   }
 }

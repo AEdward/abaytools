@@ -16,6 +16,7 @@ export const FLAVORS = {
   compress: { name: "Abay Video Compressor", slug: "video-compressor", engines: ["ffmpeg", "ffprobe"] },
   recorder: { name: "Abay Screen Recorder", slug: "screen-recorder", engines: ["ffmpeg", "ffprobe"] },
   screenshot: { name: "Abay Screenshot", slug: "screenshot", engines: ["ffmpeg", "tesseract"] }, // GIFs, screenshot → text
+  journal: { name: "Abay Trading Journal", slug: "trading-journal", engines: [] }, // not in the All-in-One bundle
 };
 
 /**

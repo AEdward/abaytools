@@ -6,6 +6,7 @@ mod error;
 mod flavor;
 mod fs_utils;
 mod jobs;
+mod journal;
 mod license;
 
 use jobs::{Emit, JobEvent, JobQueue};
@@ -53,6 +54,7 @@ pub fn run() {
             app.manage(commands::capture::Capture::default());
             app.manage(commands::background::PendingIntent::default());
             app.manage(commands::settings::load(app.handle()));
+            app.manage(journal::Journal::default());
             commands::license::start(app.handle());
 
             // Background mode: tray + global shortcuts work with the window closed.
@@ -133,6 +135,16 @@ pub fn run() {
             commands::background::take_intent,
             commands::settings::app_prefs,
             commands::settings::set_app_prefs,
+            journal::journal_dir,
+            journal::journal_settings,
+            journal::journal_set_settings,
+            journal::journal_accounts,
+            journal::journal_save_account,
+            journal::journal_archive_account,
+            journal::journal_delete_account,
+            journal::journal_trades,
+            journal::journal_save_trade,
+            journal::journal_delete_trade,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

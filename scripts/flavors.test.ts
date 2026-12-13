@@ -7,7 +7,7 @@ import { TOOLS } from "../src/tools/registry";
 
 describe("build flavors", () => {
   it("has one flavor per tool, named like the app", () => {
-    expect(Object.keys(FLAVORS).sort()).toEqual(TOOLS.map((t) => t.id).sort());
+    expect(Object.keys(FLAVORS).filter((f) => f !== "journal").sort()).toEqual(TOOLS.map((t) => t.id).sort());
     for (const t of TOOLS) expect(FLAVORS[t.id].name).toBe(`Abay ${t.standaloneName}`);
   });
   it("every app's icon files exist", () => {

@@ -15,6 +15,12 @@ describe("flavor", () => {
     expect(appNameForFlavor("suite")).toBe("Abay All-in-One Tools");
   });
 
+  it("journal is its own app with no tool pages", () => {
+    expect(resolveFlavor("journal")).toBe("journal");
+    expect(toolsForFlavor("journal")).toEqual([]);
+    expect(appNameForFlavor("journal")).toBe("Abay Trading Journal");
+  });
+
   it("knows what a license unlocks", () => {
     expect(licenseCovers(["*"], "video")).toBe(true);
     expect(licenseCovers(["pdf"], "suite")).toBe(true);
