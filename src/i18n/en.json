@@ -937,7 +937,7 @@
       "platform": "Platform",
       "broker": "Broker or firm",
       "login": "Account number",
-      "loginHint": "Optional. Used later to match MT5 imports.",
+      "loginHint": "Filled in from MT5. Sync only runs while MT5 is logged in to this account.",
       "currency": "Currency",
       "startingBalance": "Starting balance",
       "archive": "Archive",
@@ -1005,7 +1005,7 @@
       "noAccountTitle": "Start with an account",
       "noAccountBody": "Add your trading account first, then your trades.",
       "emptyTitle": "No trades yet",
-      "emptyBody": "Add a trade by hand. MT5 import comes next."
+      "emptyBody": "Link an MT5 account to bring your trades in automatically, or add a trade by hand."
     },
     "settings": {
       "journal": "Journal",
@@ -1027,6 +1027,27 @@
       "dataFolder": "Data folder",
       "dataFolderHint": "Everything stays on this computer. Copy this folder to back it up.",
       "license": "Plan and license"
+    },
+    "mt5": {
+      "intro": "Open MT5 on this PC and log in to the account, then find MT5 and read the account. No password is needed.",
+      "terminal": "MT5 on this PC",
+      "clickFind": "Click \"Find MT5\"",
+      "find": "Find MT5",
+      "finding": "Looking…",
+      "read": "Read account",
+      "readOk": "Connected to account {login} on {server}.",
+      "noneFound": "No MT5 found on this PC. Install MT5, then try again.",
+      "offset": "Broker server time",
+      "offsetHint": "MT5 shows times in your broker's server time. Leave it on automatic: it's detected when markets are open.",
+      "offsetAuto": "Detect automatically",
+      "sync": "Sync now",
+      "syncing": "Syncing…",
+      "synced": "Imported. {n} trades added or updated.",
+      "upToDate": "Up to date.",
+      "lastSync": "Last synced {time}",
+      "neverSynced": "Not synced yet",
+      "serverTime": "server time {offset}",
+      "offsetUnknown": "server time not detected yet"
     }
   }
 }

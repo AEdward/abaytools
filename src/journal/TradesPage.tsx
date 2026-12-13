@@ -166,6 +166,7 @@ const RESULT_STYLE = {
 export default function TradesPage({ onAddAccount }: { onAddAccount: () => void }) {
   const accounts = useJournal((s) => s.accounts);
   const accountId = useJournal((s) => s.accountId);
+  const version = useJournal((s) => s.version);
   const zone = useZone();
   const [trades, setTrades] = useState<Trade[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -175,7 +176,8 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
 
   const load = useCallback(() => {
     journalApi.trades({ accountId }).then(setTrades, (e) => setError(friendlyError(e)));
-  }, [accountId]);
+    // version: reload after an MT5 sync
+  }, [accountId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load]);
 
   const counts = useMemo(() => ({ total: trades.length, won: trades.filter((x) => x.result === "win").length, lost: trades.filter((x) => x.result === "loss").length }), [trades]);
@@ -240,7 +242,10 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
                     className="cursor-pointer border-t border-border hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                   >
                     <td className="whitespace-nowrap px-3 py-2">{formatDateTime(tr.openTime, zone)}</td>
-                    <td className="px-3 py-2 font-medium">{tr.symbol}</td>
+                    <td className="px-3 py-2 font-medium">
+                      {tr.symbol}
+                      {tr.source === "mt5" && <span className="ml-1.5 rounded bg-primary-tint px-1 py-px text-[10px] font-semibold text-primary">MT5</span>}
+                    </td>
                     <td className={cn("px-3 py-2", tr.side === "buy" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")}>{t(`journal.trades.${tr.side}`)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{tr.volume}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{tr.entry}</td>

@@ -9,7 +9,7 @@ import { LicenseDialog } from "@/license/LicenseDialog";
 import { UpdateBanner } from "@/settings/UpdateBanner";
 import { CrashReporter } from "@/settings/CrashReporter";
 import { AppIcon } from "@/components/AppIcon";
-import { useJournal } from "./store";
+import { autoSync, useJournal } from "./store";
 import { ErrorNote, focus } from "./ui";
 import TradesPage from "./TradesPage";
 import AccountsPage from "./AccountsPage";
@@ -50,7 +50,16 @@ function Shell() {
   const active = !!info?.active && licenseCovers(info.products, "journal");
 
   useEffect(() => {
-    load();
+    let busy = false;
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      await autoSync();
+      busy = false;
+    };
+    load().then(tick);
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
   }, [load]);
 
   return (

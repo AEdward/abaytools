@@ -1,18 +1,112 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { journalApi, type Account, type AccountInput, type AccountKind, type Platform } from "./api";
-import { formatMoney, minorToInput } from "./format";
-import { useJournal } from "./store";
+import { journalApi, type Account, type AccountInput, type AccountKind, type Mt5Terminal, type Platform } from "./api";
+import { formatDateTime, formatMoney, minorToInput } from "./format";
+import { useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
 
 const KINDS: AccountKind[] = ["live", "demo", "prop", "backtest"];
 const PLATFORMS: Platform[] = ["mt5", "mt4", "csv", "manual"];
 const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "ZAR", "AED", "INR", "ETB"];
+/** UTC-12 to UTC+14 in half hours. */
+const OFFSETS = Array.from({ length: 53 }, (_, i) => -720 + i * 30);
 
-const blank = (): AccountInput => ({ name: "", kind: "live", broker: "", platform: "manual", login: "", currency: "USD", startingBalance: "" });
+export const offsetLabel = (m: number) => `UTC${m < 0 ? "−" : "+"}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ":30" : ""}`;
+
+const blank = (): AccountInput => ({ name: "", kind: "live", broker: "", platform: "mt5", login: "", currency: "USD", startingBalance: "", terminalPath: "", serverOffsetMin: null });
+
+/** MT5 part of the account form: pick the terminal, read the logged-in account, server time. */
+function Mt5Link({ a, set }: { a: AccountInput; set: (patch: Partial<AccountInput>) => void }) {
+  const [terminals, setTerminals] = useState<Mt5Terminal[] | null>(null);
+  const [busy, setBusy] = useState<"find" | "read" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [read, setRead] = useState<string | null>(null);
+
+  const find = async () => {
+    setBusy("find");
+    setError(null);
+    try {
+      const list = await journalApi.mt5Terminals();
+      setTerminals(list);
+      if (list.length && !a.terminalPath) set({ terminalPath: list[0].path });
+      if (!list.length) setError(t("journal.mt5.noneFound"));
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const readAccount = async () => {
+    if (!a.terminalPath) return;
+    setBusy("read");
+    setError(null);
+    try {
+      const m = await journalApi.mt5Account(a.terminalPath);
+      set({
+        login: m.login,
+        currency: m.currency,
+        broker: a.broker || m.company,
+        name: a.name || `${m.company} ${m.login}`,
+        kind: a.id ? a.kind : m.tradeMode === "live" ? "live" : "demo",
+        startingBalance: a.id || a.startingBalance ? a.startingBalance : String(m.balance),
+        serverOffsetMin: a.serverOffsetMin ?? m.serverOffsetMin,
+      });
+      setRead(t("journal.mt5.readOk").replace("{login}", m.login).replace("{server}", m.server));
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const options = terminals ?? (a.terminalPath ? [{ path: a.terminalPath, name: a.terminalPath }] : []);
+
+  return (
+    <div className="col-span-2 flex flex-col gap-3 rounded-lg border border-border bg-muted/50 p-3">
+      <p className="text-sm text-muted-foreground">{t("journal.mt5.intro")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t("journal.mt5.terminal")} className="min-w-64 flex-1">
+          <select className={input} value={a.terminalPath} onChange={(e) => set({ terminalPath: e.target.value })}>
+            {!options.length && <option value="">{t("journal.mt5.clickFind")}</option>}
+            {options.map((o) => (
+              <option key={o.path} value={o.path}>
+                {o.path}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="button" className={btn} onClick={find} disabled={!!busy}>
+          <Search className="size-3.5" aria-hidden />
+          {busy === "find" ? t("journal.mt5.finding") : t("journal.mt5.find")}
+        </button>
+        <button type="button" className={btn} onClick={readAccount} disabled={!!busy || !a.terminalPath}>
+          <RefreshCw className={cn("size-3.5", busy === "read" && "animate-spin")} aria-hidden />
+          {t("journal.mt5.read")}
+        </button>
+      </div>
+      {read && (
+        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          {read}
+        </p>
+      )}
+      <ErrorNote text={error} />
+      <Field label={t("journal.mt5.offset")} hint={t("journal.mt5.offsetHint")}>
+        <select className={input} value={a.serverOffsetMin ?? ""} onChange={(e) => set({ serverOffsetMin: e.target.value === "" ? null : Number(e.target.value) })}>
+          <option value="">{t("journal.mt5.offsetAuto")}</option>
+          {OFFSETS.map((m) => (
+            <option key={m} value={m}>
+              {offsetLabel(m)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
+  );
+}
 
 export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone: () => void }) {
   const reload = useJournal((s) => s.reloadAccounts);
@@ -20,15 +114,18 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const up = <K extends keyof AccountInput>(k: K, v: AccountInput[K]) => setA((x) => ({ ...x, [k]: v }));
+  const patch = (p: Partial<AccountInput>) => setA((x) => ({ ...x, ...p }));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await journalApi.saveAccount({ ...a, currency: a.currency.trim().toUpperCase() });
+      const saved = await journalApi.saveAccount({ ...a, currency: a.currency.trim().toUpperCase(), terminalPath: a.platform === "mt5" ? a.terminalPath : "" });
       await reload();
       onDone();
+      // First sync straight away for a newly linked MT5 account.
+      if (!a.id && saved.terminalPath) journalApi.mt5Sync(saved.id).then(() => useJournal.getState().bump(), () => {});
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -38,23 +135,24 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
 
   return (
     <form onSubmit={submit} className="grid grid-cols-2 gap-4">
+      <Field label={t("journal.accounts.platform")} className="col-span-2">
+        <select className={input} value={a.platform} onChange={(e) => up("platform", e.target.value as Platform)}>
+          {PLATFORMS.map((p) => (
+            <option key={p} value={p}>
+              {t(`journal.accounts.platforms.${p}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {a.platform === "mt5" && <Mt5Link a={a} set={patch} />}
       <Field label={t("journal.accounts.name")} className="col-span-2">
-        <input className={input} value={a.name} onChange={(e) => up("name", e.target.value)} placeholder={t("journal.accounts.namePlaceholder")} required maxLength={60} autoFocus />
+        <input className={input} value={a.name} onChange={(e) => up("name", e.target.value)} placeholder={t("journal.accounts.namePlaceholder")} required maxLength={60} />
       </Field>
       <Field label={t("journal.accounts.kind")}>
         <select className={input} value={a.kind} onChange={(e) => up("kind", e.target.value as AccountKind)}>
           {KINDS.map((k) => (
             <option key={k} value={k}>
               {t(`journal.accounts.kinds.${k}`)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("journal.accounts.platform")}>
-        <select className={input} value={a.platform} onChange={(e) => up("platform", e.target.value as Platform)}>
-          {PLATFORMS.map((p) => (
-            <option key={p} value={p}>
-              {t(`journal.accounts.platforms.${p}`)}
             </option>
           ))}
         </select>
@@ -73,7 +171,7 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
           ))}
         </datalist>
       </Field>
-      <Field label={t("journal.accounts.startingBalance")}>
+      <Field label={t("journal.accounts.startingBalance")} className="col-span-2">
         <input className={input} inputMode="decimal" value={a.startingBalance} onChange={(e) => up("startingBalance", e.target.value)} placeholder="10000" />
       </Field>
       <div className="col-span-2">
@@ -93,7 +191,11 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
 
 function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
   const reload = useJournal((s) => s.reloadAccounts);
+  const bump = useJournal((s) => s.bump);
+  const zone = useZone();
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const run = async (f: () => Promise<void>) => {
     try {
       await f();
@@ -105,6 +207,22 @@ function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
   const remove = () => {
     if (window.confirm(t("journal.accounts.confirmDelete").replace("{name}", a.name))) run(() => journalApi.deleteAccount(a.id));
   };
+  const sync = async () => {
+    setSyncing(true);
+    setError(null);
+    setNote(null);
+    try {
+      const r = await journalApi.mt5Sync(a.id);
+      setNote(r.newDeals ? t("journal.mt5.synced").replace("{n}", String(r.tradesUpdated)) : t("journal.mt5.upToDate"));
+      await reload();
+      bump();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setSyncing(false);
+    }
+  };
+  const linked = a.platform === "mt5" && !!a.terminalPath;
   return (
     <li className={cn("flex flex-col gap-3 rounded-xl border border-border p-4", a.archived && "opacity-60")}>
       <div className="flex items-start justify-between gap-2">
@@ -120,7 +238,20 @@ function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
         <span className="text-muted-foreground">{t("journal.accounts.startingBalance")}: </span>
         <span className="font-medium tabular-nums">{formatMoney(a.startingBalance, a.currency)}</span>
       </p>
+      {linked && (
+        <p className="text-xs text-muted-foreground">
+          {a.lastSyncAt ? t("journal.mt5.lastSync").replace("{time}", formatDateTime(a.lastSyncAt, zone)) : t("journal.mt5.neverSynced")}
+          {" · "}
+          {a.serverOffsetMin == null ? t("journal.mt5.offsetUnknown") : t("journal.mt5.serverTime").replace("{offset}", offsetLabel(a.serverOffsetMin))}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
+        {linked && !a.archived && (
+          <button type="button" className={btnPrimary} onClick={sync} disabled={syncing}>
+            <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} aria-hidden />
+            {syncing ? t("journal.mt5.syncing") : t("journal.mt5.sync")}
+          </button>
+        )}
         <button type="button" className={btn} onClick={onEdit}>
           <Pencil className="size-3.5" aria-hidden />
           {t("journal.common.edit")}
@@ -134,6 +265,11 @@ function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
           {t("journal.common.delete")}
         </button>
       </div>
+      {note && (
+        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          {note}
+        </p>
+      )}
       <ErrorNote text={error} />
     </li>
   );
@@ -170,7 +306,7 @@ export default function AccountsPage() {
           ))}
         </ul>
       )}
-      <Dialog open={!!editing} title={editing?.id ? t("journal.accounts.edit") : t("journal.accounts.add")} onClose={() => setEditing(null)}>
+      <Dialog open={!!editing} wide title={editing?.id ? t("journal.accounts.edit") : t("journal.accounts.add")} onClose={() => setEditing(null)}>
         {editing && <AccountForm initial={editing} onDone={() => setEditing(null)} />}
       </Dialog>
     </div>

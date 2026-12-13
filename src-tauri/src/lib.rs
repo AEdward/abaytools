@@ -145,6 +145,9 @@ pub fn run() {
             journal::journal_trades,
             journal::journal_save_trade,
             journal::journal_delete_trade,
+            journal::mt5::journal_mt5_terminals,
+            journal::mt5::journal_mt5_account,
+            journal::mt5::journal_mt5_sync,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -26,6 +26,11 @@ export interface Account {
   startingBalance: number;
   archived: boolean;
   createdAt: string;
+  /** MT5 terminal64.exe this account syncs from ("" = not linked). */
+  terminalPath: string;
+  /** Broker server time minus UTC, minutes; null = not known yet. */
+  serverOffsetMin: number | null;
+  lastSyncAt: string | null;
 }
 
 export interface AccountInput {
@@ -37,6 +42,8 @@ export interface AccountInput {
   login: string;
   currency: string;
   startingBalance: string;
+  terminalPath: string;
+  serverOffsetMin: number | null;
 }
 
 export interface Trade {
@@ -60,6 +67,7 @@ export interface Trade {
   result: Result;
   rMultiple: number | null;
   notes: string;
+  source: "manual" | "mt5";
 }
 
 export interface TradeInput {
@@ -87,6 +95,27 @@ export interface TradeFilter {
   to?: string | null;
 }
 
+export interface Mt5Terminal {
+  path: string;
+  name: string;
+}
+
+export interface Mt5Account {
+  login: string;
+  name: string;
+  server: string;
+  company: string;
+  currency: string;
+  balance: number;
+  tradeMode: "demo" | "contest" | "live";
+  serverOffsetMin: number | null;
+}
+
+export interface SyncResult {
+  newDeals: number;
+  tradesUpdated: number;
+}
+
 export const journalApi = {
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
@@ -98,4 +127,7 @@ export const journalApi = {
   trades: (filter: TradeFilter = {}) => invoke<Trade[]>("journal_trades", { filter }),
   saveTrade: (trade: TradeInput) => invoke<Trade>("journal_save_trade", { trade }),
   deleteTrade: (id: string) => invoke<void>("journal_delete_trade", { id }),
+  mt5Terminals: () => invoke<Mt5Terminal[]>("journal_mt5_terminals"),
+  mt5Account: (path: string) => invoke<Mt5Account>("journal_mt5_account", { path }),
+  mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

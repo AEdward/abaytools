@@ -47,6 +47,34 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX trades_account_time ON trades(account_id, open_time);
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    // 2: MT5 link and imported executions (phase 2)
+    "ALTER TABLE accounts ADD COLUMN terminal_path TEXT NOT NULL DEFAULT '';
+    ALTER TABLE accounts ADD COLUMN server_offset_min INTEGER;
+    ALTER TABLE accounts ADD COLUMN last_sync_at TEXT;
+    ALTER TABLE trades ADD COLUMN position_id TEXT;
+    ALTER TABLE trades ADD COLUMN source TEXT NOT NULL DEFAULT 'manual';
+    CREATE UNIQUE INDEX trades_position ON trades(account_id, position_id) WHERE position_id IS NOT NULL;
+    CREATE TABLE executions (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        ticket TEXT NOT NULL,
+        position_id TEXT NOT NULL,
+        server_msc INTEGER NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('in','out','inout','out_by')),
+        side TEXT NOT NULL CHECK (side IN ('buy','sell')),
+        symbol TEXT NOT NULL,
+        volume TEXT NOT NULL,
+        price TEXT NOT NULL,
+        commission INTEGER NOT NULL DEFAULT 0,
+        swap INTEGER NOT NULL DEFAULT 0,
+        fee INTEGER NOT NULL DEFAULT 0,
+        profit INTEGER NOT NULL DEFAULT 0,
+        sl TEXT,
+        tp TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE(account_id, ticket)
+    );
+    CREATE INDEX executions_position ON executions(account_id, position_id);",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

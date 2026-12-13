@@ -4,6 +4,7 @@
 
 pub mod calc;
 pub mod db;
+pub mod mt5;
 
 use crate::error::{AppError, AppResult};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -86,9 +87,14 @@ pub struct Account {
     pub starting_balance: i64,
     pub archived: bool,
     pub created_at: String,
+    /// MT5 terminal64.exe this account syncs from ("" = not linked).
+    pub terminal_path: String,
+    /// Broker server time minus UTC, in minutes (None = not known yet).
+    pub server_offset_min: Option<i64>,
+    pub last_sync_at: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountInput {
     pub id: Option<String>,
@@ -103,6 +109,10 @@ pub struct AccountInput {
     /// Decimal string, e.g. "10000".
     #[serde(default)]
     pub starting_balance: String,
+    #[serde(default)]
+    pub terminal_path: String,
+    #[serde(default)]
+    pub server_offset_min: Option<i64>,
 }
 
 fn account_row(r: &Row) -> rusqlite::Result<Account> {
@@ -117,9 +127,12 @@ fn account_row(r: &Row) -> rusqlite::Result<Account> {
         starting_balance: r.get(7)?,
         archived: r.get(8)?,
         created_at: r.get(9)?,
+        terminal_path: r.get(10)?,
+        server_offset_min: r.get(11)?,
+        last_sync_at: r.get(12)?,
     })
 }
-const ACCOUNT_COLS: &str = "id, name, kind, broker, platform, login, currency, starting_balance, archived, created_at";
+const ACCOUNT_COLS: &str = "id, name, kind, broker, platform, login, currency, starting_balance, archived, created_at, terminal_path, server_offset_min, last_sync_at";
 
 pub fn list_accounts(conn: &Connection) -> AppResult<Vec<Account>> {
     let mut st = conn
@@ -153,6 +166,13 @@ pub fn save_account(conn: &Connection, a: &AccountInput) -> AppResult<Account> {
     if a.broker.chars().count() > 60 || a.login.chars().count() > 40 {
         return Err(bad("Broker or login is too long."));
     }
+    let terminal = a.terminal_path.trim();
+    if !terminal.is_empty() && (terminal.len() > 400 || !terminal.to_ascii_lowercase().ends_with("terminal64.exe")) {
+        return Err(bad("Pick the MT5 terminal (terminal64.exe)."));
+    }
+    if a.server_offset_min.is_some_and(|m| !(-720..=840).contains(&m) || m % 15 != 0) {
+        return Err(bad("Server time offset must be between UTC-12 and UTC+14."));
+    }
     let balance = calc::parse_money(&a.starting_balance, calc::currency_decimals(&a.currency))
         .filter(|b| *b >= 0)
         .ok_or_else(|| bad("Starting balance must be a positive number."))?;
@@ -167,18 +187,22 @@ pub fn save_account(conn: &Connection, a: &AccountInput) -> AppResult<Account> {
                 return Err(bad("The currency can't change once the account has trades."));
             }
             conn.execute(
-                "UPDATE accounts SET name=?2, kind=?3, broker=?4, platform=?5, login=?6, currency=?7, starting_balance=?8, updated_at=?9 WHERE id=?1",
-                params![id, name, a.kind, a.broker.trim(), a.platform, a.login.trim(), a.currency, balance, ts],
+                "UPDATE accounts SET name=?2, kind=?3, broker=?4, platform=?5, login=?6, currency=?7, starting_balance=?8, updated_at=?9,
+                   terminal_path=?10, server_offset_min=?11 WHERE id=?1",
+                params![id, name, a.kind, a.broker.trim(), a.platform, a.login.trim(), a.currency, balance, ts, terminal, a.server_offset_min],
             )
             .map_err(db_err)?;
+            if old.server_offset_min != a.server_offset_min {
+                mt5::rebuild_all(conn, id)?;
+            }
             id.clone()
         }
         None => {
             let id = new_id();
             conn.execute(
-                "INSERT INTO accounts(id, name, kind, broker, platform, login, currency, starting_balance, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
-                params![id, name, a.kind, a.broker.trim(), a.platform, a.login.trim(), a.currency, balance, ts],
+                "INSERT INTO accounts(id, name, kind, broker, platform, login, currency, starting_balance, created_at, updated_at, terminal_path, server_offset_min)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10, ?11)",
+                params![id, name, a.kind, a.broker.trim(), a.platform, a.login.trim(), a.currency, balance, ts, terminal, a.server_offset_min],
             )
             .map_err(db_err)?;
             id
@@ -228,6 +252,8 @@ pub struct Trade {
     pub result: String,
     pub r_multiple: Option<f64>,
     pub notes: String,
+    /// "manual" or "mt5".
+    pub source: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -280,6 +306,7 @@ fn trade_row(r: &Row) -> rusqlite::Result<Trade> {
         result: r.get(16)?,
         r_multiple: r.get(17)?,
         notes: r.get(18)?,
+        source: r.get(19)?,
     })
 }
 
@@ -295,7 +322,7 @@ pub struct TradeFilter {
 pub fn list_trades(conn: &Connection, f: &TradeFilter) -> AppResult<Vec<Trade>> {
     let mut st = conn
         .prepare(&format!(
-            "SELECT {TRADE_COLS} FROM trades WHERE deleted_at IS NULL
+            "SELECT {TRADE_COLS}, source FROM trades WHERE deleted_at IS NULL
                AND (?1 IS NULL OR account_id = ?1) AND (?2 IS NULL OR open_time >= ?2) AND (?3 IS NULL OR open_time < ?3)
              ORDER BY open_time DESC"
         ))
@@ -305,7 +332,7 @@ pub fn list_trades(conn: &Connection, f: &TradeFilter) -> AppResult<Vec<Trade>> 
 }
 
 fn get_trade(conn: &Connection, id: &str) -> AppResult<Trade> {
-    conn.query_row(&format!("SELECT {TRADE_COLS} FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
+    conn.query_row(&format!("SELECT {TRADE_COLS}, source FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
         .optional()
         .map_err(db_err)?
         .ok_or_else(|| bad("Trade not found."))
@@ -495,6 +522,7 @@ mod tests {
                 login: "".into(),
                 currency: currency.into(),
                 starting_balance: "10000".into(),
+                ..Default::default()
             },
         )
         .unwrap()
@@ -527,7 +555,7 @@ mod tests {
         let a = account(&c, "USD");
         assert_eq!(a.starting_balance, 1_000_000);
         assert_eq!(list_accounts(&c).unwrap().len(), 1);
-        let mut bad_input = AccountInput { id: None, name: " ".into(), kind: "live".into(), broker: "".into(), platform: "manual".into(), login: "".into(), currency: "USD".into(), starting_balance: "".into() };
+        let mut bad_input = AccountInput { id: None, name: " ".into(), kind: "live".into(), broker: "".into(), platform: "manual".into(), login: "".into(), currency: "USD".into(), starting_balance: "".into(), ..Default::default() };
         assert!(save_account(&c, &bad_input).is_err());
         bad_input.name = "X".into();
         bad_input.currency = "usd".into();
@@ -595,7 +623,7 @@ mod tests {
         let c = db::memory();
         let a = account(&c, "USD");
         save_trade(&c, &trade(&a.id)).unwrap();
-        let change = AccountInput { id: Some(a.id), name: "Main".into(), kind: "live".into(), broker: "".into(), platform: "manual".into(), login: "".into(), currency: "EUR".into(), starting_balance: "10000".into() };
+        let change = AccountInput { id: Some(a.id), name: "Main".into(), kind: "live".into(), broker: "".into(), platform: "manual".into(), login: "".into(), currency: "EUR".into(), starting_balance: "10000".into(), ..Default::default() };
         assert!(save_account(&c, &change).is_err());
     }
 }
