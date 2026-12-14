@@ -75,6 +75,105 @@ const MIGRATIONS: &[&str] = &[
         UNIQUE(account_id, ticket)
     );
     CREATE INDEX executions_position ON executions(account_id, position_id);",
+    // 3: trade journal, daily journal, templates, media (phase 3)
+    "ALTER TABLE trades ADD COLUMN rating INTEGER;
+    ALTER TABLE trades ADD COLUMN setup TEXT NOT NULL DEFAULT '';
+    ALTER TABLE trades ADD COLUMN grade TEXT NOT NULL DEFAULT '';
+    CREATE TABLE days (
+        date TEXT PRIMARY KEY,
+        plan TEXT NOT NULL DEFAULT '',
+        review TEXT NOT NULL DEFAULT '',
+        mood INTEGER,
+        notes TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    CREATE TABLE templates (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind IN ('trade','day')),
+        name TEXT NOT NULL,
+        body TEXT NOT NULL,
+        builtin INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    INSERT INTO templates (id, kind, name, body, builtin, updated_at) VALUES
+      ('builtin-trade-review','trade','Trade review','Why I took it:\n\nWhat went well:\n\nWhat to improve:\n',1,'2026-12-14T00:00:00Z'),
+      ('builtin-trade-quick','trade','Quick note','Setup:\nEmotion:\nLesson:\n',1,'2026-12-14T00:00:00Z'),
+      ('builtin-day-plan','day','Pre-session plan','Market bias:\n\nKey levels:\n\nNews today:\n\nMax trades / max loss:\n',1,'2026-12-14T00:00:00Z'),
+      ('builtin-day-review','day','Post-session review','Did I follow my plan?\n\nBest trade:\n\nWorst trade:\n\nLesson for tomorrow:\n',1,'2026-12-14T00:00:00Z');
+    CREATE TABLE media (
+        id TEXT PRIMARY KEY,
+        owner_kind TEXT NOT NULL CHECK (owner_kind IN ('trade','day')),
+        owner_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('screenshot','voice')),
+        file TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    CREATE INDEX media_owner ON media(owner_kind, owner_id);",
+    // 4: playbooks, tags, saved filters (phase 5). Media is rebuilt so playbooks can own pictures.
+    "CREATE TABLE playbooks (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        rules TEXT NOT NULL DEFAULT '[]',
+        grades TEXT NOT NULL DEFAULT '[]',
+        archived INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    ALTER TABLE trades ADD COLUMN playbook_id TEXT REFERENCES playbooks(id);
+    ALTER TABLE trades ADD COLUMN rules_checked TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE tags (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('mistake','custom')),
+        color TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    CREATE TABLE trade_tags (
+        trade_id TEXT NOT NULL REFERENCES trades(id),
+        tag_id TEXT NOT NULL REFERENCES tags(id),
+        PRIMARY KEY (trade_id, tag_id)
+    );
+    CREATE INDEX trade_tags_tag ON trade_tags(tag_id);
+    CREATE TABLE saved_filters (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        filter TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    CREATE TABLE media_new (
+        id TEXT PRIMARY KEY,
+        owner_kind TEXT NOT NULL CHECK (owner_kind IN ('trade','day','playbook')),
+        owner_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('screenshot','voice')),
+        file TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    INSERT INTO media_new SELECT id, owner_kind, owner_id, kind, file, created_at, deleted_at FROM media;
+    DROP TABLE media;
+    ALTER TABLE media_new RENAME TO media;
+    CREATE INDEX media_owner ON media(owner_kind, owner_id);
+    INSERT INTO tags (id, name, kind, color, updated_at) VALUES
+      ('builtin-fomo','FOMO entry','mistake','#dc2626','2026-12-14T00:00:00Z'),
+      ('builtin-early','Closed too early','mistake','#ea580c','2026-12-14T00:00:00Z'),
+      ('builtin-nostop','No stop loss','mistake','#b91c1c','2026-12-14T00:00:00Z'),
+      ('builtin-moved','Moved stop','mistake','#c2410c','2026-12-14T00:00:00Z'),
+      ('builtin-oversize','Too big a position','mistake','#9f1239','2026-12-14T00:00:00Z'),
+      ('builtin-revenge','Revenge trade','mistake','#7f1d1d','2026-12-14T00:00:00Z'),
+      ('builtin-plan','Followed plan','custom','#059669','2026-12-14T00:00:00Z'),
+      ('builtin-news','News','custom','#2563eb','2026-12-14T00:00:00Z');",
+    // 5: prop firm rule sets, one per account (phase 6)
+    "CREATE TABLE prop_rules (
+        account_id TEXT PRIMARY KEY REFERENCES accounts(id),
+        rules TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

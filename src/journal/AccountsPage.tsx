@@ -1,20 +1,17 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, FileUp, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi, type Account, type AccountInput, type AccountKind, type Mt5Terminal, type Platform } from "./api";
-import { formatDateTime, formatMoney, minorToInput } from "./format";
+import { OFFSETS, formatDateTime, formatMoney, minorToInput, offsetLabel } from "./format";
+import { ImportPanel } from "./ImportDialog";
 import { useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
 
 const KINDS: AccountKind[] = ["live", "demo", "prop", "backtest"];
 const PLATFORMS: Platform[] = ["mt5", "mt4", "csv", "manual"];
 const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "NZD", "ZAR", "AED", "INR", "ETB"];
-/** UTC-12 to UTC+14 in half hours. */
-const OFFSETS = Array.from({ length: 53 }, (_, i) => -720 + i * 30);
-
-export const offsetLabel = (m: number) => `UTC${m < 0 ? "−" : "+"}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ":30" : ""}`;
 
 const blank = (): AccountInput => ({ name: "", kind: "live", broker: "", platform: "mt5", login: "", currency: "USD", startingBalance: "", terminalPath: "", serverOffsetMin: null });
 
@@ -189,7 +186,7 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
   );
 }
 
-function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
+function AccountCard({ a, onEdit, onImport }: { a: Account; onEdit: () => void; onImport: () => void }) {
   const reload = useJournal((s) => s.reloadAccounts);
   const bump = useJournal((s) => s.bump);
   const zone = useZone();
@@ -252,6 +249,12 @@ function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
             {syncing ? t("journal.mt5.syncing") : t("journal.mt5.sync")}
           </button>
         )}
+        {!a.archived && (
+          <button type="button" className={btn} onClick={onImport}>
+            <FileUp className="size-3.5" aria-hidden />
+            {t("journal.import.button")}
+          </button>
+        )}
         <button type="button" className={btn} onClick={onEdit}>
           <Pencil className="size-3.5" aria-hidden />
           {t("journal.common.edit")}
@@ -278,6 +281,7 @@ function AccountCard({ a, onEdit }: { a: Account; onEdit: () => void }) {
 export default function AccountsPage() {
   const accounts = useJournal((s) => s.accounts);
   const [editing, setEditing] = useState<AccountInput | null>(null);
+  const [importing, setImporting] = useState<Account | null>(null);
   const toInput = (a: Account): AccountInput => ({ ...a, startingBalance: minorToInput(a.startingBalance, a.currency) });
 
   return (
@@ -302,12 +306,15 @@ export default function AccountsPage() {
       ) : (
         <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
           {accounts.map((a) => (
-            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} />
+            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} onImport={() => setImporting(a)} />
           ))}
         </ul>
       )}
       <Dialog open={!!editing} wide title={editing?.id ? t("journal.accounts.edit") : t("journal.accounts.add")} onClose={() => setEditing(null)}>
         {editing && <AccountForm initial={editing} onDone={() => setEditing(null)} />}
+      </Dialog>
+      <Dialog open={!!importing} wide title={t("journal.import.title").replace("{name}", importing?.name ?? "")} onClose={() => setImporting(null)}>
+        {importing && <ImportPanel account={importing} onDone={() => setImporting(null)} />}
       </Dialog>
     </div>
   );

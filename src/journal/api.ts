@@ -67,7 +67,15 @@ export interface Trade {
   result: Result;
   rMultiple: number | null;
   notes: string;
-  source: "manual" | "mt5";
+  source: "manual" | "mt5" | "mt4" | "csv";
+  /** 1-5 stars; null = not rated. */
+  rating: number | null;
+  setup: string;
+  grade: string;
+  playbookId: string | null;
+  /** Indexes of the playbook rules ticked for this trade. */
+  rulesChecked: number[];
+  tagIds: string[];
 }
 
 export interface TradeInput {
@@ -116,6 +124,116 @@ export interface SyncResult {
   tradesUpdated: number;
 }
 
+export type DateOrder = "auto" | "dmy" | "mdy";
+
+/** Column index per field (null = not in the file). */
+export interface CsvMapping {
+  ticket: number | null;
+  symbol: number | null;
+  side: number | null;
+  openTime: number | null;
+  closeTime: number | null;
+  entry: number | null;
+  exit: number | null;
+  volume: number | null;
+  stop: number | null;
+  target: number | null;
+  profit: number | null;
+  commission: number | null;
+  swap: number | null;
+  fees: number | null;
+  dateOrder: DateOrder;
+}
+
+export type ImportPreview =
+  | { kind: "mt4"; trades: number; first: string | null; last: string | null }
+  | { kind: "csv"; headers: string[]; sample: string[][]; rows: number; mapping: CsvMapping; saved: boolean };
+
+export interface ImportResult {
+  added: number;
+  skippedDuplicates: number;
+  problems: string[];
+}
+
+export interface TradeJournalInput {
+  id: string;
+  notes: string;
+  rating: number | null;
+  setup: string;
+  grade: string;
+  playbookId: string | null;
+  rulesChecked: number[];
+  tagIds: string[];
+}
+
+export interface Playbook {
+  id?: string;
+  name: string;
+  description: string;
+  rules: string[];
+  /** Best first, e.g. ["A+", "A", "B"]. */
+  grades: string[];
+  archived: boolean;
+}
+
+export type TagKind = "mistake" | "custom";
+
+export interface Tag {
+  id?: string;
+  name: string;
+  kind: TagKind;
+  /** "#rrggbb" */
+  color: string;
+}
+
+export interface SavedFilter<F = unknown> {
+  id?: string;
+  name: string;
+  filter: F;
+}
+
+export interface Day {
+  /** YYYY-MM-DD in the journal's time zone. */
+  date: string;
+  plan: string;
+  review: string;
+  /** 1 (bad) to 5 (great). */
+  mood: number | null;
+  notes: string;
+}
+
+export interface Template {
+  id?: string;
+  kind: "trade" | "day";
+  name: string;
+  body: string;
+  builtin?: boolean;
+}
+
+export type OwnerKind = "trade" | "day" | "playbook";
+export type MediaKind = "screenshot" | "voice";
+
+export interface Media {
+  id: string;
+  ownerKind: OwnerKind;
+  ownerId: string;
+  kind: MediaKind;
+  file: string;
+  createdAt: string;
+}
+
+export interface PropRules {
+  preset: string;
+  /** Decimal strings in the account currency. */
+  dailyLoss: string | null;
+  maxDrawdown: string | null;
+  drawdownMode: "fixed" | "trailing";
+  profitTarget: string | null;
+  minDays: number | null;
+  /** Best day may be at most this % of total profit. */
+  consistencyPct: number | null;
+}
+
 export const journalApi = {
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
@@ -129,5 +247,35 @@ export const journalApi = {
   deleteTrade: (id: string) => invoke<void>("journal_delete_trade", { id }),
   mt5Terminals: () => invoke<Mt5Terminal[]>("journal_mt5_terminals"),
   mt5Account: (path: string) => invoke<Mt5Account>("journal_mt5_account", { path }),
+  importPreview: (path: string) => invoke<ImportPreview>("journal_import_preview", { path }),
+  importFile: (accountId: string, path: string, mapping: CsvMapping | null, offsetMin: number | null) =>
+    invoke<ImportResult>("journal_import", { accountId, path, mapping, offsetMin }),
+  saveTradeJournal: (entry: TradeJournalInput) => invoke<Trade>("journal_save_trade_journal", { entry }),
+  day: (date: string) => invoke<Day>("journal_day", { date }),
+  saveDay: (day: Day) => invoke<Day>("journal_save_day", { day }),
+  daysWithNotes: (from: string, to: string) => invoke<string[]>("journal_days_with_notes", { from, to }),
+  templates: () => invoke<Template[]>("journal_templates"),
+  saveTemplate: (template: Template) => invoke<Template>("journal_save_template", { template }),
+  deleteTemplate: (id: string) => invoke<void>("journal_delete_template", { id }),
+  media: (ownerKind: OwnerKind, ownerId: string) => invoke<Media[]>("journal_media", { ownerKind, ownerId }),
+  addMedia: (ownerKind: OwnerKind, ownerId: string, kind: MediaKind, ext: string, bytes: Uint8Array) =>
+    invoke<Media>("journal_add_media", { ownerKind, ownerId, kind, ext, bytes: Array.from(bytes) }),
+  addMediaFile: (ownerKind: OwnerKind, ownerId: string, kind: MediaKind, path: string) =>
+    invoke<Media>("journal_add_media_file", { ownerKind, ownerId, kind, path }),
+  readMedia: (id: string) => invoke<ArrayBuffer>("journal_read_media", { id }),
+  deleteMedia: (id: string) => invoke<void>("journal_delete_media", { id }),
+  playbooks: () => invoke<Playbook[]>("journal_playbooks"),
+  savePlaybook: (playbook: Playbook) => invoke<Playbook>("journal_save_playbook", { playbook }),
+  deletePlaybook: (id: string) => invoke<void>("journal_delete_playbook", { id }),
+  tags: () => invoke<Tag[]>("journal_tags"),
+  saveTag: (tag: Tag) => invoke<Tag>("journal_save_tag", { tag }),
+  deleteTag: (id: string) => invoke<void>("journal_delete_tag", { id }),
+  filters: <F>() => invoke<SavedFilter<F>[]>("journal_filters"),
+  saveFilter: <F>(filter: SavedFilter<F>) => invoke<SavedFilter<F>>("journal_save_filter", { filter }),
+  deleteFilter: (id: string) => invoke<void>("journal_delete_filter", { id }),
+  propRules: (accountId: string) => invoke<PropRules | null>("journal_prop_rules", { accountId }),
+  savePropRules: (accountId: string, rules: PropRules) => invoke<PropRules>("journal_save_prop_rules", { accountId, rules }),
+  deletePropRules: (accountId: string) => invoke<void>("journal_delete_prop_rules", { accountId }),
+  saveCsv: (path: string, content: string) => invoke<void>("journal_save_csv", { path, content }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

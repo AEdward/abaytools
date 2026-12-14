@@ -62,6 +62,11 @@ function offsetMs(date: Date, zone?: string): number {
   return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - Math.floor(date.getTime() / 1000) * 1000;
 }
 
+/** The zone's current offset from UTC in minutes (e.g. 180 for UTC+3). */
+export function zoneOffsetMin(zone?: string, at = new Date()): number {
+  return Math.round(offsetMs(at, zone) / 60000);
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** UTC ISO -> "2026-12-10T13:30" for a datetime-local input, in `zone`. */
@@ -96,3 +101,9 @@ export function formatDuration(fromIso: string, toIso: string): string {
   if (h) return `${h}h ${m}m`;
   return `${m}m`;
 }
+
+/** UTC-12 to UTC+14 in half hours, for time offset pickers. */
+export const OFFSETS = Array.from({ length: 53 }, (_, i) => -720 + i * 30);
+
+/** 180 -> "UTC+3", -210 -> "UTC−3:30". */
+export const offsetLabel = (m: number) => `UTC${m < 0 ? "−" : "+"}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ":30" : ""}`;

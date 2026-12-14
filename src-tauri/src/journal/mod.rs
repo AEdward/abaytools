@@ -4,7 +4,11 @@
 
 pub mod calc;
 pub mod db;
+pub mod import;
 pub mod mt5;
+pub mod notes;
+pub mod playbook;
+pub mod reports;
 
 use crate::error::{AppError, AppResult};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -142,7 +146,7 @@ pub fn list_accounts(conn: &Connection) -> AppResult<Vec<Account>> {
     rows.collect::<Result<_, _>>().map_err(db_err)
 }
 
-fn get_account(conn: &Connection, id: &str) -> AppResult<Account> {
+pub(crate) fn get_account(conn: &Connection, id: &str) -> AppResult<Account> {
     conn.query_row(&format!("SELECT {ACCOUNT_COLS} FROM accounts WHERE id = ?1 AND deleted_at IS NULL"), [id], account_row)
         .optional()
         .map_err(db_err)?
@@ -252,8 +256,16 @@ pub struct Trade {
     pub result: String,
     pub r_multiple: Option<f64>,
     pub notes: String,
-    /// "manual" or "mt5".
+    /// "manual", "mt5", "mt4" or "csv".
     pub source: String,
+    /// 1-5 stars, set in the trade journal.
+    pub rating: Option<i64>,
+    pub setup: String,
+    pub grade: String,
+    pub playbook_id: Option<String>,
+    /// Indexes of the playbook rules ticked for this trade.
+    pub rules_checked: Vec<usize>,
+    pub tag_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -307,6 +319,12 @@ fn trade_row(r: &Row) -> rusqlite::Result<Trade> {
         r_multiple: r.get(17)?,
         notes: r.get(18)?,
         source: r.get(19)?,
+        rating: r.get(20)?,
+        setup: r.get(21)?,
+        grade: r.get(22)?,
+        playbook_id: r.get(23)?,
+        rules_checked: serde_json::from_str(&r.get::<_, String>(24)?).unwrap_or_default(),
+        tag_ids: Vec::new(),
     })
 }
 
@@ -322,20 +340,28 @@ pub struct TradeFilter {
 pub fn list_trades(conn: &Connection, f: &TradeFilter) -> AppResult<Vec<Trade>> {
     let mut st = conn
         .prepare(&format!(
-            "SELECT {TRADE_COLS}, source FROM trades WHERE deleted_at IS NULL
+            "SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked FROM trades WHERE deleted_at IS NULL
                AND (?1 IS NULL OR account_id = ?1) AND (?2 IS NULL OR open_time >= ?2) AND (?3 IS NULL OR open_time < ?3)
              ORDER BY open_time DESC"
         ))
         .map_err(db_err)?;
     let rows = st.query_map(params![f.account_id, f.from, f.to], trade_row).map_err(db_err)?;
-    rows.collect::<Result<_, _>>().map_err(db_err)
+    let mut trades: Vec<Trade> = rows.collect::<Result<_, _>>().map_err(db_err)?;
+    let mut tags = playbook::all_trade_tags(conn)?;
+    for t in &mut trades {
+        t.tag_ids = tags.remove(&t.id).unwrap_or_default();
+    }
+    Ok(trades)
 }
 
-fn get_trade(conn: &Connection, id: &str) -> AppResult<Trade> {
-    conn.query_row(&format!("SELECT {TRADE_COLS}, source FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
+pub(crate) fn get_trade(conn: &Connection, id: &str) -> AppResult<Trade> {
+    let mut t = conn
+        .query_row(&format!("SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
         .optional()
         .map_err(db_err)?
-        .ok_or_else(|| bad("Trade not found."))
+        .ok_or_else(|| bad("Trade not found."))?;
+    t.tag_ids = playbook::trade_tags(conn, id)?;
+    Ok(t)
 }
 
 fn utc(s: &str, what: &str) -> AppResult<String> {
@@ -397,6 +423,7 @@ pub fn save_trade(conn: &Connection, t: &TradeInput) -> AppResult<Trade> {
         return Err(bad("Notes are too long."));
     }
     let ts = now();
+    // Editing the numbers never touches notes: the trade journal saves those (notes::save_trade_journal).
     let id = t.id.clone().unwrap_or_else(new_id);
     if t.id.is_some() {
         get_trade(conn, &id)?;
@@ -407,7 +434,7 @@ pub fn save_trade(conn: &Connection, t: &TradeInput) -> AppResult<Trade> {
              VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?20)
              ON CONFLICT(id) DO UPDATE SET account_id=?2, symbol=?3, side=?4, open_time=?5, close_time=?6, entry=?7, exit=?8,
                volume=?9, stop=?10, target=?11, gross_pnl=?12, commission=?13, swap=?14, fees=?15, net_pnl=?16, result=?17,
-               r_multiple=?18, notes=?19, updated_at=?20"
+               r_multiple=?18, updated_at=?20"
         ),
         params![
             id, account.id, symbol, t.side, open, close, t.entry.trim(), exit, t.volume.trim(), stop, target,

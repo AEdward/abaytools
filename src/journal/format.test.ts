@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatMoney, inputToUtc, minorToInput, utcToInput } from "./format";
+import { zoneOffsetMin, formatDuration, formatMoney, inputToUtc, minorToInput, utcToInput } from "./format";
 
 describe("journal format", () => {
   it("formats money from minor units", () => {
@@ -21,6 +21,11 @@ describe("journal format", () => {
     expect(inputToUtc("2026-07-01T09:30", "America/New_York")).toBe("2026-07-01T13:30:00Z"); // summer time
     expect(inputToUtc("2026-12-01T09:30", "America/New_York")).toBe("2026-12-01T14:30:00Z");
     expect(utcToInput("2026-12-10T10:30:00Z", "UTC")).toBe("2026-12-10T10:30");
+  });
+
+  it("knows a zone's offset", () => {
+    expect(zoneOffsetMin("Africa/Addis_Ababa")).toBe(180);
+    expect(zoneOffsetMin("America/New_York", new Date("2026-07-01T12:00:00Z"))).toBe(-240);
   });
 
   it("formats durations", () => {

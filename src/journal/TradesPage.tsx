@@ -5,8 +5,9 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi, type Account, type Side, type Trade, type TradeInput } from "./api";
 import { formatDateTime, formatDuration, formatMoney, inputToUtc, minorToInput, utcToInput } from "./format";
-import { useJournal, useZone } from "./store";
+import { useFiltered, useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input, pnlClass } from "./ui";
+import { TradeDetail } from "./TradeDetail";
 
 /** Form state: times as datetime-local strings in the user's zone. */
 type Draft = Omit<TradeInput, "openTime" | "closeTime" | "exit" | "stop" | "target"> & {
@@ -129,9 +130,11 @@ function TradeForm({ initial, accounts, onDone }: { initial: Draft; accounts: Ac
       {num("commission", t("journal.trades.commission"), t("journal.trades.costHint"))}
       {num("swap", t("journal.trades.swap"), t("journal.trades.swapHint"))}
       {num("fees", t("journal.trades.fees"), t("journal.trades.costHint"))}
-      <Field label={t("journal.trades.notes")} className="col-span-2 sm:col-span-4">
-        <textarea className={cn(input, "min-h-24")} value={d.notes} onChange={(e) => up("notes", e.target.value)} />
-      </Field>
+      {!d.id && (
+        <Field label={t("journal.trades.notes")} className="col-span-2 sm:col-span-4">
+          <textarea className={cn(input, "min-h-24")} value={d.notes} onChange={(e) => up("notes", e.target.value)} />
+        </Field>
+      )}
       <div className="col-span-2 sm:col-span-4">
         <ErrorNote text={error} />
       </div>
@@ -168,9 +171,11 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
   const accountId = useJournal((s) => s.accountId);
   const version = useJournal((s) => s.version);
   const zone = useZone();
-  const [trades, setTrades] = useState<Trade[]>([]);
+  const [allTrades, setTrades] = useState<Trade[]>([]);
+  const trades = useFiltered(allTrades);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [detail, setDetail] = useState<Trade | null>(null);
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const open = accounts.filter((a) => !a.archived);
 
@@ -237,14 +242,15 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
                   <tr
                     key={tr.id}
                     tabIndex={0}
-                    onClick={() => acc && setDraft(draftFor(tr, acc, zone))}
-                    onKeyDown={(e) => e.key === "Enter" && acc && setDraft(draftFor(tr, acc, zone))}
+                    onClick={() => setDetail(tr)}
+                    onKeyDown={(e) => e.key === "Enter" && setDetail(tr)}
                     className="cursor-pointer border-t border-border hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                   >
                     <td className="whitespace-nowrap px-3 py-2">{formatDateTime(tr.openTime, zone)}</td>
                     <td className="px-3 py-2 font-medium">
                       {tr.symbol}
-                      {tr.source === "mt5" && <span className="ml-1.5 rounded bg-primary-tint px-1 py-px text-[10px] font-semibold text-primary">MT5</span>}
+                      {tr.source !== "manual" && <span className="ml-1.5 rounded bg-primary-tint px-1 py-px text-[10px] font-semibold uppercase text-primary">{tr.source}</span>}
+                      {tr.setup && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{tr.setup}</span>}
                     </td>
                     <td className={cn("px-3 py-2", tr.side === "buy" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")}>{t(`journal.trades.${tr.side}`)}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{tr.volume}</td>
@@ -263,6 +269,20 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
           </table>
         </div>
       )}
+      <Dialog open={!!detail && !draft} wide title={t("journal.trades.details")} onClose={() => setDetail(null)}>
+        {detail && byId.get(detail.accountId) && (
+          <TradeDetail
+            key={detail.id}
+            trade={detail}
+            account={byId.get(detail.accountId)!}
+            onEditNumbers={() => setDraft(draftFor(detail, byId.get(detail.accountId)!, zone))}
+            onSaved={(tr) => {
+              setDetail(tr);
+              setTrades((all) => all.map((x) => (x.id === tr.id ? tr : x)));
+            }}
+          />
+        )}
+      </Dialog>
       <Dialog open={!!draft} wide title={draft?.id ? t("journal.trades.edit") : t("journal.trades.add")} onClose={() => setDraft(null)}>
         {draft && (
           <TradeForm
@@ -270,7 +290,10 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
             accounts={draft.id ? accounts : open.length ? open : accounts}
             onDone={(changed) => {
               setDraft(null);
-              if (changed) load();
+              if (changed) {
+                setDetail(null);
+                load();
+              }
             }}
           />
         )}
