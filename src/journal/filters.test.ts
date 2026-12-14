@@ -10,7 +10,7 @@ const pb: Playbook = { id: "p1", name: "ICC", description: "", rules: ["a", "b",
 const base: Trade = {
   id: "1", accountId: "a", symbol: "XAUUSD", side: "buy", openTime: "2026-12-14T08:30:00Z", closeTime: "2026-12-14T10:00:00Z",
   entry: "1", exit: "2", volume: "0.5", stop: "0.5", target: null, grossPnl: 2500, commission: 0, swap: 0, fees: 0, netPnl: 2500,
-  result: "win", rMultiple: 2, notes: "ok", source: "mt5", rating: 4, setup: "ICC", grade: "A+", playbookId: "p1", rulesChecked: [0, 1, 2], tagIds: ["t1"],
+  result: "win", rMultiple: 2, notes: "ok", source: "mt5", rating: 4, setup: "ICC", grade: "A+", playbookId: "p1", rulesChecked: [0, 1, 2], tagIds: ["t1"], mae: null, mfe: null,
 };
 const loss: Trade = { ...base, id: "2", symbol: "EURUSD", side: "sell", openTime: "2026-12-12T14:00:00Z", closeTime: null, netPnl: -1000, result: "loss", rMultiple: -1, stop: null, notes: "", playbookId: null, rulesChecked: [], tagIds: [], grade: "", rating: null };
 const ctx = { zone: "UTC", accounts: [acc], playbooks: [pb] };

@@ -1317,7 +1317,8 @@
       "tabs": {
         "breakdown": "Breakdown",
         "compare": "Winners vs losers",
-        "score": "Abay Score"
+        "score": "Abay Score",
+        "excursion": "MAE / MFE"
       },
       "cols": {
         "total": "Total",
@@ -1426,6 +1427,47 @@
         "danger": "90% used",
         "done": "Reached"
       }
+    },
+    "chart": {
+      "title": "Chart",
+      "show": "Show chart",
+      "replay": "Replay",
+      "timeframe": "Timeframe",
+      "auto": "Auto",
+      "loading": "Loading candles from MT5…",
+      "none": "MT5 has no candles for this time.",
+      "pnl": "Open P&L",
+      "play": "Play",
+      "pause": "Pause",
+      "restart": "Back to the start",
+      "back": "One candle back",
+      "forward": "One candle forward",
+      "speed": "Speed",
+      "barsPerSec": "{n} candles/s",
+      "position": "Replay position",
+      "keys": "Keys: Space plays or pauses, ← and → step one candle."
+    },
+    "excursion": {
+      "mae": "MAE (most against)",
+      "mfe": "MFE (most in favour)",
+      "kept": "Kept of best move",
+      "status": "MAE/MFE known for {n} of {of} closed trades.",
+      "work": "Work out the other {n} from MT5",
+      "working": "Reading candles from MT5…",
+      "ran": "Worked out {n} trades.",
+      "failed": "{n} couldn't be read:",
+      "emptyTitle": "No MAE/MFE yet",
+      "emptyBody": "Open a trade's chart, or press the button above to read candles for all closed trades. MT5 must be linked and running.",
+      "avgMae": "Average MAE",
+      "avgMfe": "Average MFE",
+      "avgExit": "Average result",
+      "winnersKept": "Winners kept",
+      "winnersKeptHint": "of their best move, on average",
+      "tightStop": "Stop could be tighter",
+      "tightStopHint": "{n} of {of} winners never came within half the stop",
+      "losersUp": "Losers that were up 1R",
+      "losersUpHint": "{n} of {of} losers were 1R in profit first",
+      "mostLeft": "Winners that left the most on the table"
     }
   }
 }

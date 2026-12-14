@@ -24,7 +24,13 @@ fn helper_command() -> AppResult<Command> {
     {
         let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../helpers/mt5/abay_mt5.py");
         if script.is_file() {
-            let mut c = Command::new("python");
+            // Dev only: ABAY_PYTHON, else the workspace venv (has MetaTrader5), else PATH python.
+            let venv = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.venv/Scripts/python.exe");
+            let python = std::env::var_os("ABAY_PYTHON")
+                .map(PathBuf::from)
+                .or_else(|| venv.is_file().then_some(venv))
+                .unwrap_or_else(|| PathBuf::from("python"));
+            let mut c = Command::new(python);
             c.arg(script);
             return Ok(c);
         }
@@ -33,7 +39,7 @@ fn helper_command() -> AppResult<Command> {
 }
 
 /// Runs the helper with fixed arguments (never a shell string) and parses its JSON answer.
-fn run_helper<T: for<'de> Deserialize<'de>>(args: &[&str]) -> AppResult<T> {
+pub(crate) fn run_helper<T: for<'de> Deserialize<'de>>(args: &[&str]) -> AppResult<T> {
     let mut cmd = helper_command()?;
     cmd.args(args);
     #[cfg(windows)]
@@ -52,7 +58,7 @@ fn run_helper<T: for<'de> Deserialize<'de>>(args: &[&str]) -> AppResult<T> {
     serde_json::from_str(&text).map_err(|e| AppError::Other(format!("Unexpected answer from the MT5 link: {e}")))
 }
 
-fn check_terminal(path: &str) -> AppResult<()> {
+pub(crate) fn check_terminal(path: &str) -> AppResult<()> {
     if path.is_empty() || !path.to_ascii_lowercase().ends_with("terminal64.exe") || !std::path::Path::new(path).is_file() {
         return Err(bad("MT5 terminal not found. Pick it again in the account settings."));
     }
@@ -129,7 +135,7 @@ fn avg_price(fills: &[(f64, &str)]) -> Option<String> {
     Some(format!("{:.*}", d, sum / vol))
 }
 
-fn utc_from_server(server_msc: i64, offset_min: i64) -> String {
+pub(crate) fn utc_from_server(server_msc: i64, offset_min: i64) -> String {
     let ms = server_msc - offset_min * 60_000;
     chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms)
         .unwrap_or_default()

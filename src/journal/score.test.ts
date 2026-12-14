@@ -9,7 +9,7 @@ const tr = (day: number, net: number, extra: Partial<Trade> = {}): Trade => ({
   id: String(n++), accountId: "a", symbol: "XAUUSD", side: "buy", openTime: `2026-12-${String(day).padStart(2, "0")}T09:00:00Z`,
   closeTime: `2026-12-${String(day).padStart(2, "0")}T10:00:00Z`, entry: "1", exit: "1", volume: "1", stop: "1", target: null,
   grossPnl: net, commission: 0, swap: 0, fees: 0, netPnl: net, result: net > 0 ? "win" : net < 0 ? "loss" : "be", rMultiple: net > 0 ? 2 : -1,
-  notes: "", source: "manual", rating: null, setup: "", grade: "", playbookId: null, rulesChecked: [], tagIds: [], ...extra,
+  notes: "", source: "manual", rating: null, setup: "", grade: "", playbookId: null, rulesChecked: [], tagIds: [], mae: null, mfe: null, ...extra,
 });
 const acc: Account = { id: "a", name: "A", kind: "prop", broker: "", platform: "manual", login: "", currency: "USD", startingBalance: 1_000_000, archived: false, createdAt: "", terminalPath: "", serverOffsetMin: null, lastSyncAt: null };
 const ctx = { zone: "UTC", playbooks: [], tags: [], words: { weekdays: "Mon,Tue,Wed,Thu,Fri,Sat,Sun".split(","), buy: "Buy", sell: "Sell", none: "None", open: "Open", sessions: { asia: "Asia", london: "London", newyork: "New York" } } };

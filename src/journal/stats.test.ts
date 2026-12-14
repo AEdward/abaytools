@@ -6,7 +6,7 @@ let n = 0;
 const tr = (close: string, net: number): Trade => ({
   id: String(n++), accountId: "a", symbol: "X", side: "buy", openTime: close, closeTime: close, entry: "1", exit: "1", volume: "1",
   stop: null, target: null, grossPnl: net, commission: 0, swap: 0, fees: 0, netPnl: net,
-  result: net > 0 ? "win" : net < 0 ? "loss" : "be", rMultiple: null, notes: "", source: "manual", rating: null, setup: "", grade: "", playbookId: null, rulesChecked: [], tagIds: [],
+  result: net > 0 ? "win" : net < 0 ? "loss" : "be", rMultiple: null, notes: "", source: "manual", rating: null, setup: "", grade: "", playbookId: null, rulesChecked: [], tagIds: [], mae: null, mfe: null,
 });
 
 const trades = [

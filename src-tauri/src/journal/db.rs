@@ -174,6 +174,26 @@ const MIGRATIONS: &[&str] = &[
         rules TEXT NOT NULL,
         updated_at TEXT NOT NULL
     );",
+    // 6: candle cache and MAE/MFE (phase 7). Candle times are UTC seconds.
+    "CREATE TABLE candles (
+        symbol TEXT NOT NULL,
+        tf TEXT NOT NULL,
+        time INTEGER NOT NULL,
+        open REAL NOT NULL,
+        high REAL NOT NULL,
+        low REAL NOT NULL,
+        close REAL NOT NULL,
+        PRIMARY KEY (symbol, tf, time)
+    ) WITHOUT ROWID;
+    CREATE TABLE candle_fetches (
+        symbol TEXT NOT NULL,
+        tf TEXT NOT NULL,
+        from_s INTEGER NOT NULL,
+        to_s INTEGER NOT NULL
+    );
+    CREATE INDEX candle_fetches_key ON candle_fetches(symbol, tf);
+    ALTER TABLE trades ADD COLUMN mae REAL;
+    ALTER TABLE trades ADD COLUMN mfe REAL;",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

@@ -7,14 +7,15 @@ import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi } from "./api";
-import { formatMoney, minorToInput } from "./format";
+import { formatDateTime, formatMoney, minorToInput } from "./format";
 import { useJournal, useZone } from "./store";
 import { useViewTrades } from "./useViewTrades";
 import { DIMENSIONS, breakdown, toCsv, tradesCsv, winnersVsLosers, type Ctx, type Dimension, type SideSummary } from "./reports";
+import { excursionReport } from "./excursion";
 import { MIN_TRADES, abayScore, scoreTrend, tips } from "./score";
 import { Empty, ErrorNote, btn, focus, input, pnlClass } from "./ui";
 
-type Tab = "breakdown" | "compare" | "score";
+type Tab = "breakdown" | "compare" | "excursion" | "score";
 
 function useCtx(): Ctx {
   const zone = useZone();
@@ -165,6 +166,107 @@ function Compare({ currency }: { currency: string }) {
   );
 }
 
+function Excursions() {
+  const { trades } = useViewTrades();
+  const accountId = useJournal((s) => s.accountId);
+  const bump = useJournal((s) => s.bump);
+  const zone = useZone();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const rep = useMemo(() => excursionReport(trades), [trades]);
+  const closed = trades.filter((x) => x.closeTime).length;
+  const missing = closed - rep.measured;
+
+  const work = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      let total = 0;
+      // A batch is up to 100 trades; keep going while batches make progress.
+      for (;;) {
+        const r = await journalApi.computeExcursions(accountId);
+        total += r.done;
+        if (r.done === 0 || r.left === 0) {
+          setNote(t("journal.excursion.ran").replace("{n}", String(total)) + (r.failed ? ` ${t("journal.excursion.failed").replace("{n}", String(r.failed))} ${r.lastError ?? ""}` : ""));
+          break;
+        }
+      }
+    } catch (e) {
+      setNote(friendlyError(e));
+    } finally {
+      setBusy(false);
+      bump();
+    }
+  };
+
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+  const tile = (label: string, value: string, sub?: string) => (
+    <div className="flex flex-col gap-0.5 rounded-xl border border-border p-4">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xl font-semibold tabular-nums">{value}</span>
+      {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+    </div>
+  );
+  const r = (v: number | null) => (v == null ? "—" : `${v}R`);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-sm print:hidden">
+        <span>{t("journal.excursion.status").replace("{n}", String(rep.measured)).replace("{of}", String(closed))}</span>
+        {missing > 0 && (
+          <button type="button" className={btn} onClick={work} disabled={busy}>
+            {busy ? t("journal.excursion.working") : t("journal.excursion.work").replace("{n}", String(missing))}
+          </button>
+        )}
+      </div>
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      {rep.measured === 0 ? (
+        <Empty title={t("journal.excursion.emptyTitle")} body={t("journal.excursion.emptyBody")} />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {tile(t("journal.excursion.avgMae"), r(rep.avgMaeR))}
+            {tile(t("journal.excursion.avgMfe"), r(rep.avgMfeR))}
+            {tile(t("journal.excursion.avgExit"), r(rep.avgExitR))}
+            {tile(t("journal.excursion.winnersKept"), rep.winnersKeptPct == null ? "—" : `${rep.winnersKeptPct}%`, t("journal.excursion.winnersKeptHint"))}
+            {tile(t("journal.excursion.tightStop"), pct(rep.tightStopWinners, rep.winnersWithStop), t("journal.excursion.tightStopHint").replace("{n}", String(rep.tightStopWinners)).replace("{of}", String(rep.winnersWithStop)))}
+            {tile(t("journal.excursion.losersUp"), pct(rep.losersOnceUp1R, rep.losersWithStop), t("journal.excursion.losersUpHint").replace("{n}", String(rep.losersOnceUp1R)).replace("{of}", String(rep.losersWithStop)))}
+          </div>
+          {rep.mostLeft.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold">{t("journal.excursion.mostLeft")}</h2>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-3 py-2 text-left font-medium">{t("journal.trades.cols.opened")}</th>
+                      <th scope="col" className="px-3 py-2 text-left font-medium">{t("journal.trades.symbol")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{t("journal.excursion.mfe")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{t("journal.trades.cols.r")}</th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">{t("journal.excursion.kept")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rep.mostLeft.map(({ trade, keptPct, mfeR }) => (
+                      <tr key={trade.id} className="border-t border-border">
+                        <td className="px-3 py-2">{formatDateTime(trade.openTime, zone)}</td>
+                        <td className="px-3 py-2 font-medium">{trade.symbol}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{r(mfeR)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{r(trade.rMultiple)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{keptPct}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 const scoreTone = (v: number) => (v >= 70 ? "text-emerald-700 dark:text-emerald-400" : v >= 45 ? "text-amber-700 dark:text-amber-400" : "text-red-700 dark:text-red-400");
 const barTone = (v: number) => (v >= 70 ? "bg-emerald-500" : v >= 45 ? "bg-amber-500" : "bg-red-500");
 
@@ -245,7 +347,7 @@ export default function ReportsPage() {
         <h1 className="text-xl font-semibold">{t("journal.reports.title")}</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <div role="tablist" className="flex rounded-md border border-border p-0.5">
-            {(["breakdown", "compare", "score"] as Tab[]).map((k) => (
+            {(["breakdown", "compare", "excursion", "score"] as Tab[]).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded px-3 py-1 text-sm", tab === k ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
                 {t(`journal.reports.tabs.${k}`)}
               </button>
@@ -264,6 +366,7 @@ export default function ReportsPage() {
       <ErrorNote text={error} />
       {tab === "breakdown" && <Breakdown currency={currency} onError={setError} />}
       {tab === "compare" && <Compare currency={currency} />}
+      {tab === "excursion" && <Excursions />}
       {tab === "score" && <ScoreView />}
     </div>
   );

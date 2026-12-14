@@ -9,6 +9,8 @@ import { journalApi, type Account, type Trade } from "./api";
 import { formatDateTime, formatDuration, formatMoney } from "./format";
 import { useJournal, useZone } from "./store";
 import { ErrorNote, Field, btn, btnPrimary, focus, input, pnlClass } from "./ui";
+import { TradeChart } from "./TradeChart";
+import { tradeExcursion } from "./excursion";
 import { MediaPanel, StarRating, TemplatePicker, appendText, useTemplates } from "./notes";
 
 function Stat({ label, value, className }: { label: string; value: string; className?: string }) {
@@ -36,6 +38,8 @@ export function TradeDetail({ trade, account, onEditNumbers, onSaved }: { trade:
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const cur = account.currency;
+  const ex = tradeExcursion(trade);
+  const excursionText = (v: number, r: number | null) => `${+v.toFixed(5)}${r != null ? ` (${r}R)` : ""}`;
   const costs = Math.abs(trade.commission) + Math.abs(trade.fees) - trade.swap;
 
   const save = async (e: React.FormEvent) => {
@@ -73,8 +77,16 @@ export function TradeDetail({ trade, account, onEditNumbers, onSaved }: { trade:
           <Stat label={t("journal.trades.closeTime")} value={trade.closeTime ? formatDateTime(trade.closeTime, zone) : "—"} />
           <Stat label={`${t("journal.trades.entry")} → ${t("journal.trades.exit")}`} value={`${trade.entry} → ${trade.exit ?? "—"}`} />
           <Stat label={`${t("journal.trades.stop")} / ${t("journal.trades.target")}`} value={`${trade.stop ?? "—"} / ${trade.target ?? "—"}`} />
+          {trade.mae != null && trade.mfe != null && (
+            <>
+              <Stat label={t("journal.excursion.mae")} value={excursionText(trade.mae, ex.maeR)} className="text-red-700 dark:text-red-400" />
+              <Stat label={t("journal.excursion.mfe")} value={excursionText(trade.mfe, ex.mfeR)} className="text-emerald-700 dark:text-emerald-400" />
+              <Stat label={t("journal.excursion.kept")} value={ex.keptPct == null ? "—" : `${ex.keptPct}%`} />
+            </>
+          )}
         </div>
       </section>
+      <TradeChart trade={trade} account={account} onTrade={onSaved} />
 
       <form onSubmit={save} onChange={touch} className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">{t("journal.journalTab.title")}</h3>

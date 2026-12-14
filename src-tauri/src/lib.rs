@@ -175,6 +175,8 @@ pub fn run() {
             journal::reports::journal_save_prop_rules,
             journal::reports::journal_delete_prop_rules,
             journal::reports::journal_save_csv,
+            journal::candles::journal_trade_chart,
+            journal::candles::journal_compute_excursions,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

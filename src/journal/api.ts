@@ -76,6 +76,9 @@ export interface Trade {
   /** Indexes of the playbook rules ticked for this trade. */
   rulesChecked: number[];
   tagIds: string[];
+  /** Furthest move against / for the trade while open, in price units; null = not worked out yet. */
+  mae: number | null;
+  mfe: number | null;
 }
 
 export interface TradeInput {
@@ -234,6 +237,33 @@ export interface PropRules {
   consistencyPct: number | null;
 }
 
+export type Timeframe = "M1" | "M5" | "M15" | "M30" | "H1" | "H4" | "D1";
+export const TIMEFRAMES: Timeframe[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
+
+export interface Candle {
+  /** Bar open time, UTC seconds. */
+  t: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+}
+
+export interface Chart {
+  tf: Timeframe;
+  candles: Candle[];
+  digits: number | null;
+  /** The trade, with MAE/MFE filled if this chart worked them out. */
+  trade: Trade;
+}
+
+export interface ExcursionResult {
+  done: number;
+  failed: number;
+  left: number;
+  lastError: string | null;
+}
+
 export const journalApi = {
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
@@ -277,5 +307,7 @@ export const journalApi = {
   savePropRules: (accountId: string, rules: PropRules) => invoke<PropRules>("journal_save_prop_rules", { accountId, rules }),
   deletePropRules: (accountId: string) => invoke<void>("journal_delete_prop_rules", { accountId }),
   saveCsv: (path: string, content: string) => invoke<void>("journal_save_csv", { path, content }),
+  tradeChart: (tradeId: string, tf: Timeframe | null) => invoke<Chart>("journal_trade_chart", { tradeId, tf }),
+  computeExcursions: (accountId: string | null) => invoke<ExcursionResult>("journal_compute_excursions", { accountId }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

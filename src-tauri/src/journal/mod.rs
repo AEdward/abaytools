@@ -3,6 +3,7 @@
 //! tested; the `#[tauri::command]`s at the bottom only open the database and call them.
 
 pub mod calc;
+pub mod candles;
 pub mod db;
 pub mod import;
 pub mod mt5;
@@ -266,6 +267,9 @@ pub struct Trade {
     /// Indexes of the playbook rules ticked for this trade.
     pub rules_checked: Vec<usize>,
     pub tag_ids: Vec<String>,
+    /// Furthest the price went against / for the trade while open, in price units (phase 7).
+    pub mae: Option<f64>,
+    pub mfe: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -325,6 +329,8 @@ fn trade_row(r: &Row) -> rusqlite::Result<Trade> {
         playbook_id: r.get(23)?,
         rules_checked: serde_json::from_str(&r.get::<_, String>(24)?).unwrap_or_default(),
         tag_ids: Vec::new(),
+        mae: r.get(25)?,
+        mfe: r.get(26)?,
     })
 }
 
@@ -340,7 +346,7 @@ pub struct TradeFilter {
 pub fn list_trades(conn: &Connection, f: &TradeFilter) -> AppResult<Vec<Trade>> {
     let mut st = conn
         .prepare(&format!(
-            "SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked FROM trades WHERE deleted_at IS NULL
+            "SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked, mae, mfe FROM trades WHERE deleted_at IS NULL
                AND (?1 IS NULL OR account_id = ?1) AND (?2 IS NULL OR open_time >= ?2) AND (?3 IS NULL OR open_time < ?3)
              ORDER BY open_time DESC"
         ))
@@ -356,7 +362,7 @@ pub fn list_trades(conn: &Connection, f: &TradeFilter) -> AppResult<Vec<Trade>> 
 
 pub(crate) fn get_trade(conn: &Connection, id: &str) -> AppResult<Trade> {
     let mut t = conn
-        .query_row(&format!("SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
+        .query_row(&format!("SELECT {TRADE_COLS}, source, rating, setup, grade, playbook_id, rules_checked, mae, mfe FROM trades WHERE id = ?1 AND deleted_at IS NULL"), [id], trade_row)
         .optional()
         .map_err(db_err)?
         .ok_or_else(|| bad("Trade not found."))?;

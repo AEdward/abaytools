@@ -8,6 +8,7 @@ Usage (one JSON object on stdout, exit code 0 even on errors so the app can show
   abay_mt5 terminals
   abay_mt5 account --path "C:\\Program Files\\MetaTrader 5\\terminal64.exe"
   abay_mt5 deals   --path ... --from 1700000000 [--to 1800000000]
+  abay_mt5 candles --path ... --symbol XAUUSD --tf M1 --from 1700000000 --to 1700086400
 
 Times are returned as the terminal gives them (trade server time, seconds) plus
 `serverOffsetMin`, the detected server-minus-UTC offset, so the app can store UTC.
@@ -168,6 +169,41 @@ def cmd_deals(mt5, args):
     out(res)
 
 
+def resolve_symbol(mt5, wanted):
+    """The exact name, or the broker's version of it ("XAUUSD" -> "XAUUSDz" / "XAUUSD.r")."""
+    if mt5.symbol_info(wanted) is not None:
+        return wanted
+    w = wanted.upper().replace("/", "")
+    names = [s.name for s in (mt5.symbols_get() or [])]
+    close = [n for n in names if n.upper().startswith(w) and len(n) - len(w) <= 3]
+    return min(close, key=len) if close else None
+
+
+TIMEFRAMES = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"]
+
+
+def cmd_candles(mt5, args):
+    """Bars between two server-time seconds: [time, open, high, low, close] rows."""
+    if args.tf not in TIMEFRAMES:
+        fail("Unknown timeframe.")
+    connect(mt5, args.path)
+    name = resolve_symbol(mt5, args.symbol)
+    if name is None:
+        mt5.shutdown()
+        fail(f"This MT5 has no symbol like {args.symbol}.")
+    info = mt5.symbol_info(name)
+    mt5.symbol_select(name, True)
+    tf = getattr(mt5, f"TIMEFRAME_{args.tf}")
+    rates = mt5.copy_rates_range(name, tf, int(args.from_), int(args.to))
+    if rates is None:
+        code, msg = mt5.last_error()
+        mt5.shutdown()
+        fail(f"MT5 could not read the candles ({code}: {msg}).")
+    rows = [[int(r["time"]), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"])] for r in rates]
+    mt5.shutdown()
+    out({"ok": True, "symbol": name, "digits": info.digits, "candles": rows})
+
+
 def main():
     p = argparse.ArgumentParser(prog="abay_mt5")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -178,6 +214,12 @@ def main():
     d.add_argument("--path", required=True)
     d.add_argument("--from", dest="from_", required=True)
     d.add_argument("--to")
+    c = sub.add_parser("candles")
+    c.add_argument("--path", required=True)
+    c.add_argument("--symbol", required=True)
+    c.add_argument("--tf", required=True)
+    c.add_argument("--from", dest="from_", required=True)
+    c.add_argument("--to", required=True)
     args = p.parse_args()
     if args.cmd == "terminals":
         out({"ok": True, "terminals": find_terminals()})
@@ -187,7 +229,7 @@ def main():
     except ImportError:
         fail("The MT5 link is missing a part. Reinstall Abay Trading Journal.")
     try:
-        {"account": cmd_account, "deals": cmd_deals}[args.cmd](mt5, args)
+        {"account": cmd_account, "deals": cmd_deals, "candles": cmd_candles}[args.cmd](mt5, args)
     except Exception as e:  # report, never crash silently
         fail(f"MT5 error: {e}")
 
