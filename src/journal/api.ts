@@ -311,5 +311,9 @@ export const journalApi = {
   computeExcursions: (accountId: string | null) => invoke<ExcursionResult>("journal_compute_excursions", { accountId }),
   candles: (accountId: string, symbol: string, tf: Timeframe, from: number, to: number) =>
     invoke<{ candles: Candle[]; digits: number | null }>("journal_candles", { accountId, symbol, tf, from, to }),
+  backup: (folder: string) => invoke<string>("journal_backup", { folder }),
+  autoBackup: () => invoke<boolean>("journal_auto_backup"),
+  backupsDir: () => invoke<string>("journal_backups_dir"),
+  restore: (path: string) => invoke<void>("journal_restore", { path }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

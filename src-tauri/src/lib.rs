@@ -178,6 +178,10 @@ pub fn run() {
             journal::candles::journal_trade_chart,
             journal::candles::journal_compute_excursions,
             journal::candles::journal_candles,
+            journal::backup::journal_backup,
+            journal::backup::journal_auto_backup,
+            journal::backup::journal_backups_dir,
+            journal::backup::journal_restore,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

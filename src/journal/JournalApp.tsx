@@ -10,6 +10,7 @@ import { UpdateBanner } from "@/settings/UpdateBanner";
 import { CrashReporter } from "@/settings/CrashReporter";
 import { AppIcon } from "@/components/AppIcon";
 import { autoSync, useJournal } from "./store";
+import { journalApi } from "./api";
 import { ErrorNote, focus } from "./ui";
 import TradesPage from "./TradesPage";
 import AccountsPage from "./AccountsPage";
@@ -72,7 +73,11 @@ function Shell() {
       await autoSync();
       busy = false;
     };
-    load().then(tick);
+    load().then(() => {
+      // Daily safety copy in Documents/Abay Trading Journal/backups (newest 7 kept).
+      journalApi.autoBackup().catch(() => {});
+      return tick();
+    });
     const id = window.setInterval(tick, 30_000);
     return () => window.clearInterval(id);
   }, [load]);

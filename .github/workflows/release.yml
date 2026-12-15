@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot]
+        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot, journal]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,6 +77,18 @@ jobs:
           key: ${{ matrix.flavor }}
       - run: npm ci
       - run: npm run fetch-binaries -- --triple x86_64-pc-windows-msvc
+
+      # The journal's MT5 link: the Python helper packed into one exe (MetaTrader5 is Windows-only).
+      # A console build: stdout carries the JSON answer; the app starts it with CREATE_NO_WINDOW.
+      - if: matrix.flavor == 'journal'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - if: matrix.flavor == 'journal'
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r helpers/mt5/requirements.txt pyinstaller
+          python -m PyInstaller --onefile --name abay-mt5 --distpath src-tauri/binaries/mt5 --workpath build/pyinstaller --specpath build/pyinstaller helpers/mt5/abay_mt5.py
 
       - name: Build
         shell: bash

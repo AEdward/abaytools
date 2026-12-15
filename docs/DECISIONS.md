@@ -410,3 +410,9 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - The trade chart with entry/exit (F-2.1) and the running P&L line (F-2.5) move to phase 7, where candles are loaded for MAE/MFE and replay. The news marker (F-2.6) waits for an economic-calendar source.
 - Editing a trade's numbers no longer overwrites its notes; notes, rating, setup and grade are saved by the trade journal.
 - Daily pages are keyed by the date in the journal's chosen time zone, so changing the zone later keeps notes on the date they were written for.
+
+## 2026-12-15: Trading Journal phase 9
+- Free version: 1 trading account (live/demo/prop); backtest accounts are free and unlimited. Checked in Rust when an account is saved; the licence unlocks it with product "*" or "journal" (the journal isn't a ToolId).
+- Backup = one .zip with `journal.db` (made with `VACUUM INTO`) and `media/`. Daily automatic backup in `backups\` on app start, newest 7 kept. Restore checks the zip (only `journal.db` and `media/...`, no `..`), refuses a newer database version, backs up the current data first ("Before restore …"), then swaps the files with the database closed.
+- `abay-mt5.exe` is built on the release runner with PyInstaller (one file, console build started with CREATE_NO_WINDOW) from `helpers/mt5/requirements.txt`; build-flavor adds it next to the app's exe for release builds only. Dev runs keep using the Python script.
+- Backtest trades: profit = risk x R, size saved as 1, a bar touching both stop and target counts as the stop.

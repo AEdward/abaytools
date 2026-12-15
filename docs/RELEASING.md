@@ -31,6 +31,12 @@ The matching public key is in `src-tauri/tauri.conf.json` → `plugins.updater.p
    `<slug>/latest.json`) to Cloudflare R2, deletes the previous version, and refuses to upload if
    the bucket would pass 9 GB. Installed apps see the update on their next start.
 
+## Abay Trading Journal (MT5 link)
+The `journal` build packs `helpers/mt5/abay_mt5.py` into `abay-mt5.exe` with PyInstaller on the
+runner (versions in `helpers/mt5/requirements.txt`) and ships it next to the app's exe. A local
+`npm run build:flavor -- journal` needs `src-tauri/binaries/mt5/abay-mt5.exe` built first.
+Unsigned PyInstaller exes are sometimes flagged by antivirus; Windows signing (below) helps.
+
 ## Cloudflare R2 (downloads.abaytools.com), one-time setup
 1. Cloudflare dashboard -> R2 -> create bucket **`abay-downloads`** (R2 asks for a card even on the
    free plan; the size guard keeps us under the free 10 GB).

@@ -1,0 +1,3 @@
+# MT5 link helper (packed into abay-mt5.exe by the release workflow). Same versions as the dev venv.
+MetaTrader5==5.0.6231
+numpy==2.5.3

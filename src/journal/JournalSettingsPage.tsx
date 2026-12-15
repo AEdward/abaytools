@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { open as pick } from "@tauri-apps/plugin-dialog";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { useSettings } from "@/store/settings";
@@ -94,6 +95,88 @@ function SettingsForm({ saved, onOpenLicense }: { saved: JournalSettings; onOpen
           {t("journal.settings.license")}
         </button>
       </section>
+
+      <BackupSection />
     </div>
+  );
+}
+
+function BackupSection() {
+  const load = useJournal((s) => s.load);
+  const bump = useJournal((s) => s.bump);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [restoreFrom, setRestoreFrom] = useState<string | null>(null);
+
+  const run = async (job: () => Promise<string>) => {
+    setBusy(true);
+    setError(null);
+    setMsg(null);
+    try {
+      setMsg(await job());
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const backupNow = async () => {
+    const folder = await pick({ directory: true, multiple: false, title: t("journal.backup.pickFolder") });
+    if (typeof folder !== "string") return;
+    await run(async () => t("journal.backup.done").replace("{file}", await journalApi.backup(folder)));
+  };
+
+  const chooseRestore = async () => {
+    const defaultPath = await journalApi.backupsDir().catch(() => undefined);
+    const file = await pick({ multiple: false, directory: false, defaultPath, filters: [{ name: t("journal.backup.filter"), extensions: ["zip"] }] });
+    if (typeof file === "string") setRestoreFrom(file);
+  };
+
+  const restore = async (path: string) => {
+    setRestoreFrom(null);
+    await run(async () => {
+      await journalApi.restore(path);
+      await load();
+      bump();
+      return t("journal.backup.restored");
+    });
+  };
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+      <h2 className="font-medium">{t("journal.backup.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("journal.backup.intro")}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnPrimary} disabled={busy} onClick={backupNow}>
+          {t("journal.backup.now")}
+        </button>
+        <button type="button" className={btn} disabled={busy} onClick={chooseRestore}>
+          {t("journal.backup.restore")}
+        </button>
+      </div>
+      {restoreFrom && (
+        <div role="alertdialog" className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <p>{t("journal.backup.confirm")}</p>
+          <code className="break-all text-xs">{restoreFrom}</code>
+          <div className="flex gap-2">
+            <button type="button" className={btnPrimary} onClick={() => restore(restoreFrom)}>
+              {t("journal.backup.confirmYes")}
+            </button>
+            <button type="button" className={btn} onClick={() => setRestoreFrom(null)}>
+              {t("journal.common.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+      {busy && <p className="text-sm text-muted-foreground">{t("journal.backup.working")}</p>}
+      <ErrorNote text={error} />
+      {msg && (
+        <p role="status" className="break-all text-sm text-emerald-700 dark:text-emerald-400">
+          {msg}
+        </p>
+      )}
+    </section>
   );
 }

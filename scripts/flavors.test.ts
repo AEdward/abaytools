@@ -67,4 +67,8 @@ describe("update feeds", () => {
     expect(Object.keys(mergeFeeds(win, lin).platforms).sort()).toEqual(["linux-x86_64", "windows-x86_64"]);
     expect(() => mergeFeeds(win, { ...lin, version: "0.1.0" })).toThrow();
   });
+  it("adds the journal's MT5 helper only to release builds", () => {
+    expect(flavorConfig("journal", base).bundle.resources["binaries/mt5/abay-mt5.exe"]).toBeUndefined();
+    expect(flavorConfig("journal", base, { helpers: true }).bundle.resources["binaries/mt5/abay-mt5.exe"]).toBe("abay-mt5.exe");
+  });
 });

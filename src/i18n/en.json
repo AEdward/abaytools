@@ -1506,6 +1506,19 @@
         "targetSide": "The target must be above the price for a buy and below it for a sell.",
         "risk": "Enter a risk % above 0."
       }
+    },
+    "backup": {
+      "title": "Backup",
+      "intro": "A backup is one .zip with all your trades, notes and screenshots. Save it to any folder; a OneDrive or Google Drive folder keeps a copy online. The app also makes an automatic backup once a day and keeps the newest 7.",
+      "now": "Back up now",
+      "restore": "Restore from backup…",
+      "pickFolder": "Pick a folder for the backup",
+      "filter": "Abay Trading Journal backup",
+      "done": "Saved: {file}",
+      "restored": "Restored. Your previous data was backed up to the backups folder first.",
+      "confirm": "Restore replaces everything in the journal with this backup. Your current data is backed up first, so you can go back.",
+      "confirmYes": "Yes, restore",
+      "working": "Working…"
     }
   }
 }

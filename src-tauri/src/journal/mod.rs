@@ -2,6 +2,7 @@
 //! `Documents\Abay Trading Journal\`. Store functions take a `&Connection` so they can be
 //! tested; the `#[tauri::command]`s at the bottom only open the database and call them.
 
+pub mod backup;
 pub mod calc;
 pub mod candles;
 pub mod db;
@@ -496,6 +497,32 @@ impl Journal {
         }
         f(guard.as_ref().unwrap())
     }
+
+    /// Closes the database, runs `swap` (e.g. a restore replacing the files), and lets the next
+    /// call reopen it.
+    fn replace(&self, swap: impl FnOnce() -> AppResult<()>) -> AppResult<()> {
+        let mut guard = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = None;
+        swap()
+    }
+}
+
+/// The free version allows one trading account; backtest accounts don't count.
+pub(crate) fn check_account_limit(conn: &Connection, a: &AccountInput, unlocked: bool) -> AppResult<()> {
+    if unlocked || a.kind == "backtest" {
+        return Ok(());
+    }
+    let others: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM accounts WHERE deleted_at IS NULL AND kind <> 'backtest' AND id <> ?1",
+            [a.id.as_deref().unwrap_or("")],
+            |r| r.get(0),
+        )
+        .map_err(db_err)?;
+    if others >= 1 {
+        return Err(bad("The free version has 1 trading account (backtest accounts are free). Get Abay Pro for unlimited accounts."));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -515,8 +542,12 @@ pub fn journal_accounts(j: State<'_, Journal>) -> AppResult<Vec<Account>> {
     j.with(list_accounts)
 }
 #[tauri::command]
-pub fn journal_save_account(j: State<'_, Journal>, account: AccountInput) -> AppResult<Account> {
-    j.with(|c| save_account(c, &account))
+pub fn journal_save_account(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, account: AccountInput) -> AppResult<Account> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        check_account_limit(c, &account, unlocked)?;
+        save_account(c, &account)
+    })
 }
 #[tauri::command]
 pub fn journal_archive_account(j: State<'_, Journal>, id: String, archived: bool) -> AppResult<()> {
@@ -559,6 +590,18 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn free_version_allows_one_trading_account() {
+        let conn = db::memory();
+        let first = account(&conn, "USD");
+        let new = |kind: &str| AccountInput { name: "x".into(), kind: kind.into(), platform: "manual".into(), currency: "USD".into(), ..Default::default() };
+        assert!(check_account_limit(&conn, &new("demo"), false).is_err());
+        assert!(check_account_limit(&conn, &new("demo"), true).is_ok());
+        assert!(check_account_limit(&conn, &new("backtest"), false).is_ok());
+        let edit = AccountInput { id: Some(first.id), ..new("live") };
+        assert!(check_account_limit(&conn, &edit, false).is_ok());
     }
 
     fn trade(account_id: &str) -> TradeInput {

@@ -5,7 +5,7 @@
 use rusqlite::Connection;
 use std::path::Path;
 
-const MIGRATIONS: &[&str] = &[
+pub(crate) const MIGRATIONS: &[&str] = &[
     // 1: accounts, trades, settings (phase 1)
     "CREATE TABLE accounts (
         id TEXT PRIMARY KEY,

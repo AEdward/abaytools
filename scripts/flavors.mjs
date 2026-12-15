@@ -16,19 +16,22 @@ export const FLAVORS = {
   compress: { name: "Abay Video Compressor", slug: "video-compressor", engines: ["ffmpeg", "ffprobe"] },
   recorder: { name: "Abay Screen Recorder", slug: "screen-recorder", engines: ["ffmpeg", "ffprobe"] },
   screenshot: { name: "Abay Screenshot", slug: "screenshot", engines: ["ffmpeg", "tesseract"] }, // GIFs, screenshot → text
-  journal: { name: "Abay Trading Journal", slug: "trading-journal", engines: [] }, // not in the All-in-One bundle
+  journal: { name: "Abay Trading Journal", slug: "trading-journal", engines: [], helpers: { "binaries/mt5/abay-mt5.exe": "abay-mt5.exe" } }, // not in the All-in-One bundle
 };
 
 /**
  * The `--config` overlay for one flavor. Tauri merges it into tauri.conf.json as a JSON merge
  * patch (RFC 7396): arrays are replaced, and `null` removes a key, which is how unused engine
- * folders are dropped from `resources`.
+ * folders are dropped from `resources`. `helpers: true` adds the flavor's helper programs.
  */
-export function flavorConfig(flavor, base) {
+export function flavorConfig(flavor, base, { helpers = false } = {}) {
   const f = FLAVORS[flavor];
   if (!f) throw new Error(`Unknown flavor "${flavor}". Use one of: ${Object.keys(FLAVORS).join(", ")}`);
   const resources = {};
   for (const dir of FOLDERS) resources[`binaries/${dir}/`] = f.engines.includes(dir) ? `${dir}/` : null;
+  // Helper programs (e.g. the journal's MT5 link) land next to the app's exe. Release builds only:
+  // dev runs use the Python script instead.
+  if (helpers) Object.assign(resources, f.helpers ?? {});
   return {
     productName: f.name,
     mainBinaryName: `abay-${f.slug}`,

@@ -366,6 +366,13 @@ impl LicenseManager {
         self.current().is_some_and(|d| unlocks(&d, tool) && d.expires_at.is_none_or(|e| now < e) && validation(&d, now) != Validation::Overdue)
     }
 
+    /// The Trading Journal is its own product (not a ToolId): "*" or "journal" unlocks it.
+    pub fn journal_unlocked(&self, now: DateTime<Utc>) -> bool {
+        let now = self.clock(now);
+        self.current()
+            .is_some_and(|d| d.products.iter().any(|p| p == "*" || p == "journal") && d.expires_at.is_none_or(|e| now < e) && validation(&d, now) != Validation::Overdue)
+    }
+
     pub fn limits_for(&self, tool: ToolId, now: DateTime<Utc>) -> Limits {
         match self.current.read().unwrap().as_ref() {
             Some(d) if self.is_unlocked(tool, now) => Limits::for_tier(d.tier()),
