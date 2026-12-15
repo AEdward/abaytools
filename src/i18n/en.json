@@ -921,7 +921,8 @@
       "calendar": "Calendar",
       "playbooks": "Playbooks",
       "reports": "Reports",
-      "prop": "Prop rules"
+      "prop": "Prop rules",
+      "backtest": "Backtesting"
     },
     "common": {
       "save": "Save",
@@ -1468,6 +1469,43 @@
       "losersUp": "Losers that were up 1R",
       "losersUpHint": "{n} of {of} losers were 1R in profit first",
       "mostLeft": "Winners that left the most on the table"
+    },
+    "backtest": {
+      "title": "Backtesting",
+      "intro": "Pick a start time. Candles after it stay hidden; step or play forward and trade as if it were live. Trades are saved to the backtest account with no spread or commission.",
+      "noAccountTitle": "No backtest account yet",
+      "noAccountBody": "Add an account with the type \"Backtest\" in Accounts, then come back here.",
+      "account": "Backtest account",
+      "symbol": "Symbol",
+      "symbolHint": "As in MT5, e.g. XAUUSD or EURUSD.",
+      "start": "Start time",
+      "fillAll": "Fill in the symbol and the start time.",
+      "past": "The start time must be in the past.",
+      "begin": "Start backtest",
+      "nextBar": "Next bar",
+      "end": "End session",
+      "newTrade": "New trade",
+      "price": "Price",
+      "balance": "Balance",
+      "stop": "Stop loss",
+      "target": "Take profit",
+      "riskPct": "Risk %",
+      "buy": "Buy",
+      "sell": "Sell",
+      "closeNow": "Close now",
+      "results": "This session",
+      "total": "Total",
+      "won": "Won",
+      "lost": "Lost",
+      "profit": "Profit",
+      "saved": "Each closed trade is saved to the backtest account, so the dashboard and reports include it when that account is picked.",
+      "note": "Backtest",
+      "errors": {
+        "stopNeeded": "Enter a stop loss.",
+        "stopSide": "The stop must be below the price for a buy and above it for a sell.",
+        "targetSide": "The target must be above the price for a buy and below it for a sell.",
+        "risk": "Enter a risk % above 0."
+      }
     }
   }
 }

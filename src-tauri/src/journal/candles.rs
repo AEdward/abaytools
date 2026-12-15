@@ -170,17 +170,24 @@ fn plan(conn: &Connection, trade_id: &str) -> AppResult<Plan> {
 
 /// Candles from the cache, or MT5 then cached.
 fn candles_for(j: &Journal, p: &Plan, tf: &str, from: i64, to: i64) -> AppResult<(Option<u32>, Vec<Candle>)> {
+    load(j, &p.path, p.offset, &p.trade.symbol, tf, from, to)
+}
+
+fn load(j: &Journal, path: &str, offset: i64, symbol: &str, tf: &str, from: i64, to: i64) -> AppResult<(Option<u32>, Vec<Candle>)> {
     let tf_s = tf_secs(tf)?;
-    if (to - from) / tf_s > MAX_BARS {
+    if to <= from || (to - from) / tf_s > MAX_BARS {
         return Err(bad("That's too many candles. Pick a bigger timeframe."));
     }
-    let symbol = p.trade.symbol.clone();
+    let symbol = symbol.trim().to_string();
+    if symbol.is_empty() {
+        return Err(bad("Pick a symbol."));
+    }
     if let Some(c) = j.with(|c| cached(c, &symbol, tf, from, to))? {
         if !c.is_empty() {
             return Ok((None, c));
         }
     }
-    let (digits, candles) = fetch(&p.path, p.offset, &symbol, tf, from, to)?;
+    let (digits, candles) = fetch(path, offset, &symbol, tf, from, to)?;
     let now = chrono::Utc::now().timestamp();
     j.with(|c| store(c, &symbol, tf, from, to, &candles, now))?;
     Ok((Some(digits), candles))
@@ -281,6 +288,32 @@ pub async fn journal_compute_excursions(app: tauri::AppHandle, account_id: Optio
     tauri::async_runtime::spawn_blocking(move || compute_missing(&app.state::<Journal>(), account_id, 100))
         .await
         .map_err(|e| AppError::Other(e.to_string()))?
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Candles {
+    pub candles: Vec<Candle>,
+    pub digits: Option<u32>,
+}
+
+/// Candles for any symbol and range (backtesting). `from`/`to` are UTC seconds; MT5 comes
+/// from the account if linked, else any linked account.
+#[tauri::command]
+pub async fn journal_candles(app: tauri::AppHandle, account_id: String, symbol: String, tf: String, from: i64, to: i64) -> AppResult<Candles> {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let j = app.state::<Journal>();
+        let (path, offset) = j.with(|c| {
+            let account = get_account(c, &account_id)?;
+            source(c, &account)
+        })?;
+        let now = chrono::Utc::now().timestamp();
+        let (digits, candles) = load(&j, &path, offset, &symbol, &tf, from, to.min(now))?;
+        Ok(Candles { candles, digits })
+    })
+    .await
+    .map_err(|e| AppError::Other(e.to_string()))?
 }
 
 #[cfg(test)]

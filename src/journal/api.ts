@@ -309,5 +309,7 @@ export const journalApi = {
   saveCsv: (path: string, content: string) => invoke<void>("journal_save_csv", { path, content }),
   tradeChart: (tradeId: string, tf: Timeframe | null) => invoke<Chart>("journal_trade_chart", { tradeId, tf }),
   computeExcursions: (accountId: string | null) => invoke<ExcursionResult>("journal_compute_excursions", { accountId }),
+  candles: (accountId: string, symbol: string, tf: Timeframe, from: number, to: number) =>
+    invoke<{ candles: Candle[]; digits: number | null }>("journal_candles", { accountId, symbol, tf, from, to }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };
