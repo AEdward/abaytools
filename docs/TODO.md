@@ -421,6 +421,16 @@ App = desktop app (offline, files, Pro features). Web = runs in the browser on a
 6. **Abay Background Remover**: own small app reusing the Image Converter's AI (bulk folders, new background, transparent PNG).
 7. **Abay eBook Converter** (later): EPUB and PDF first; MOBI/AZW3 only after the Calibre (GPL) licence question is settled.
 
+## Abay Trading Journal: next build (owner, 2026-12-15; build 2026-12-16)
+- [ ] 1. Backup to the cloud with one button: connect Google Drive (and another, e.g. OneDrive/Dropbox) and upload the backup .zip directly (OAuth sign-in; needs an app registration with Google; keep "any folder" too).
+- [ ] 2. News markers at the bottom of the chart (a strip under the candles / time axis), not on the candles.
+- [ ] 3. Symbol search box like TradingView: type to search the broker's MT5 symbols (needs a helper `symbols` command), recent and favourite symbols.
+- [ ] 4. Chart settings: auto fit, reset scale, log / percent scale, lock scale, show grid, crosshair mode, candle colours; remembered per user.
+- [ ] 5. Indicators on the chart (moving averages, EMA, RSI, MACD, Bollinger, VWAP, ATR...) and more drawing tools (rectangle, text, ray, channel, risk/reward box), editable and deletable.
+- [ ] 6. Daily journal: click a trade from the calendar day; its result fills the daily journal by itself; then add notes and pick the playbook used.
+- [ ] 7. Economic calendar page: list by day and week, impact and currency filters, forecast / previous / actual, times in the user's time zone (from the news feed already stored).
+- [ ] 8. "More apps by Abay Tools" in every downloadable app (made by Paraiba Technology): list all Abay apps with download links to abaytools.com, kept up to date from the website (no app update needed when a new app comes out).
+
 ## Abay To Do (decided 2026-12-10; spec: docs/ABAY_TODO_SPEC.md)
 Microsoft To Do replacement with full parity (every F-ID in spec Section 4 required for v1.0, all free).
 Standalone flavor `todo` in this repo, NOT in the All-in-One bundle. Desktop first; mobile later (React Native).
