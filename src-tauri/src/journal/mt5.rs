@@ -82,6 +82,9 @@ pub struct Mt5Account {
     pub company: String,
     pub currency: String,
     pub balance: f64,
+    /// Balance plus open positions' profit; missing from older helpers.
+    #[serde(default)]
+    pub equity: Option<f64>,
     pub trade_mode: String,
     pub server_offset_min: Option<i64>,
 }

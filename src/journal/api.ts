@@ -118,6 +118,7 @@ export interface Mt5Account {
   company: string;
   currency: string;
   balance: number;
+  equity: number | null;
   tradeMode: "demo" | "contest" | "live";
   serverOffsetMin: number | null;
 }

@@ -1519,6 +1519,14 @@
       "confirm": "Restore replaces everything in the journal with this backup. Your current data is backed up first, so you can go back.",
       "confirmYes": "Yes, restore",
       "working": "Working…"
+    },
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "balance": "Balance",
+      "equity": "Equity",
+      "fromMt5": "Live from MT5",
+      "fromJournal": "Starting balance plus the net P&L of the journal's trades"
     }
   }
 }

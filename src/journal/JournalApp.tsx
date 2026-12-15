@@ -23,6 +23,7 @@ import ReportsPage from "./ReportsPage";
 import PropPage from "./PropPage";
 import BacktestPage from "./BacktestPage";
 import { FilterBar } from "./FilterBar";
+import { BalanceBadge, OnlineBadge } from "./StatusBar";
 
 const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
@@ -90,6 +91,8 @@ function Shell() {
           {JOURNAL_NAME}
         </span>
         <div className="flex items-center gap-3">
+          <BalanceBadge />
+          <OnlineBadge />
           <FilterBar />
           <AccountPicker />
           <button
