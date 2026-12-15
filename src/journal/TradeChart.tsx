@@ -53,10 +53,15 @@ function TfPicker({ value, onChange, auto }: { value: Timeframe | null; onChange
   );
 }
 
+let labelCache: ReturnType<typeof makeLabels> | null = null;
+const makeLabels = () => ({ entry: t("journal.trades.entry"), exit: t("journal.trades.exit"), stop: t("journal.trades.stop"), target: t("journal.trades.target"), pnl: t("journal.chart.pnl") });
+// Same object every render, so the chart doesn't redraw its lines each time.
+const LABELS = () => (labelCache ??= makeLabels());
+
 function useLabels(account: Account, trade: Trade) {
   const perPoint = moneyPerPoint(trade);
   return {
-    labels: { entry: t("journal.trades.entry"), exit: t("journal.trades.exit"), stop: t("journal.trades.stop"), target: t("journal.trades.target"), pnl: t("journal.chart.pnl") },
+    labels: LABELS(),
     formatPnl: (v: number) => (perPoint != null ? formatMoney(Math.round(v * perPoint), account.currency, true) : `${v > 0 ? "+" : ""}${+v.toFixed(5)}`),
   };
 }

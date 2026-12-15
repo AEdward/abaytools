@@ -5,9 +5,11 @@
 pub mod backup;
 pub mod calc;
 pub mod candles;
+pub mod cash;
 pub mod db;
 pub mod import;
 pub mod mt5;
+pub mod news;
 pub mod notes;
 pub mod playbook;
 pub mod reports;
@@ -55,6 +57,28 @@ pub fn get_settings(conn: &Connection) -> AppResult<JournalSettings> {
     let json: Option<String> =
         conn.query_row("SELECT value FROM settings WHERE key = 'journal'", [], |r| r.get(0)).optional().map_err(db_err)?;
     Ok(json.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
+}
+
+/// App state saved as JSON under a "ui." key (e.g. backtest sessions), so backups include it.
+fn check_ui_key(key: &str) -> AppResult<()> {
+    if !key.starts_with("ui.") || key.len() > 64 || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_') {
+        return Err(bad("Unknown key."));
+    }
+    Ok(())
+}
+
+pub fn get_value(conn: &Connection, key: &str) -> AppResult<Option<String>> {
+    check_ui_key(key)?;
+    conn.query_row("SELECT value FROM settings WHERE key = ?1", [key], |r| r.get(0)).optional().map_err(db_err)
+}
+
+pub fn set_value(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+    check_ui_key(key)?;
+    if value.len() > 8 * 1024 * 1024 || serde_json::from_str::<serde_json::Value>(value).is_err() {
+        return Err(bad("Saved data must be JSON under 8 MB."));
+    }
+    conn.execute("INSERT INTO settings(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params![key, value]).map_err(db_err)?;
+    Ok(())
 }
 
 pub fn set_settings(conn: &Connection, s: &JournalSettings) -> AppResult<()> {
@@ -538,6 +562,14 @@ pub fn journal_set_settings(j: State<'_, Journal>, settings: JournalSettings) ->
     j.with(|c| set_settings(c, &settings))
 }
 #[tauri::command]
+pub fn journal_get_value(j: State<'_, Journal>, key: String) -> AppResult<Option<String>> {
+    j.with(|c| get_value(c, &key))
+}
+#[tauri::command]
+pub fn journal_set_value(j: State<'_, Journal>, key: String, value: String) -> AppResult<()> {
+    j.with(|c| set_value(c, &key, &value))
+}
+#[tauri::command]
 pub fn journal_accounts(j: State<'_, Journal>) -> AppResult<Vec<Account>> {
     j.with(list_accounts)
 }
@@ -590,6 +622,17 @@ mod tests {
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn ui_values_need_a_ui_key_and_json() {
+        let conn = db::memory();
+        assert!(set_value(&conn, "journal", "{}").is_err());
+        assert!(set_value(&conn, "ui.x", "not json").is_err());
+        set_value(&conn, "ui.backtest_sessions", "[1]").unwrap();
+        set_value(&conn, "ui.backtest_sessions", "[2]").unwrap();
+        assert_eq!(get_value(&conn, "ui.backtest_sessions").unwrap().as_deref(), Some("[2]"));
+        assert_eq!(get_value(&conn, "ui.none").unwrap(), None);
     }
 
     #[test]

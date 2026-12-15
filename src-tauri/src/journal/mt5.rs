@@ -115,11 +115,13 @@ struct DealsAnswer {
     login: String,
     server_offset_min: Option<i64>,
     deals: Vec<Deal>,
+    #[serde(default)]
+    cash: Vec<super::cash::CashDeal>,
 }
 
 // ---------- building trades ----------
 
-fn to_minor(v: f64, decimals: u32) -> i64 {
+pub(crate) fn to_minor(v: f64, decimals: u32) -> i64 {
     (v * 10f64.powi(decimals as i32)).round() as i64
 }
 
@@ -366,7 +368,10 @@ pub async fn journal_mt5_sync(j: State<'_, Journal>, account_id: String) -> AppR
             c.execute("UPDATE accounts SET server_offset_min=?2 WHERE id=?1", params![account.id, answer.server_offset_min]).map_err(db_err)?;
             rebuild_all(c, &account.id)?;
         }
-        import_deals(c, &account.id, &answer.deals)
+        let r = import_deals(c, &account.id, &answer.deals)?;
+        let account = get_account(c, &account.id)?;
+        super::cash::import_mt5(c, &account, &answer.cash)?;
+        Ok(r)
     })
 }
 

@@ -68,3 +68,89 @@ export function summary(closed: Closed[]) {
   const pnl = Math.round(closed.reduce((s, c) => s + c.pnl, 0) * 100) / 100;
   return { total: closed.length, won, lost, pnl, winRate: closed.length ? Math.round((won / closed.length) * 100) : 0 };
 }
+
+// ---------- Backtesting 2: pending orders, open P&L, sizing, saved sessions ----------
+
+export type OrderType = "limit" | "stop";
+
+export interface Pending {
+  id: number;
+  side: Side;
+  type: OrderType;
+  price: number;
+  stop: number;
+  target: number | null;
+  risk: number;
+  placedS: number;
+}
+
+/** Does this bar fill the order? Limit buys fill on a dip to the price, stop buys on a rise. */
+export function fills(o: Pending, bar: Candle): boolean {
+  const below = bar.l <= o.price;
+  const above = bar.h >= o.price;
+  if (o.side === "buy") return o.type === "limit" ? below : above;
+  return o.type === "limit" ? above : below;
+}
+
+/** A pending order's price must sit on the right side of the market for its type. */
+export function checkPending(side: Side, type: OrderType, market: number, price: number): string | null {
+  if (!Number.isFinite(price) || price <= 0) return "priceNeeded";
+  const wantBelow = (side === "buy") === (type === "limit");
+  return wantBelow ? (price < market ? null : "limitSide") : price > market ? null : "stopOrderSide";
+}
+
+/** Walks one bar: fills pending orders (at their price), then closes positions on stop / target.
+ *  A position filled inside the bar is checked against the same bar (stop first, the safe guess). */
+export function stepBar(positions: Position[], pending: Pending[], bar: Candle, tfS: number, nextId: () => number) {
+  const filled: Position[] = [];
+  const waiting: Pending[] = [];
+  for (const o of pending) {
+    if (fills(o, bar)) filled.push({ id: nextId(), side: o.side, entry: o.price, stop: o.stop, target: o.target, openS: bar.t, risk: o.risk });
+    else waiting.push(o);
+  }
+  const open: Position[] = [];
+  const closed: Closed[] = [];
+  for (const p of [...positions, ...filled]) {
+    const c = checkBar(p, bar, tfS);
+    if (c) closed.push(c);
+    else open.push(p);
+  }
+  return { open, pending: waiting, closed };
+}
+
+/** Open profit at `price`, account currency. */
+export const unrealized = (p: Position, price: number) => Math.round(p.risk * rMultiple(p, price) * 100) / 100;
+
+/** Money at risk for a % of the balance. */
+export const riskFor = (balance: number, pct: number) => Math.round(balance * pct) / 100;
+
+/** Reward if the target is hit, for a given risk. */
+export function rewardFor(entry: number, stop: number, target: number | null, risk: number): number | null {
+  const r = Math.abs(entry - stop);
+  return target == null || r <= 0 ? null : Math.round(((risk * Math.abs(target - entry)) / r) * 100) / 100;
+}
+
+export interface SavedSession {
+  id: string;
+  accountId: string;
+  symbol: string;
+  startS: number;
+  /** Optional end: progress = how far the cursor is from start to end. */
+  endS: number | null;
+  cursor: number;
+  tfA: string;
+  tfB: string | null;
+  riskPct: number;
+  basis: "current" | "initial";
+  positions: Position[];
+  pending: Pending[];
+  closed: Closed[];
+  nextId: number;
+  updatedAt: string;
+}
+
+export function progress(s: Pick<SavedSession, "startS" | "endS" | "cursor">, nowS: number): number {
+  const end = s.endS ?? nowS;
+  if (end <= s.startS) return 100;
+  return Math.max(0, Math.min(100, Math.round(((s.cursor - s.startS) / (end - s.startS)) * 100)));
+}

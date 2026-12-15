@@ -265,6 +265,34 @@ export interface ExcursionResult {
   lastError: string | null;
 }
 
+export interface CashFlow {
+  id: string;
+  accountId: string;
+  time: string;
+  /** Minor units: + deposit, - withdrawal. */
+  amount: number;
+  note: string;
+  fromMt5: boolean;
+}
+
+export interface CashInput {
+  id?: string;
+  accountId: string;
+  time: string;
+  amount: string;
+  note: string;
+}
+
+export interface NewsEvent {
+  /** UTC seconds. */
+  time: number;
+  currency: string;
+  impact: "High" | "Medium" | string;
+  title: string;
+  forecast: string;
+  previous: string;
+}
+
 export const journalApi = {
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
@@ -316,5 +344,11 @@ export const journalApi = {
   autoBackup: () => invoke<boolean>("journal_auto_backup"),
   backupsDir: () => invoke<string>("journal_backups_dir"),
   restore: (path: string) => invoke<void>("journal_restore", { path }),
+  cash: (accountId: string | null) => invoke<CashFlow[]>("journal_cash", { accountId }),
+  saveCash: (cash: CashInput) => invoke<CashFlow>("journal_save_cash", { cash }),
+  deleteCash: (id: string) => invoke<void>("journal_delete_cash", { id }),
+  getValue: (key: string) => invoke<string | null>("journal_get_value", { key }),
+  setValue: (key: string, value: string) => invoke<void>("journal_set_value", { key, value }),
+  news: (symbol: string, from: number, to: number) => invoke<NewsEvent[]>("journal_news", { symbol, from, to }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

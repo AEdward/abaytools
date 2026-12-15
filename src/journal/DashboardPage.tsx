@@ -9,6 +9,7 @@ import { computeStats, dailyTotals, equityCurve } from "./stats";
 import { useViewTrades } from "./useViewTrades";
 import { DailyBars, EquityChart } from "./charts";
 import { Empty, ErrorNote, focus, pnlClass } from "./ui";
+import { InsightList } from "./InsightList";
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
@@ -60,6 +61,15 @@ export default function DashboardPage() {
         <Empty title={t("journal.dashboard.emptyTitle")} body={t("journal.dashboard.emptyBody")} />
       ) : (
         <>
+          <section className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">{t("journal.insights.dashboardTitle")}</h2>
+              <button type="button" className={cn("text-sm text-primary hover:underline", focus)} onClick={() => navigate("/reports")}>
+                {t("journal.insights.more")}
+              </button>
+            </div>
+            <InsightList trades={trades} currency={currency} max={1} compact />
+          </section>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Tile
               label={t("journal.dashboard.net")}

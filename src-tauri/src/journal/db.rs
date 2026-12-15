@@ -194,6 +194,31 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     CREATE INDEX candle_fetches_key ON candle_fetches(symbol, tf);
     ALTER TABLE trades ADD COLUMN mae REAL;
     ALTER TABLE trades ADD COLUMN mfe REAL;",
+    // 7: deposits and withdrawals. amount: minor units, + deposit / - withdrawal. ticket: MT5
+    // balance deal (NULL when added by hand).
+    "CREATE TABLE cash_flows (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        time TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        ticket TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    CREATE UNIQUE INDEX cash_flows_ticket ON cash_flows(account_id, ticket);
+    CREATE INDEX cash_flows_account ON cash_flows(account_id, time);",
+    // 8: economic calendar (news markers). time: UTC seconds. Kept as it arrives each week.
+    "CREATE TABLE news (
+        time INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        impact TEXT NOT NULL,
+        title TEXT NOT NULL,
+        forecast TEXT NOT NULL DEFAULT '',
+        previous TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (time, currency, title)
+    ) WITHOUT ROWID;",
 ];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {

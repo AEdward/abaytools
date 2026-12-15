@@ -1,12 +1,12 @@
 // Top bar status: the account balance and whether the PC is online.
 // Balance: a picked account linked to MT5 shows MT5's live balance and equity (when the logged-in
-// MT5 account is that account); otherwise starting balance + net P&L of its trades. "All accounts"
+// MT5 account is that account); otherwise starting balance + deposits/withdrawals + net P&L of its trades. "All accounts"
 // adds up trading accounts (not backtest), one total per currency.
 import { useEffect, useState } from "react";
 import { Wifi, WifiOff } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { journalApi, type Account, type Mt5Account, type Trade } from "./api";
+import { journalApi, type Account, type CashFlow, type Mt5Account, type Trade } from "./api";
 import { currencyDecimals, formatMoney } from "./format";
 import { useJournal } from "./store";
 
@@ -37,14 +37,18 @@ export function OnlineBadge() {
   );
 }
 
-/** Journal balance per currency, in minor units. */
-export function journalBalances(accounts: Account[], trades: Trade[]): Map<string, number> {
+/** Journal balance per currency, in minor units: start + deposits/withdrawals + net P&L. */
+export function journalBalances(accounts: Account[], trades: Trade[], cash: CashFlow[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const byId = new Map(accounts.map((a) => [a.id, a]));
   for (const a of accounts) out.set(a.currency, (out.get(a.currency) ?? 0) + a.startingBalance);
   for (const tr of trades) {
     const a = byId.get(tr.accountId);
     if (a) out.set(a.currency, (out.get(a.currency) ?? 0) + tr.netPnl);
+  }
+  for (const c of cash) {
+    const a = byId.get(c.accountId);
+    if (a) out.set(a.currency, (out.get(a.currency) ?? 0) + c.amount);
   }
   return out;
 }
@@ -56,11 +60,13 @@ export function BalanceBadge() {
   const picked = all.find((a) => a.id === accountId) ?? null;
   const accounts = picked ? [picked] : all.filter((a) => a.kind !== "backtest" && !a.archived);
   const [trades, setTrades] = useState<Trade[]>([]);
+  const [cash, setCash] = useState<CashFlow[]>([]);
   const [live, setLive] = useState<Mt5Account | null>(null);
 
   useEffect(() => {
     let alive = true;
     journalApi.trades({ accountId }).then((list) => alive && setTrades(list), () => {});
+    journalApi.cash(accountId).then((list) => alive && setCash(list), () => {});
     return () => {
       alive = false;
     };
@@ -105,7 +111,7 @@ export function BalanceBadge() {
   }
 
   const ids = new Set(accounts.map((a) => a.id));
-  const totals = [...journalBalances(accounts, trades.filter((x) => ids.has(x.accountId))).entries()];
+  const totals = [...journalBalances(accounts, trades.filter((x) => ids.has(x.accountId)), cash.filter((x) => ids.has(x.accountId))).entries()];
   if (!totals.length) return null;
   return (
     <span className="text-sm tabular-nums" title={t("journal.status.fromJournal")}>

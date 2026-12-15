@@ -110,6 +110,7 @@ def cmd_account(mt5, args):
 
 
 DEAL_TYPES = {0: "buy", 1: "sell"}
+DEAL_BALANCE = 2  # deposits and withdrawals
 ENTRIES = {0: "in", 1: "out", 2: "inout", 3: "out_by"}
 
 
@@ -141,7 +142,11 @@ def cmd_deals(mt5, args):
         s["sl"] = p.sl or s["sl"]
         s["tp"] = p.tp or s["tp"]
     rows = []
+    cash = []
     for d in deals:
+        if d.type == DEAL_BALANCE and d.profit:
+            cash.append({"ticket": str(d.ticket), "timeMsc": d.time_msc, "amount": d.profit, "comment": d.comment})
+            continue
         if d.type not in DEAL_TYPES or d.entry not in ENTRIES:
             continue  # balance, credit, bonus and other non-trade deals
         info = mt5.symbol_info(d.symbol)
@@ -164,7 +169,7 @@ def cmd_deals(mt5, args):
             "tp": f"{st['tp']:.{digits}f}" if st.get("tp") else None,
             "comment": d.comment,
         })
-    res = {"ok": True, "login": str(a.login), "currency": a.currency, "serverOffsetMin": server_offset_min(mt5), "deals": rows}
+    res = {"ok": True, "login": str(a.login), "currency": a.currency, "serverOffsetMin": server_offset_min(mt5), "deals": rows, "cash": cash}
     mt5.shutdown()
     out(res)
 

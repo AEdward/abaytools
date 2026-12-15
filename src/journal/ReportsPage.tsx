@@ -9,35 +9,16 @@ import { cn } from "@/lib/utils";
 import { journalApi } from "./api";
 import { formatDateTime, formatMoney, minorToInput } from "./format";
 import { useJournal, useZone } from "./store";
+import { InsightList } from "./InsightList";
+import { useReportCtx } from "./useReportCtx";
 import { useViewTrades } from "./useViewTrades";
-import { DIMENSIONS, breakdown, toCsv, tradesCsv, winnersVsLosers, type Ctx, type Dimension, type SideSummary } from "./reports";
+import { DIMENSIONS, breakdown, toCsv, tradesCsv, winnersVsLosers, type Dimension, type SideSummary } from "./reports";
 import { excursionReport } from "./excursion";
 import { MIN_TRADES, abayScore, scoreTrend, tips } from "./score";
 import { Empty, ErrorNote, btn, focus, input, pnlClass } from "./ui";
 
-type Tab = "breakdown" | "compare" | "excursion" | "score";
+type Tab = "insights" | "breakdown" | "compare" | "excursion" | "score";
 
-function useCtx(): Ctx {
-  const zone = useZone();
-  const playbooks = useJournal((s) => s.playbooks);
-  const tags = useJournal((s) => s.tags);
-  return useMemo(
-    () => ({
-      zone,
-      playbooks,
-      tags,
-      words: {
-        weekdays: t("journal.calendar.weekdays").split(","),
-        buy: t("journal.trades.buy"),
-        sell: t("journal.trades.sell"),
-        none: t("journal.reports.none"),
-        open: t("journal.trades.open"),
-        sessions: { asia: t("journal.filters.sessionNames.asia"), london: t("journal.filters.sessionNames.london"), newyork: t("journal.filters.sessionNames.newyork") },
-      },
-    }),
-    [zone, playbooks, tags],
-  );
-}
 
 async function exportCsv(name: string, content: string, onError: (m: string) => void) {
   try {
@@ -50,7 +31,7 @@ async function exportCsv(name: string, content: string, onError: (m: string) => 
 
 function Breakdown({ currency, onError }: { currency: string; onError: (m: string) => void }) {
   const { trades } = useViewTrades();
-  const ctx = useCtx();
+  const ctx = useReportCtx();
   const [dim, setDim] = useState<Dimension>("symbol");
   const rows = useMemo(() => breakdown(trades, dim, ctx), [trades, dim, ctx]);
   const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.stats.net)));
@@ -335,10 +316,10 @@ function ScoreView() {
 }
 
 export default function ReportsPage() {
-  const [tab, setTab] = useState<Tab>("breakdown");
+  const [tab, setTab] = useState<Tab>("insights");
   const { trades, currency } = useViewTrades();
   const accounts = useJournal((s) => s.accounts);
-  const ctx = useCtx();
+  const ctx = useReportCtx();
   const [error, setError] = useState<string | null>(null);
 
   return (
@@ -347,7 +328,7 @@ export default function ReportsPage() {
         <h1 className="text-xl font-semibold">{t("journal.reports.title")}</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <div role="tablist" className="flex rounded-md border border-border p-0.5">
-            {(["breakdown", "compare", "excursion", "score"] as Tab[]).map((k) => (
+            {(["insights", "breakdown", "compare", "excursion", "score"] as Tab[]).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded px-3 py-1 text-sm", tab === k ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
                 {t(`journal.reports.tabs.${k}`)}
               </button>
@@ -364,6 +345,7 @@ export default function ReportsPage() {
         </div>
       </div>
       <ErrorNote text={error} />
+      {tab === "insights" && <InsightList trades={trades} currency={currency} />}
       {tab === "breakdown" && <Breakdown currency={currency} onError={setError} />}
       {tab === "compare" && <Compare currency={currency} />}
       {tab === "excursion" && <Excursions />}

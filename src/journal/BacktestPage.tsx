@@ -1,79 +1,202 @@
-// Backtesting (F-13): pick a backtest account, symbol and start time; candles after the
-// cursor stay hidden. Step or play bar by bar, switch timeframe at the same moment, open buys
-// and sells with a stop and target. Closed trades are saved to the backtest account, so every
-// report works on them.
+// Backtesting (F-13), version 2: saved sessions you can resume; one or two charts (own
+// timeframes, same moment); market, limit and stop orders sized by risk %; stop / target / price
+// set by typing or clicking the chart; open, pending and closed positions with open P&L.
+// Closed trades are saved to the backtest account, so every report works on them.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Pause, Play, Square } from "lucide-react";
+import { ChevronRight, Columns2, Pause, Play, Square, Trash2, X } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { TIMEFRAMES, journalApi, type Candle, type Side, type Timeframe } from "./api";
-import { checkBar, checkLevels, closeAt, nextBar, summary, visibleBars, type Closed, type Position } from "./backtest";
+import { TIMEFRAMES, journalApi, type Account, type Candle, type Side, type Timeframe } from "./api";
+import {
+  checkLevels,
+  checkPending,
+  closeAt,
+  nextBar,
+  progress,
+  rewardFor,
+  riskFor,
+  stepBar,
+  summary,
+  unrealized,
+  visibleBars,
+  type Closed,
+  type OrderType,
+  type Pending,
+  type Position,
+  type SavedSession,
+} from "./backtest";
 import { currencyDecimals, formatDateTime, formatMoney, inputToUtc } from "./format";
+import { LwChart, type ChartLine, type ChartMarker } from "./LwChart";
 import { useJournal, useZone } from "./store";
-import { Empty, ErrorNote, Field, btn, btnPrimary, focus, input, pnlClass } from "./ui";
+import { useNewsMarkers } from "./useNews";
+import { DrawToolbar, useDrawings } from "./DrawTools";
+import { Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, focus, input, pnlClass } from "./ui";
 
 const TF_S: Record<Timeframe, number> = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400 };
-const BEFORE = 150; // bars of history shown at the start
+const BEFORE = 200; // bars of history before the cursor
 const AHEAD = 1500; // bars loaded ahead of the cursor
-const SHOW = 120; // bars on screen
 const SPEEDS = [1, 2, 5, 10, 20];
+const RISKS = [0.5, 1, 2, 3, 5];
+const KEY = "ui.backtest_sessions";
 const iso = (s: number) => new Date(s * 1000).toISOString().replace(".000Z", "Z");
+const nowS = () => Math.floor(Date.now() / 1000);
 
-interface Session {
-  accountId: string;
-  symbol: string;
-  startS: number;
+async function loadSessions(): Promise<SavedSession[]> {
+  const raw = await journalApi.getValue(KEY);
+  try {
+    const v = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }
-
-interface Data {
-  tf: Timeframe;
-  from: number;
-  to: number;
-  candles: Candle[];
-}
+const saveSessions = (list: SavedSession[]) => journalApi.setValue(KEY, JSON.stringify(list));
 
 export default function BacktestPage() {
-  const accounts = useJournal((s) => s.accounts).filter((a) => a.kind === "backtest" && !a.archived);
-  const [session, setSession] = useState<Session | null>(null);
+  const all = useJournal((s) => s.accounts);
+  const accounts = useMemo(() => all.filter((a) => a.kind === "backtest" && !a.archived), [all]);
+  const [sessions, setSessions] = useState<SavedSession[] | null>(null);
+  const [active, setActive] = useState<SavedSession | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadSessions().then(setSessions, (e) => setError(friendlyError(e)));
+  }, []);
+
+  const store = (s: SavedSession) => {
+    setSessions((list) => {
+      const next = [s, ...(list ?? []).filter((x) => x.id !== s.id)];
+      saveSessions(next).catch((e) => setError(friendlyError(e)));
+      return next;
+    });
+  };
+  const remove = (id: string) => {
+    setSessions((list) => {
+      const next = (list ?? []).filter((x) => x.id !== id);
+      saveSessions(next).catch((e) => setError(friendlyError(e)));
+      return next;
+    });
+  };
+
   if (!accounts.length) return <Empty title={t("journal.backtest.noAccountTitle")} body={t("journal.backtest.noAccountBody")} />;
-  if (!session) return <Setup accounts={accounts} onStart={setSession} />;
-  return <Run key={`${session.accountId}${session.symbol}${session.startS}`} session={session} onEnd={() => setSession(null)} />;
+  const account = active && accounts.find((a) => a.id === active.accountId);
+  if (active && account) return <Run key={active.id} initial={active} account={account} onSave={store} onExit={() => setActive(null)} />;
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <ErrorNote text={error} />
+      <Setup
+        accounts={accounts}
+        onStart={(s) => {
+          store(s);
+          setActive(s);
+        }}
+      />
+      {sessions && sessions.length > 0 && <SessionList sessions={sessions} accounts={accounts} onResume={setActive} onDelete={remove} />}
+    </div>
+  );
 }
 
-function Setup({ accounts, onStart }: { accounts: { id: string; name: string }[]; onStart: (s: Session) => void }) {
+function SessionList({ sessions, accounts, onResume, onDelete }: { sessions: SavedSession[]; accounts: Account[]; onResume: (s: SavedSession) => void; onDelete: (id: string) => void }) {
+  const zone = useZone();
+  const now = useState(nowS)[0];
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">{t("journal.backtest.saved_sessions")}</h2>
+      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
+        {sessions.map((s) => {
+          const acc = accounts.find((a) => a.id === s.accountId);
+          const sum = summary(s.closed);
+          const pct = progress(s, now);
+          return (
+            <li key={s.id} className="flex flex-col gap-2 rounded-xl border border-border p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold">{s.symbol}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {acc?.name ?? "—"} · {formatDateTime(iso(s.startS), zone)}
+                    {s.endS ? ` → ${formatDateTime(iso(s.endS), zone)}` : ""}
+                  </p>
+                </div>
+                <button type="button" aria-label={t("journal.common.delete")} className={cn("rounded p-1 hover:bg-muted", focus)} onClick={() => onDelete(s.id)}>
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+              </div>
+              <p className="text-sm tabular-nums">
+                {t("journal.backtest.progress").replace("{pct}", String(pct))} · {sum.total} {t("journal.backtest.tradesWord")} ·{" "}
+                <span className={pnlClass(sum.pnl)}>{acc ? formatMoney(Math.round(sum.pnl * 10 ** currencyDecimals(acc.currency)), acc.currency, true) : sum.pnl}</span>
+              </p>
+              <button type="button" className={cn(btnPrimary, "w-fit")} onClick={() => onResume(s)}>
+                {t("journal.backtest.resume")}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Setup({ accounts, onStart }: { accounts: Account[]; onStart: (s: SavedSession) => void }) {
   const zone = useZone();
   const [accountId, setAccountId] = useState(accounts[0].id);
   const [symbol, setSymbol] = useState(() => localStorage.getItem("abay.backtest.symbol") ?? "XAUUSD");
   const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
   const [error, setError] = useState<string | null>(null);
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!symbol.trim() || !start) return setError(t("journal.backtest.fillAll"));
     const startS = Date.parse(inputToUtc(start, zone)) / 1000;
-    if (startS >= Date.now() / 1000) return setError(t("journal.backtest.past"));
+    const endS = end ? Date.parse(inputToUtc(end, zone)) / 1000 : null;
+    if (startS >= nowS()) return setError(t("journal.backtest.past"));
+    if (endS != null && endS <= startS) return setError(t("journal.backtest.endAfter"));
     localStorage.setItem("abay.backtest.symbol", symbol.trim());
-    onStart({ accountId, symbol: symbol.trim(), startS });
+    onStart({
+      id: crypto.randomUUID(),
+      accountId,
+      symbol: symbol.trim(),
+      startS,
+      endS,
+      cursor: startS,
+      tfA: "H1",
+      tfB: null,
+      riskPct: 1,
+      basis: "current",
+      positions: [],
+      pending: [],
+      closed: [],
+      nextId: 1,
+      updatedAt: new Date().toISOString(),
+    });
   }
   return (
-    <form onSubmit={submit} className="flex max-w-md flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t("journal.backtest.title")}</h2>
+    <form onSubmit={submit} className="flex max-w-xl flex-col gap-3">
+      <h1 className="text-xl font-semibold">{t("journal.backtest.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("journal.backtest.intro")}</p>
-      <Field label={t("journal.backtest.account")}>
-        <select className={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label={t("journal.backtest.symbol")} hint={t("journal.backtest.symbolHint")}>
-        <input className={input} value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-      </Field>
-      <Field label={t("journal.backtest.start")}>
-        <input type="datetime-local" className={input} value={start} onChange={(e) => setStart(e.target.value)} />
-      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("journal.backtest.account")}>
+          <select className={input} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("journal.backtest.symbol")} hint={t("journal.backtest.symbolHint")}>
+          <input className={input} value={symbol} onChange={(e) => setSymbol(e.target.value)} />
+        </Field>
+        <Field label={t("journal.backtest.start")}>
+          <input type="datetime-local" className={input} value={start} onChange={(e) => setStart(e.target.value)} />
+        </Field>
+        <Field label={t("journal.backtest.endOptional")}>
+          <input type="datetime-local" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
+        </Field>
+      </div>
       <ErrorNote text={error} />
       <div>
         <button type="submit" className={btnPrimary}>
@@ -84,63 +207,100 @@ function Setup({ accounts, onStart }: { accounts: { id: string; name: string }[]
   );
 }
 
-function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
-  const zone = useZone();
-  const account = useJournal((s) => s.accounts.find((a) => a.id === session.accountId))!;
-  const bump = useJournal((s) => s.bump);
-  const [tf, setTf] = useState<Timeframe>("H1");
-  const [cursor, setCursor] = useState(session.startS);
-  const [data, setData] = useState<Data | null>(null);
+/** Candles for one timeframe around the cursor (reloaded as the cursor nears the end). */
+function useBars(accountId: string, symbol: string, tf: Timeframe | null, cursor: number) {
+  const [data, setData] = useState<{ tf: Timeframe; from: number; to: number; candles: Candle[]; digits: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [closed, setClosed] = useState<Closed[]>([]);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(2);
-  const [riskPct, setRiskPct] = useState("1");
-  const [stop, setStop] = useState("");
-  const [target, setTarget] = useState("");
-  const nextId = useRef(1);
-  const tfS = TF_S[tf];
-
-  // Load candles around the cursor when the timeframe changes or the cursor nears the end.
-  const [now] = useState(() => Math.floor(Date.now() / 1000));
-  const ready = !!data && data.tf === tf && data.from <= cursor - 20 * tfS && (data.to >= Math.min(now, cursor + 5 * tfS));
-  const loadKey = ready ? null : `${tf}:${cursor}`;
+  const [now] = useState(nowS);
+  const tfS = tf ? TF_S[tf] : 60;
+  const ready = !tf || (!!data && data.tf === tf && data.from <= cursor - 20 * tfS && data.to >= Math.min(now, cursor + 5 * tfS));
+  const loadKey = ready || !tf ? null : `${tf}:${cursor}`;
   useEffect(() => {
-    if (!loadKey) return;
+    if (!loadKey || !tf) return;
     let alive = true;
     const from = cursor - BEFORE * tfS;
     const to = Math.min(now, cursor + AHEAD * tfS);
-    journalApi.candles(session.accountId, session.symbol, tf, from, to).then(
+    journalApi.candles(accountId, symbol, tf, from, to).then(
       (r) => {
         if (!alive) return;
-        setData({ tf, from, to, candles: r.candles });
+        setData({ tf, from, to, candles: r.candles, digits: r.digits });
         setError(null);
       },
-      (e) => {
-        if (!alive) return;
-        setError(friendlyError(e));
-        setPlaying(false);
-      },
+      (e) => alive && setError(friendlyError(e)),
     );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loadKey carries tf and cursor
   }, [loadKey]);
+  const candles = data && data.tf === tf ? data.candles : [];
+  return { candles, ready, error, digits: data?.digits ?? null };
+}
 
-  const candles = useMemo(() => (data && data.tf === tf ? data.candles : []), [data, tf]);
-  const shown = useMemo(() => visibleBars(candles, cursor, tfS), [candles, cursor, tfS]);
-  const last = shown[shown.length - 1];
-  const balance = account.startingBalance / 10 ** currencyDecimals(account.currency) + summary(closed).pnl;
-  const digits = useMemo(() => Math.min(5, Math.max(0, ...shown.slice(-50).map((c) => (String(c.c).split(".")[1] ?? "").length))), [shown]);
+type PickMode = "stop" | "target" | "price";
+type Kind = "market" | OrderType;
 
-  async function save(list: Closed[]) {
+function Run({ initial, account, onSave, onExit }: { initial: SavedSession; account: Account; onSave: (s: SavedSession) => void; onExit: () => void }) {
+  const zone = useZone();
+  const bump = useJournal((s) => s.bump);
+  const [tfA, setTfA] = useState<Timeframe>(initial.tfA as Timeframe);
+  const [tfB, setTfB] = useState<Timeframe | null>(initial.tfB as Timeframe | null);
+  const [cursor, setCursor] = useState(initial.cursor);
+  const [positions, setPositions] = useState<Position[]>(initial.positions);
+  const [pending, setPending] = useState<Pending[]>(initial.pending);
+  const [closed, setClosed] = useState<Closed[]>(initial.closed);
+  const [riskPct, setRiskPct] = useState(initial.riskPct);
+  const [basis, setBasis] = useState(initial.basis);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(2);
+  const [kind, setKind] = useState<Kind>("market");
+  const [price, setPrice] = useState("");
+  const [stop, setStop] = useState("");
+  const [target, setTarget] = useState("");
+  const [pickMode, setPickMode] = useState<PickMode>("stop");
+  const [error, setError] = useState<string | null>(null);
+  const idRef = useRef(initial.nextId);
+  const nextId = () => idRef.current++;
+
+  const a = useBars(account.id, initial.symbol, tfA, cursor);
+  const b = useBars(account.id, initial.symbol, tfB, cursor);
+  // Step on the finer of the two timeframes.
+  const stepTf = tfB && TF_S[tfB] < TF_S[tfA] ? tfB : tfA;
+  const step = stepTf === tfA ? a : b;
+  const stepS = TF_S[stepTf];
+  const ready = a.ready && b.ready;
+  const shownA = useMemo(() => visibleBars(a.candles, cursor, TF_S[tfA]), [a.candles, cursor, tfA]);
+  const shownB = useMemo(() => (tfB ? visibleBars(b.candles, cursor, TF_S[tfB]) : []), [b.candles, cursor, tfB]);
+  const shownStep = stepTf === tfA ? shownA : shownB;
+  const last = shownStep[shownStep.length - 1] ?? shownA[shownA.length - 1];
+  const market = last?.c ?? null;
+  const digits = a.digits ?? undefined;
+
+  const dec = currencyDecimals(account.currency);
+  const startBal = account.startingBalance / 10 ** dec;
+  const sum = summary(closed);
+  const balance = startBal + sum.pnl;
+  const open = market == null ? 0 : positions.reduce((s, p) => s + unrealized(p, market), 0);
+  const money = (v: number, signed = false) => formatMoney(Math.round(v * 10 ** dec), account.currency, signed);
+  const risk = riskFor(basis === "current" ? balance : startBal, riskPct);
+
+  // Save the session (debounced) whenever it changes.
+  useEffect(() => {
+    const id = window.setTimeout(
+      () =>
+        onSave({ ...initial, cursor, tfA, tfB, positions, pending, closed, riskPct, basis, nextId: idRef.current, updatedAt: new Date().toISOString() }),
+      800,
+    );
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSave/initial are stable for this run
+  }, [cursor, tfA, tfB, positions, pending, closed, riskPct, basis]);
+
+  async function saveTrades(list: Closed[]) {
     for (const c of list) {
       try {
         await journalApi.saveTrade({
           accountId: account.id,
-          symbol: session.symbol,
+          symbol: initial.symbol,
           side: c.side,
           openTime: iso(c.openS),
           closeTime: iso(c.closeS),
@@ -149,7 +309,7 @@ function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
           volume: "1",
           stop: String(c.stop),
           target: c.target == null ? null : String(c.target),
-          grossPnl: c.pnl.toFixed(currencyDecimals(account.currency)),
+          grossPnl: c.pnl.toFixed(dec),
           commission: "0",
           swap: "0",
           fees: "0",
@@ -165,31 +325,25 @@ function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
   function finish(list: Closed[]) {
     if (!list.length) return;
     setClosed((all) => [...all, ...list]);
-    void save(list);
+    void saveTrades(list);
   }
 
-  function step() {
+  function stepOnce() {
     if (!ready) return;
-    const bar = nextBar(candles, cursor, tfS);
-    if (!bar) {
+    const bar = nextBar(step.candles, cursor, stepS);
+    if (!bar || (initial.endS != null && bar.t >= initial.endS)) {
       setPlaying(false);
       return;
     }
-    const done: Closed[] = [];
-    const open: Position[] = [];
-    for (const p of positions) {
-      const c = checkBar(p, bar, tfS);
-      if (c) done.push(c);
-      else open.push(p);
-    }
-    setPositions(open);
-    finish(done);
-    setCursor(bar.t + tfS);
+    const r = stepBar(positions, pending, bar, stepS, nextId);
+    setPositions(r.open);
+    setPending(r.pending);
+    finish(r.closed);
+    setCursor(bar.t + stepS);
   }
-
-  const stepRef = useRef(step);
+  const stepRef = useRef(stepOnce);
   useEffect(() => {
-    stepRef.current = step;
+    stepRef.current = stepOnce;
   });
   useEffect(() => {
     if (!playing) return;
@@ -198,7 +352,7 @@ function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
   }, [playing, speed]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if ((e.target as HTMLElement).closest("input, select, textarea")) return;
       if (e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
@@ -208,45 +362,111 @@ function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function open(side: Side) {
-    if (!last) return;
-    const s = Number(stop);
-    const tg = target.trim() ? Number(target) : null;
-    const bad = checkLevels(side, last.c, s, tg);
-    if (bad) return setError(t(`journal.backtest.errors.${bad}`));
-    const risk = Math.round(balance * (Number(riskPct) || 0)) / 100;
+  const num = (s: string) => (s.trim() ? Number(s) : NaN);
+  const entryFor = () => (kind === "market" ? market : num(price));
+  const preview = (() => {
+    const e = entryFor();
+    const s = num(stop);
+    if (e == null || !Number.isFinite(e) || !Number.isFinite(s)) return null;
+    const tg = target.trim() ? num(target) : null;
+    return { reward: rewardFor(e, s, tg, risk), rr: tg != null && Math.abs(e - s) > 0 ? Math.abs(tg - e) / Math.abs(e - s) : null };
+  })();
+
+  function place(side: Side) {
+    if (market == null) return;
+    const s = num(stop);
+    const tg = target.trim() ? num(target) : null;
     if (!(risk > 0)) return setError(t("journal.backtest.errors.risk"));
-    setPositions((ps) => [...ps, { id: nextId.current++, side, entry: last.c, stop: s, target: tg, openS: cursor, risk }]);
+    if (kind === "market") {
+      const bad = checkLevels(side, market, s, tg);
+      if (bad) return setError(t(`journal.backtest.errors.${bad}`));
+      setPositions((ps) => [...ps, { id: nextId(), side, entry: market, stop: s, target: tg, openS: cursor, risk }]);
+    } else {
+      const p = num(price);
+      const badPrice = checkPending(side, kind, market, p);
+      if (badPrice) return setError(t(`journal.backtest.errors.${badPrice}`));
+      const bad = checkLevels(side, p, s, tg);
+      if (bad) return setError(t(`journal.backtest.errors.${bad}`));
+      setPending((os) => [...os, { id: nextId(), side, type: kind, price: p, stop: s, target: tg, risk, placedS: cursor }]);
+    }
     setError(null);
   }
 
   function closeNow(p: Position) {
-    if (!last) return;
+    if (market == null) return;
     setPositions((ps) => ps.filter((x) => x.id !== p.id));
-    finish([closeAt(p, last.c, cursor, "manual")]);
+    finish([closeAt(p, market, cursor, "manual")]);
   }
 
-  const sum = summary(closed);
-  const money = (v: number) => formatMoney(Math.round(v * 10 ** currencyDecimals(account.currency)), account.currency, true);
+  const draw = useDrawings(initial.symbol);
+  const pick = (v: number, time: number | null) => {
+    if (draw.click(v, time)) return;
+    const s = v.toFixed(digits ?? 5);
+    if (pickMode === "stop") setStop(s);
+    else if (pickMode === "target") setTarget(s);
+    else setPrice(s);
+  };
+
+  // Lines and markers shared by both charts.
+  const lines = useMemo<ChartLine[]>(() => {
+    const out: ChartLine[] = [];
+    for (const p of positions) {
+      out.push({ price: p.entry, color: "#0ea5e9", title: `${t(`journal.backtest.${p.side}`)} #${p.id}` });
+      out.push({ price: p.stop, color: "#dc2626", title: `SL #${p.id}`, dashed: true });
+      if (p.target != null) out.push({ price: p.target, color: "#16a34a", title: `TP #${p.id}`, dashed: true });
+    }
+    for (const o of pending) out.push({ price: o.price, color: "#a855f7", title: `${t(`journal.backtest.kinds.${o.type}`)} ${t(`journal.backtest.${o.side}`)} #${o.id}`, dashed: true });
+    // The order being prepared.
+    const s = num(stop);
+    const tg = num(target);
+    if (Number.isFinite(s)) out.push({ price: s, color: "#f87171", title: t("journal.backtest.stop"), dashed: true });
+    if (Number.isFinite(tg)) out.push({ price: tg, color: "#4ade80", title: t("journal.backtest.target"), dashed: true });
+    if (kind !== "market" && Number.isFinite(num(price))) out.push({ price: num(price), color: "#c084fc", title: t("journal.backtest.orderPrice"), dashed: true });
+    return out;
+  }, [positions, pending, stop, target, price, kind]);
+
+  const markers = useMemo<ChartMarker[]>(() => {
+    const out: ChartMarker[] = [];
+    for (const p of [...positions, ...closed]) {
+      const buy = p.side === "buy";
+      out.push({ t: p.openS, position: buy ? "belowBar" : "aboveBar", shape: buy ? "arrowUp" : "arrowDown", color: "#0ea5e9" });
+    }
+    for (const c of closed) out.push({ t: c.closeS - 1, position: c.side === "buy" ? "aboveBar" : "belowBar", shape: "circle", color: c.pnl >= 0 ? "#16a34a" : "#dc2626" });
+    return out;
+  }, [positions, closed]);
+
+  const news = useNewsMarkers(initial.symbol, a.candles);
+  const allMarkers = useMemo(() => [...markers, ...news], [markers, news]);
+  const endS = initial.endS ?? nowS();
+  const pct = progress({ startS: initial.startS, endS, cursor }, nowS());
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-lg font-semibold">
-          {session.symbol} · <span className="tabular-nums">{formatDateTime(iso(cursor), zone)}</span>
-        </h2>
-        <select aria-label={t("journal.chart.timeframe")} className={cn(input, "w-auto")} value={tf} onChange={(e) => setTf(e.target.value as Timeframe)}>
-          {TIMEFRAMES.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
+        <h1 className="text-lg font-semibold">
+          {initial.symbol} · <span className="tabular-nums">{formatDateTime(iso(cursor), zone)}</span>
+        </h1>
+        <div className="flex min-w-48 flex-1 items-center gap-2 text-xs text-muted-foreground">
+          <span className="tabular-nums">{formatDateTime(iso(initial.startS), zone)}</span>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("journal.backtest.progressLabel")}>
+            <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="tabular-nums">{initial.endS ? formatDateTime(iso(initial.endS), zone) : t("journal.backtest.today")}</span>
+        </div>
+        <button type="button" className={btn} onClick={onExit}>
+          <Square className="size-3.5" aria-hidden />
+          {t("journal.backtest.saveExit")}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btn} disabled={!ready} onClick={() => setPlaying((p) => !p)}>
           {playing ? <Pause className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
           {playing ? t("journal.chart.pause") : t("journal.chart.play")}
         </button>
-        <button type="button" className={btn} disabled={!ready} onClick={step}>
+        <button type="button" className={btn} disabled={!ready} onClick={stepOnce}>
           <ChevronRight className="size-3.5" aria-hidden />
-          {t("journal.backtest.nextBar")}
+          {t("journal.backtest.nextBar")} ({stepTf})
         </button>
         <select aria-label={t("journal.chart.speed")} className={cn(input, "w-auto")} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
           {SPEEDS.map((v) => (
@@ -255,138 +475,231 @@ function Run({ session, onEnd }: { session: Session; onEnd: () => void }) {
             </option>
           ))}
         </select>
-        <button type="button" className={btn} onClick={onEnd}>
-          <Square className="size-3.5" aria-hidden />
-          {t("journal.backtest.end")}
-        </button>
+        <TfSelect label={t("journal.backtest.chartA")} value={tfA} onChange={(v) => v && setTfA(v)} />
+        {tfB ? (
+          <>
+            <TfSelect label={t("journal.backtest.chartB")} value={tfB} onChange={setTfB} />
+            <button type="button" className={btn} onClick={() => setTfB(null)} aria-label={t("journal.backtest.oneChart")}>
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </>
+        ) : (
+          <button type="button" className={btn} onClick={() => setTfB(tfA === "M15" ? "H4" : "M15")}>
+            <Columns2 className="size-3.5" aria-hidden />
+            {t("journal.backtest.addChart")}
+          </button>
+        )}
+        <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
+          {t("journal.backtest.clickSets")}
+          {(["stop", "target", "price"] as PickMode[]).map((m) => (
+            <button key={m} type="button" aria-pressed={pickMode === m} onClick={() => setPickMode(m)} disabled={m === "price" && kind === "market"} className={cn("rounded px-2 py-0.5", pickMode === m ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
+              {t(`journal.backtest.pick.${m}`)}
+            </button>
+          ))}
+        </span>
       </div>
-      <ErrorNote text={error} />
-      {!ready && !error && <p className="text-sm text-muted-foreground">{t("journal.chart.loading")}</p>}
-      {ready && !shown.length && <p className="text-sm text-muted-foreground">{t("journal.chart.none")}</p>}
-      {shown.length > 0 && <Bars bars={shown.slice(-SHOW)} tfS={tfS} positions={positions} closed={closed} digits={digits} />}
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
-          <h3 className="text-sm font-semibold">{t("journal.backtest.newTrade")}</h3>
+      <DrawToolbar d={draw} />
+      <ErrorNote text={a.error ?? b.error ?? error} />
+      {!ready && !a.error && <p className="text-sm text-muted-foreground">{t("journal.chart.loading")}</p>}
+
+      <div className={cn("grid gap-3", tfB ? "lg:grid-cols-2" : "")}>
+        <ChartBox label={tfA}>
+          <LwChart candles={shownA} tfS={TF_S[tfA]} drawings={draw.drawings} lines={lines} markers={allMarkers} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfA}`} height={tfB ? 380 : 440} />
+        </ChartBox>
+        {tfB && (
+          <ChartBox label={tfB}>
+            <LwChart candles={shownB} tfS={TF_S[tfB]} drawings={draw.drawings} lines={lines} markers={allMarkers} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfB}`} height={380} />
+          </ChartBox>
+        )}
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[22rem_1fr]">
+        <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+          <h2 className="font-semibold">{t("journal.backtest.placeOrder")}</h2>
+          <div role="tablist" className="grid grid-cols-3 rounded-md border border-border p-0.5">
+            {(["market", "limit", "stop"] as Kind[]).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("rounded px-2 py-1 text-sm", kind === k ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
+                {t(`journal.backtest.kinds.${k}`)}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-4 text-sm">
+            {(["current", "initial"] as const).map((v) => (
+              <label key={v} className="flex items-center gap-1.5">
+                <input type="radio" name="basis" checked={basis === v} onChange={() => setBasis(v)} />
+                {t(`journal.backtest.basis.${v}`)}
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {RISKS.map((r) => (
+              <button key={r} type="button" aria-pressed={riskPct === r} onClick={() => setRiskPct(r)} className={cn("rounded-md border px-2.5 py-1 text-sm tabular-nums", riskPct === r ? "border-primary bg-primary-tint font-semibold text-primary" : "border-border hover:bg-muted", focus)}>
+                {r}%
+              </button>
+            ))}
+            <input aria-label={t("journal.backtest.riskPct")} className={cn(input, "w-20")} inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value) || 0)} />
+          </div>
           <p className="text-sm">
-            {t("journal.backtest.price")}: <span className="font-medium tabular-nums">{last ? last.c.toFixed(digits) : "—"}</span> · {t("journal.backtest.balance")}: <span className="tabular-nums">{formatMoney(Math.round(balance * 10 ** currencyDecimals(account.currency)), account.currency)}</span>
+            {t("journal.backtest.riskAmount")}: <span className="font-semibold tabular-nums">{money(risk)}</span>
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            {kind !== "market" && (
+              <Field label={t("journal.backtest.orderPrice")} className="col-span-2">
+                <input className={input} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+              </Field>
+            )}
             <Field label={t("journal.backtest.stop")}>
               <input className={input} inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />
             </Field>
             <Field label={t("journal.backtest.target")}>
               <input className={input} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
             </Field>
-            <Field label={t("journal.backtest.riskPct")}>
-              <input className={input} inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
-            </Field>
           </div>
-          <div className="flex gap-2">
-            <button type="button" disabled={!last} className={cn(btnPrimary, "bg-emerald-600")} onClick={() => open("buy")}>
+          <div className="flex justify-between text-sm tabular-nums">
+            <span>
+              {t("journal.backtest.reward")}: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{preview?.reward != null ? money(preview.reward) : "—"}</span>
+            </span>
+            <span>
+              {t("journal.backtest.riskWord")}: <span className="font-semibold text-red-700 dark:text-red-400">{money(risk)}</span>
+            </span>
+            <span>R:R {preview?.rr != null ? preview.rr.toFixed(2) : "—"}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t("journal.backtest.price")}: <span className="tabular-nums">{market != null ? market.toFixed(digits ?? 5) : "—"}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" disabled={market == null} className={cn(btnPrimary, "justify-center bg-emerald-600")} onClick={() => place("buy")}>
               {t("journal.backtest.buy")}
             </button>
-            <button type="button" disabled={!last} className={cn(btnPrimary, "bg-red-600")} onClick={() => open("sell")}>
+            <button type="button" disabled={market == null} className={cn(btnPrimary, "justify-center bg-red-600")} onClick={() => place("sell")}>
               {t("journal.backtest.sell")}
             </button>
           </div>
-          {positions.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2 rounded-md bg-muted px-2 py-1 text-sm tabular-nums">
-              <span>
-                {t(`journal.backtest.${p.side}`)} {p.entry.toFixed(digits)} · SL {p.stop} · TP {p.target ?? "—"}
-              </span>
-              <button type="button" className={cn("rounded px-2 py-0.5 text-xs hover:bg-background", focus)} onClick={() => closeNow(p)}>
-                {t("journal.backtest.closeNow")}
-              </button>
-            </div>
-          ))}
         </section>
-        <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
-          <h3 className="text-sm font-semibold">{t("journal.backtest.results")}</h3>
-          <table className="text-sm tabular-nums">
-            <tbody>
-              <tr>
-                <td className="text-muted-foreground">{t("journal.backtest.total")}</td>
-                <td className="text-right font-medium">{sum.total}</td>
-              </tr>
-              <tr>
-                <td className="text-muted-foreground">{t("journal.backtest.won")}</td>
-                <td className="text-right font-medium">{sum.won}</td>
-              </tr>
-              <tr>
-                <td className="text-muted-foreground">{t("journal.backtest.lost")}</td>
-                <td className="text-right font-medium">{sum.lost}</td>
-              </tr>
-              <tr>
-                <td className="text-muted-foreground">{t("journal.backtest.profit")}</td>
-                <td className={cn("text-right font-medium", pnlClass(sum.pnl))}>{money(sum.pnl)}</td>
-              </tr>
-            </tbody>
-          </table>
+
+        <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-border p-4">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm tabular-nums">
+            <h2 className="mr-auto font-semibold">{t("journal.backtest.positions")}</h2>
+            <span>
+              {t("journal.backtest.balance")}: <span className="font-semibold">{money(balance)}</span>
+            </span>
+            <span>
+              {t("journal.backtest.realized")}: <span className={cn("font-semibold", pnlClass(sum.pnl))}>{money(sum.pnl, true)}</span>
+            </span>
+            <span>
+              {t("journal.backtest.unrealized")}: <span className={cn("font-semibold", pnlClass(open))}>{money(open, true)}</span>
+            </span>
+            <span>
+              {sum.total} · {t("journal.backtest.won")} {sum.won} · {t("journal.backtest.lost")} {sum.lost}
+            </span>
+          </div>
+          <div className="overflow-auto">
+            <table className="w-full text-sm tabular-nums">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1 font-medium">#</th>
+                  <th className="py-1 font-medium">{t("journal.backtest.side")}</th>
+                  <th className="py-1 font-medium">{t("journal.backtest.status")}</th>
+                  <th className="py-1 font-medium">{t("journal.backtest.opened")}</th>
+                  <th className="py-1 text-right font-medium">{t("journal.backtest.entryCol")}</th>
+                  <th className="py-1 text-right font-medium">SL / TP</th>
+                  <th className="py-1 text-right font-medium">{t("journal.backtest.pnl")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {pending.map((o) => (
+                  <tr key={`o${o.id}`} className="border-t border-border">
+                    <td className="py-1.5">{o.id}</td>
+                    <td className={o.side === "buy" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{t(`journal.backtest.${o.side}`)}</td>
+                    <td>{t(`journal.backtest.kinds.${o.type}`)}</td>
+                    <td>{formatDateTime(iso(o.placedS), zone)}</td>
+                    <td className="text-right">{o.price}</td>
+                    <td className="text-right">
+                      {o.stop} / {o.target ?? "—"}
+                    </td>
+                    <td className="text-right text-muted-foreground">—</td>
+                    <td className="text-right">
+                      <button type="button" className={cn(btnDanger, "px-2 py-0.5 text-xs")} onClick={() => setPending((l) => l.filter((x) => x.id !== o.id))}>
+                        {t("journal.backtest.cancelOrder")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {positions.map((p) => {
+                  const u = market == null ? 0 : unrealized(p, market);
+                  return (
+                    <tr key={`p${p.id}`} className="border-t border-border">
+                      <td className="py-1.5">{p.id}</td>
+                      <td className={p.side === "buy" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{t(`journal.backtest.${p.side}`)}</td>
+                      <td>{t("journal.backtest.open")}</td>
+                      <td>{formatDateTime(iso(p.openS), zone)}</td>
+                      <td className="text-right">{+p.entry.toFixed(digits ?? 5)}</td>
+                      <td className="text-right">
+                        {p.stop} / {p.target ?? "—"}
+                      </td>
+                      <td className={cn("text-right font-medium", pnlClass(u))}>{money(u, true)}</td>
+                      <td className="text-right">
+                        <button type="button" className={cn(btn, "px-2 py-0.5 text-xs")} onClick={() => closeNow(p)}>
+                          {t("journal.backtest.closeNow")}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {[...closed].reverse().map((c) => (
+                  <tr key={`c${c.id}`} className="border-t border-border text-muted-foreground">
+                    <td className="py-1.5">{c.id}</td>
+                    <td>{t(`journal.backtest.${c.side}`)}</td>
+                    <td>{t(`journal.backtest.reasons.${c.reason}`)}</td>
+                    <td>{formatDateTime(iso(c.openS), zone)}</td>
+                    <td className="text-right">
+                      {+c.entry.toFixed(digits ?? 5)} → {+c.exit.toFixed(digits ?? 5)}
+                    </td>
+                    <td className="text-right">
+                      {c.stop} / {c.target ?? "—"}
+                    </td>
+                    <td className={cn("text-right font-medium", pnlClass(c.pnl))}>{money(c.pnl, true)}</td>
+                    <td />
+                  </tr>
+                ))}
+                {!pending.length && !positions.length && !closed.length && (
+                  <tr>
+                    <td colSpan={8} className="py-3 text-center text-muted-foreground">
+                      {t("journal.backtest.noPositions")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
           <p className="text-xs text-muted-foreground">{t("journal.backtest.saved")}</p>
         </section>
       </div>
+      <p className="text-xs text-muted-foreground">{t("journal.backtest.keys")}</p>
     </div>
   );
 }
 
-const W = 900;
-const H = 360;
-const RIGHT = 70;
-
-function Bars({ bars, tfS, positions, closed, digits }: { bars: Candle[]; tfS: number; positions: Position[]; closed: Closed[]; digits: number }) {
-  const levels = positions.flatMap((p) => [p.entry, p.stop, p.target]).filter((v): v is number => v != null);
-  const prices = [...bars.flatMap((b) => [b.l, b.h]), ...levels];
-  const a = Math.min(...prices);
-  const b = Math.max(...prices);
-  const pad = (b - a) * 0.05 || 1;
-  const lo = a - pad;
-  const hi = b + pad;
-  const bw = (W - RIGHT) / SHOW;
-  const x = (i: number) => i * bw + bw / 2;
-  const y = (p: number) => H - ((p - lo) / (hi - lo)) * H;
-  const index = (s: number) => bars.findIndex((c) => c.t <= s && s < c.t + tfS);
-  const last = bars[bars.length - 1];
-  const line = (v: number, cls: string, key: string) => (
-    <line key={key} x1={0} x2={W - RIGHT} y1={y(v)} y2={y(v)} className={cls} strokeDasharray="4 3" />
-  );
+function ChartBox({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-lg border border-border bg-background" role="img" aria-label={t("journal.backtest.title")}>
-      {bars.map((c, i) => {
-        const up = c.c >= c.o;
-        const cls = up ? "fill-emerald-600 stroke-emerald-600" : "fill-red-600 stroke-red-600";
-        const top = y(Math.max(c.o, c.c));
-        return (
-          <g key={c.t} className={cls}>
-            <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} strokeWidth={1} />
-            <rect x={x(i) - bw * 0.35} width={bw * 0.7} y={top} height={Math.max(1, y(Math.min(c.o, c.c)) - top)} />
-          </g>
-        );
-      })}
-      {positions.flatMap((p) => [
-        line(p.entry, "stroke-sky-500", `e${p.id}`),
-        line(p.stop, "stroke-red-500", `s${p.id}`),
-        ...(p.target != null ? [line(p.target, "stroke-emerald-500", `t${p.id}`)] : []),
-      ])}
-      {closed.map((c) => {
-        const i = index(c.closeS - 1);
-        if (i < 0) return null;
-        return <circle key={c.id} cx={x(i)} cy={y(c.exit)} r={4} className={c.pnl >= 0 ? "fill-emerald-500" : "fill-red-500"} />;
-      })}
-      {last && (
-        <>
-          <line x1={0} x2={W - RIGHT} y1={y(last.c)} y2={y(last.c)} className="stroke-muted-foreground" strokeWidth={0.5} />
-          <text x={W - RIGHT + 4} y={y(last.c) + 4} className="fill-foreground text-[11px] tabular-nums">
-            {last.c.toFixed(digits)}
-          </text>
-        </>
-      )}
-      <text x={W - RIGHT + 4} y={12} className="fill-muted-foreground text-[11px] tabular-nums">
-        {hi.toFixed(digits)}
-      </text>
-      <text x={W - RIGHT + 4} y={H - 4} className="fill-muted-foreground text-[11px] tabular-nums">
-        {lo.toFixed(digits)}
-      </text>
-    </svg>
+    <div className="relative">
+      <span className="absolute left-2 top-2 z-10 rounded bg-muted px-1.5 text-xs font-semibold">{label}</span>
+      {children}
+    </div>
   );
 }
+
+function TfSelect({ label, value, onChange }: { label: string; value: Timeframe | null; onChange: (v: Timeframe | null) => void }) {
+  return (
+    <select aria-label={label} className={cn(input, "w-auto")} value={value ?? ""} onChange={(e) => onChange((e.target.value || null) as Timeframe | null)}>
+      {TIMEFRAMES.map((v) => (
+        <option key={v} value={v}>
+          {v}
+        </option>
+      ))}
+    </select>
+  );
+}
+

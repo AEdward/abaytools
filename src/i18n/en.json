@@ -922,7 +922,8 @@
       "playbooks": "Playbooks",
       "reports": "Reports",
       "prop": "Prop rules",
-      "backtest": "Backtesting"
+      "backtest": "Backtesting",
+      "chart": "Chart"
     },
     "common": {
       "save": "Save",
@@ -1319,7 +1320,8 @@
         "breakdown": "Breakdown",
         "compare": "Winners vs losers",
         "score": "Abay Score",
-        "excursion": "MAE / MFE"
+        "excursion": "MAE / MFE",
+        "insights": "Insights"
       },
       "cols": {
         "total": "Total",
@@ -1472,7 +1474,7 @@
     },
     "backtest": {
       "title": "Backtesting",
-      "intro": "Pick a start time. Candles after it stay hidden; step or play forward and trade as if it were live. Trades are saved to the backtest account with no spread or commission.",
+      "intro": "Pick a start time (and an end if you like). Candles after the cursor stay hidden; step or play forward and trade as if it were live. Sessions are saved, so you can stop and resume later. Trades go to the backtest account with no spread or commission.",
       "noAccountTitle": "No backtest account yet",
       "noAccountBody": "Add an account with the type \"Backtest\" in Accounts, then come back here.",
       "account": "Backtest account",
@@ -1504,8 +1506,61 @@
         "stopNeeded": "Enter a stop loss.",
         "stopSide": "The stop must be below the price for a buy and above it for a sell.",
         "targetSide": "The target must be above the price for a buy and below it for a sell.",
-        "risk": "Enter a risk % above 0."
-      }
+        "risk": "Enter a risk % above 0.",
+        "priceNeeded": "Enter the order price.",
+        "limitSide": "A buy limit goes below the price, a sell limit above it.",
+        "stopOrderSide": "A buy stop goes above the price, a sell stop below it."
+      },
+      "saved_sessions": "Saved sessions",
+      "progress": "{pct}% done",
+      "tradesWord": "trades",
+      "resume": "Resume",
+      "endOptional": "End time (optional)",
+      "endAfter": "The end must be after the start.",
+      "today": "Today",
+      "saveExit": "Save & exit",
+      "progressLabel": "Session progress",
+      "chartA": "Chart 1 timeframe",
+      "chartB": "Chart 2 timeframe",
+      "oneChart": "One chart",
+      "addChart": "Add a second chart",
+      "clickSets": "Click on the chart sets:",
+      "pick": {
+        "stop": "Stop",
+        "target": "Target",
+        "price": "Price"
+      },
+      "placeOrder": "Place order",
+      "kinds": {
+        "market": "Market",
+        "limit": "Limit",
+        "stop": "Stop order"
+      },
+      "basis": {
+        "current": "Current balance",
+        "initial": "Starting balance"
+      },
+      "riskAmount": "Money at risk",
+      "orderPrice": "Order price",
+      "reward": "Reward",
+      "riskWord": "Risk",
+      "positions": "Positions",
+      "realized": "Realized",
+      "unrealized": "Open P&L",
+      "side": "Side",
+      "status": "Status",
+      "opened": "Opened",
+      "entryCol": "Entry",
+      "pnl": "P&L",
+      "cancelOrder": "Cancel",
+      "open": "Open",
+      "reasons": {
+        "stop": "Stopped",
+        "target": "Target hit",
+        "manual": "Closed"
+      },
+      "noPositions": "No orders yet.",
+      "keys": "Space = play / pause, → = next bar. Scroll on a chart to zoom, drag to move."
     },
     "backup": {
       "title": "Backup",
@@ -1526,7 +1581,49 @@
       "balance": "Balance",
       "equity": "Equity",
       "fromMt5": "Live from MT5",
-      "fromJournal": "Starting balance plus the net P&L of the journal's trades"
+      "fromJournal": "Starting balance plus deposits and withdrawals plus the net P&L of the journal's trades"
+    },
+    "cash": {
+      "button": "Deposits & withdrawals",
+      "title": "Deposits & withdrawals: {name}",
+      "intro": "Money added to or taken out of the account. They count toward the balance but not toward your trading profit. MT5 deposits and withdrawals are added on sync. If the starting balance already includes your first deposit, set the starting balance to 0 or delete that deposit.",
+      "date": "Date",
+      "amount": "Amount ({currency})",
+      "amountShort": "Amount",
+      "amountHint": "Use a minus sign for a withdrawal, e.g. -500.",
+      "note": "Note",
+      "add": "Add",
+      "none": "No deposits or withdrawals yet.",
+      "total": "Total"
+    },
+    "insights": {
+      "title": "Insights",
+      "and": "and",
+      "none": "Not enough closed trades yet. Insights start after 10 closed trades, from groups of 3 or more.",
+      "focusHead": "Only {labels} ({dim}):",
+      "focusBody": "{labels} made {share}% of your profit; everything else came to {rest}. Trading only those would have made {ifOnly} instead of {total}.",
+      "focusBodyLoss": "Overall you're at {total}, but {labels} made {ifOnly}; everything else came to {rest}.",
+      "leakHead": "{label} ({dim}) costs you",
+      "leakBody": "{net} over {n} trades. Consider skipping it or trading it smaller.",
+      "mistakesHead": "Trades tagged with a mistake cost you",
+      "mistakesBody": "{net} over {n} trades.",
+      "dashboardTitle": "Top insight",
+      "more": "All insights"
+    },
+    "livechart": {
+      "noMt5Title": "Charts need MT5",
+      "noMt5Body": "Link an account to MT5 in Accounts. Prices come live from the MT5 on this PC.",
+      "note": "Live prices from your MT5 (updated every few seconds while MT5 is open). Your trades on this symbol are marked: arrow = entry, dot = exit. Scroll to zoom, drag to move."
+    },
+    "draw": {
+      "title": "Draw:",
+      "hline": "Line",
+      "trend": "Trend",
+      "fib": "Fibonacci",
+      "undo": "Undo",
+      "clear": "Delete all drawings",
+      "first": "Click the chart to place it.",
+      "second": "Now click the second point."
     }
   }
 }

@@ -138,6 +138,8 @@ pub fn run() {
             journal::journal_dir,
             journal::journal_settings,
             journal::journal_set_settings,
+            journal::journal_get_value,
+            journal::journal_set_value,
             journal::journal_accounts,
             journal::journal_save_account,
             journal::journal_archive_account,
@@ -182,6 +184,10 @@ pub fn run() {
             journal::backup::journal_auto_backup,
             journal::backup::journal_backups_dir,
             journal::backup::journal_restore,
+            journal::news::journal_news,
+            journal::cash::journal_cash,
+            journal::cash::journal_save_cash,
+            journal::cash::journal_delete_cash,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

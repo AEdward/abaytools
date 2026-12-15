@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, FileUp, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Banknote, FileUp, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi, type Account, type AccountInput, type AccountKind, type Mt5Terminal, type Platform } from "./api";
 import { OFFSETS, formatDateTime, formatMoney, minorToInput, offsetLabel } from "./format";
 import { ImportPanel } from "./ImportDialog";
+import { CashPanel } from "./CashPanel";
 import { useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
 
@@ -186,7 +187,7 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
   );
 }
 
-function AccountCard({ a, onEdit, onImport }: { a: Account; onEdit: () => void; onImport: () => void }) {
+function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () => void; onImport: () => void; onCash: () => void }) {
   const reload = useJournal((s) => s.reloadAccounts);
   const bump = useJournal((s) => s.bump);
   const zone = useZone();
@@ -255,6 +256,10 @@ function AccountCard({ a, onEdit, onImport }: { a: Account; onEdit: () => void; 
             {t("journal.import.button")}
           </button>
         )}
+        <button type="button" className={btn} onClick={onCash}>
+          <Banknote className="size-3.5" aria-hidden />
+          {t("journal.cash.button")}
+        </button>
         <button type="button" className={btn} onClick={onEdit}>
           <Pencil className="size-3.5" aria-hidden />
           {t("journal.common.edit")}
@@ -282,6 +287,7 @@ export default function AccountsPage() {
   const accounts = useJournal((s) => s.accounts);
   const [editing, setEditing] = useState<AccountInput | null>(null);
   const [importing, setImporting] = useState<Account | null>(null);
+  const [cashFor, setCashFor] = useState<Account | null>(null);
   const toInput = (a: Account): AccountInput => ({ ...a, startingBalance: minorToInput(a.startingBalance, a.currency) });
 
   return (
@@ -306,7 +312,7 @@ export default function AccountsPage() {
       ) : (
         <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
           {accounts.map((a) => (
-            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} onImport={() => setImporting(a)} />
+            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} onImport={() => setImporting(a)} onCash={() => setCashFor(a)} />
           ))}
         </ul>
       )}
@@ -315,6 +321,9 @@ export default function AccountsPage() {
       </Dialog>
       <Dialog open={!!importing} wide title={t("journal.import.title").replace("{name}", importing?.name ?? "")} onClose={() => setImporting(null)}>
         {importing && <ImportPanel account={importing} onDone={() => setImporting(null)} />}
+      </Dialog>
+      <Dialog open={!!cashFor} wide title={t("journal.cash.title").replace("{name}", cashFor?.name ?? "")} onClose={() => setCashFor(null)}>
+        {cashFor && <CashPanel account={cashFor} />}
       </Dialog>
     </div>
   );
