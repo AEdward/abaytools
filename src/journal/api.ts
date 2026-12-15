@@ -126,6 +126,7 @@ export interface Mt5Account {
 export interface SyncResult {
   newDeals: number;
   tradesUpdated: number;
+  newCash?: number;
 }
 
 export type DateOrder = "auto" | "dmy" | "mdy";

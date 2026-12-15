@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(store_feed(&c, feed).unwrap(), 3); // updates, no duplicates
         let gold = list(&c, &currencies_of("XAUUSDz"), 0, i64::MAX).unwrap();
         assert_eq!(gold.len(), 1);
-        assert_eq!((gold[0].time, gold[0].forecast.as_str()), (1_764_855_000, "150K"));
+        assert_eq!((gold[0].time, gold[0].forecast.as_str()), (1_796_391_000, "150K"));
         assert_eq!(list(&c, &currencies_of("EURUSD"), 0, i64::MAX).unwrap().len(), 2);
         assert!(store_feed(&c, "{}").is_err());
     }

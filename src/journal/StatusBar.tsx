@@ -41,7 +41,9 @@ export function OnlineBadge() {
 export function journalBalances(accounts: Account[], trades: Trade[], cash: CashFlow[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const byId = new Map(accounts.map((a) => [a.id, a]));
-  for (const a of accounts) out.set(a.currency, (out.get(a.currency) ?? 0) + a.startingBalance);
+  // An account whose deposits came from MT5 already has its first deposit there.
+  const fromMt5 = new Set(cash.filter((c) => c.fromMt5).map((c) => c.accountId));
+  for (const a of accounts) out.set(a.currency, (out.get(a.currency) ?? 0) + (fromMt5.has(a.id) ? 0 : a.startingBalance));
   for (const tr of trades) {
     const a = byId.get(tr.accountId);
     if (a) out.set(a.currency, (out.get(a.currency) ?? 0) + tr.netPnl);

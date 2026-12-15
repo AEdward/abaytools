@@ -72,7 +72,7 @@ export async function autoSync() {
   for (const a of linked) {
     try {
       const r = await journalApi.mt5Sync(a.id);
-      changed ||= r.newDeals > 0 || r.tradesUpdated > 0;
+      changed ||= r.newDeals > 0 || r.tradesUpdated > 0 || (r.newCash ?? 0) > 0;
     } catch {
       // MT5 closed or logged in elsewhere: try again next time.
     }

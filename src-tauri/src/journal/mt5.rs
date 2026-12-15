@@ -263,6 +263,8 @@ pub fn rebuild_all(conn: &Connection, account_id: &str) -> AppResult<()> {
 pub struct SyncResult {
     pub new_deals: usize,
     pub trades_updated: usize,
+    /// Deposits / withdrawals added by this sync.
+    pub new_cash: usize,
 }
 
 /// Stores new deals (duplicates by ticket are skipped) and rebuilds the positions they touch.
@@ -314,7 +316,7 @@ pub fn import_deals(conn: &Connection, account_id: &str, deals: &[Deal]) -> AppR
     }
     tx.execute("UPDATE accounts SET last_sync_at=?2 WHERE id=?1", params![account.id, ts]).map_err(db_err)?;
     tx.commit().map_err(db_err)?;
-    Ok(SyncResult { new_deals, trades_updated: touched.len() })
+    Ok(SyncResult { new_deals, trades_updated: touched.len(), new_cash: 0 })
 }
 
 // ---------- commands ----------
@@ -368,9 +370,9 @@ pub async fn journal_mt5_sync(j: State<'_, Journal>, account_id: String) -> AppR
             c.execute("UPDATE accounts SET server_offset_min=?2 WHERE id=?1", params![account.id, answer.server_offset_min]).map_err(db_err)?;
             rebuild_all(c, &account.id)?;
         }
-        let r = import_deals(c, &account.id, &answer.deals)?;
+        let mut r = import_deals(c, &account.id, &answer.deals)?;
         let account = get_account(c, &account.id)?;
-        super::cash::import_mt5(c, &account, &answer.cash)?;
+        r.new_cash = super::cash::import_mt5(c, &account, &answer.cash)?;
         Ok(r)
     })
 }

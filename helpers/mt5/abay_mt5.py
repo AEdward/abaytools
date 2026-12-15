@@ -144,9 +144,8 @@ def cmd_deals(mt5, args):
     rows = []
     cash = []
     for d in deals:
-        if d.type == DEAL_BALANCE and d.profit:
-            cash.append({"ticket": str(d.ticket), "timeMsc": d.time_msc, "amount": d.profit, "comment": d.comment})
-            continue
+        if d.type == DEAL_BALANCE:
+            continue  # deposits come from the full history below
         if d.type not in DEAL_TYPES or d.entry not in ENTRIES:
             continue  # balance, credit, bonus and other non-trade deals
         info = mt5.symbol_info(d.symbol)
@@ -169,6 +168,10 @@ def cmd_deals(mt5, args):
             "tp": f"{st['tp']:.{digits}f}" if st.get("tp") else None,
             "comment": d.comment,
         })
+    # Deposits and withdrawals from the whole account history (few rows; duplicates skip by ticket).
+    for d in mt5.history_deals_get(0, end) or []:
+        if d.type == DEAL_BALANCE and d.profit:
+            cash.append({"ticket": str(d.ticket), "timeMsc": d.time_msc, "amount": d.profit, "comment": d.comment})
     res = {"ok": True, "login": str(a.login), "currency": a.currency, "serverOffsetMin": server_offset_min(mt5), "deals": rows, "cash": cash}
     mt5.shutdown()
     out(res)
