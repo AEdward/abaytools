@@ -152,7 +152,7 @@ function Live({ accountId }: { accountId: string }) {
         <DrawToolbar d={draw} />
       </div>
       <ErrorNote text={error} />
-      <LwChart handle={handle} settings={settings} indicators={indicators} drawings={draw.drawings} onPick={(p, tm) => draw.click(p, tm)} candles={candles} tfS={tfS} markers={markers} news={news} zone={zone} digits={digits} fitKey={`${symbol}:${tf}`} height={520} />
+      <LwChart handleRef={handle} settings={settings} indicators={indicators} drawings={draw.drawings} onPick={(p, tm) => draw.click(p, tm)} candles={candles} tfS={tfS} markers={markers} news={news} zone={zone} digits={digits} fitKey={`${symbol}:${tf}`} height={520} />
       <p className="text-xs text-muted-foreground">{t("journal.livechart.note")}</p>
     </div>
   );

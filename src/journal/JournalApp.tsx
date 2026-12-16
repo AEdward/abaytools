@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { BarChart3, CalendarClock, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, Sheet, Trophy, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { JOURNAL_NAME, licenseCovers } from "@/config/flavor";
@@ -24,6 +24,8 @@ import PropPage from "./PropPage";
 import BacktestPage from "./BacktestPage";
 import ChartPage from "./ChartPage";
 import EconomicPage from "./EconomicPage";
+import ChallengePage from "./ChallengePage";
+import SheetsPage from "./SheetsPage";
 import { FilterBar } from "./FilterBar";
 import { BalanceBadge, OnlineBadge } from "./StatusBar";
 
@@ -37,6 +39,8 @@ const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/playbooks", icon: BookMarked, key: "playbooks" },
   { to: "/reports", icon: BarChart3, key: "reports" },
   { to: "/prop", icon: ShieldCheck, key: "prop" },
+  { to: "/challenge", icon: Trophy, key: "challenge" },
+  { to: "/sheets", icon: Sheet, key: "sheets" },
   { to: "/backtest", icon: FlaskConical, key: "backtest" },
   { to: "/accounts", icon: Wallet, key: "accounts" },
   { to: "/settings", icon: Settings, key: "settings" },
@@ -140,6 +144,8 @@ function Shell() {
             <Route path="/backtest" element={<BacktestPage />} />
             <Route path="/chart" element={<ChartPage />} />
             <Route path="/economic" element={<EconomicPage />} />
+            <Route path="/challenge" element={<ChallengePage />} />
+            <Route path="/sheets" element={<SheetsPage />} />
             <Route path="/playbooks" element={<PlaybooksPage />} />
             <Route path="/days" element={<DaysPage />} />
             <Route path="/accounts" element={<AccountsPage />} />

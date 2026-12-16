@@ -515,11 +515,11 @@ function Run({ initial, account, onSave, onExit }: { initial: SavedSession; acco
 
       <div className={cn("grid gap-3", tfB ? "lg:grid-cols-2" : "")}>
         <ChartBox label={tfA}>
-          <LwChart handle={handleA} settings={settings} indicators={indicators} candles={shownA} tfS={TF_S[tfA]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfA}`} height={tfB ? 380 : 440} />
+          <LwChart handleRef={handleA} settings={settings} indicators={indicators} candles={shownA} tfS={TF_S[tfA]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfA}`} height={tfB ? 380 : 440} />
         </ChartBox>
         {tfB && (
           <ChartBox label={tfB}>
-            <LwChart handle={handleB} settings={settings} indicators={indicators} candles={shownB} tfS={TF_S[tfB]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfB}`} height={380} />
+            <LwChart handleRef={handleB} settings={settings} indicators={indicators} candles={shownB} tfS={TF_S[tfB]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfB}`} height={380} />
           </ChartBox>
         )}
       </div>

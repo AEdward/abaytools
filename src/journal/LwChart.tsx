@@ -96,7 +96,7 @@ export interface LwChartProps {
   onPick?: (price: number, t: number | null) => void;
   /** Change to re-fit the view (new symbol / timeframe). */
   fitKey?: string;
-  handle?: RefObject<ChartHandle | null>;
+  handleRef?: RefObject<ChartHandle | null>;
 }
 
 const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -136,7 +136,7 @@ const dedupe = (pts: { t: number; v: number }[]) => {
   return pts.filter((p) => !seen.has(p.t) && seen.add(p.t)).map((p) => ({ time: ts(p.t), value: p.v }));
 };
 
-export function LwChart({ candles, tfS, markers = [], lines = [], pane, news = [], indicators = [], drawings = [], settings = DEFAULT_SETTINGS, zone, height = 380, digits, onPick, fitKey, handle }: LwChartProps) {
+export function LwChart({ candles, tfS, markers = [], lines = [], pane, news = [], indicators = [], drawings = [], settings = DEFAULT_SETTINGS, zone, height = 380, digits, onPick, fitKey, handleRef }: LwChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const api = useRef<{ chart: IChartApi; series: ISeriesApi<"Candlestick">; marks: ISeriesMarkersPluginApi<Time> } | null>(null);
   const shown = useRef<Candle[]>([]);
@@ -175,8 +175,8 @@ export function LwChart({ candles, tfS, markers = [], lines = [], pane, news = [
       const f = (v: number) => series.priceFormatter().format(v);
       setLegend({ ohlc: `O ${f(bar.open)}  H ${f(bar.high)}  L ${f(bar.low)}  C ${f(bar.close)}`, news: newsAt.current.get(p.time as number) ?? [] });
     });
-    if (handle) {
-      handle.current = {
+    if (handleRef) {
+      handleRef.current = {
         fit: () => chart.timeScale().fitContent(),
         reset: () => {
           chart.priceScale("right").applyOptions({ autoScale: true });
@@ -193,7 +193,7 @@ export function LwChart({ candles, tfS, markers = [], lines = [], pane, news = [
       drawn.current = { lines: [], series: [], marks: [] };
       extra.current = [];
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; handle is a stable ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; handleRef is a stable ref
   }, []);
 
   useEffect(() => {
@@ -307,60 +307,98 @@ export function LwChart({ candles, tfS, markers = [], lines = [], pane, news = [
     }
   }, [drawings, candles, tfS]);
 
-  // Lower panes: running P&L, oscillators, news strip. Rebuilt together so pane order stays right.
+  // Lower panes: oscillators, running P&L, news strip. The series are built only when the layout
+  // changes (an indicator added, a pane shown); live prices just refresh their data.
+  const hasPane = !!pane?.length;
+  const hasNews = news.length > 0;
+  const layoutKey = JSON.stringify([indicators.map((i) => [i.id, i.kind, i.period, i.color]), hasPane, hasNews]);
+  const feeders = useRef<((c: Candle[]) => void)[]>([]);
+  const dataRef = useRef({ pane, news, tfS });
+  useEffect(() => {
+    dataRef.current = { pane, news, tfS };
+  });
+
   useEffect(() => {
     const a = api.current;
     if (!a) return;
     for (const sr of extra.current) a.chart.removeSeries(sr);
     extra.current = [];
-    for (let i = a.chart.panes().length - 1; i > 0; i--) a.chart.removePane(i);
+    feeders.current = [];
+    // Drop lower panes left empty (never the price pane).
+    for (const p of [...a.chart.panes()].reverse()) if (p.paneIndex() > 0 && p.getSeries().length === 0) a.chart.removePane(p.paneIndex());
     let paneN = 1;
     const add = <T extends SeriesType>(sr: ISeriesApi<T>) => {
       extra.current.push(sr as unknown as ISeriesApi<SeriesType>);
       return sr;
     };
-    const line = (data: { t: number; v: number }[], color: string, pane: number, width: 1 | 2 = 2) =>
-      add(a.chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, pane)).setData(dedupe(data));
+    const lineSeries = (color: string, target: number, width: 1 | 2 = 2) =>
+      add(a.chart.addSeries(LineSeries, { color, lineWidth: width, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, target));
+    const heights: [number, number][] = [];
 
     for (const spec of indicators) {
-      const out = compute(spec, candles);
       const onPrice = OVERLAY.includes(spec.kind);
       const target = onPrice ? 0 : paneN++;
       if (spec.kind === "macd") {
-        line(out.macd, spec.color, target);
-        line(out.signal, "#f59e0b", target, 1);
-        add(a.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, target)).setData(
-          dedupe(out.hist).map((p) => ({ ...p, color: p.value >= 0 ? "#16a34a88" : "#dc262688" })),
-        );
+        const m = lineSeries(spec.color, target);
+        const sg = lineSeries("#f59e0b", target, 1);
+        const h = add(a.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, target));
+        feeders.current.push((c) => {
+          const out = compute(spec, c);
+          m.setData(dedupe(out.macd));
+          sg.setData(dedupe(out.signal));
+          h.setData(dedupe(out.hist).map((p) => ({ ...p, color: p.value >= 0 ? "#16a34a88" : "#dc262688" })));
+        });
       } else if (spec.kind === "bb") {
-        line(out.mid, spec.color, target, 1);
-        line(out.up, spec.color, target, 1);
-        line(out.lo, spec.color, target, 1);
-      } else line(out.main, spec.color, target);
-      if (!onPrice) a.chart.panes()[target]?.setHeight(90);
-    }
-    if (pane?.length) {
-      line(pane, "#0ea5e9", paneN);
-      a.chart.panes()[paneN]?.setHeight(80);
-      paneN++;
-    }
-    newsAt.current = new Map();
-    if (news.length && candles.length) {
-      const strip: { time: UTCTimestamp; value: number; color: string }[] = [];
-      for (const n of news) {
-        const t = snap(candles, n.t, tfS);
-        if (t == null) continue;
-        newsAt.current.set(t, [...(newsAt.current.get(t) ?? []), n.text]);
-        if (!strip.some((s) => s.time === t && s.color === "#dc2626")) strip.push({ time: ts(t), value: 1, color: n.color });
+        const [mid, up, lo] = [lineSeries(spec.color, target, 1), lineSeries(spec.color, target, 1), lineSeries(spec.color, target, 1)];
+        feeders.current.push((c) => {
+          const out = compute(spec, c);
+          mid.setData(dedupe(out.mid));
+          up.setData(dedupe(out.up));
+          lo.setData(dedupe(out.lo));
+        });
+      } else {
+        const l = lineSeries(spec.color, target);
+        feeders.current.push((c) => l.setData(dedupe(compute(spec, c).main)));
       }
-      strip.sort((x, y) => x.time - y.time);
-      const uniq = strip.filter((s, i) => i === 0 || s.time !== strip[i - 1].time);
-      const sr = add(a.chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "volume" } }, paneN));
-      sr.setData(uniq);
-      sr.priceScale().applyOptions({ visible: false });
-      a.chart.panes()[paneN]?.setHeight(28);
+      if (!onPrice) heights.push([target, 90]);
     }
-  }, [indicators, pane, news, candles, tfS]);
+    if (hasPane) {
+      const l = lineSeries("#0ea5e9", paneN);
+      feeders.current.push(() => l.setData(dedupe(dataRef.current.pane ?? [])));
+      heights.push([paneN, 80]);
+    }
+    if (hasNews) {
+      // A thin band along the bottom of the price pane, on its own hidden overlay scale (an extra
+      // pane for it upset the chart's layout).
+      const sr = add(a.chart.addSeries(HistogramSeries, { priceScaleId: "news", priceLineVisible: false, lastValueVisible: false, priceFormat: { type: "volume" } }, 0));
+      sr.priceScale().applyOptions({ scaleMargins: { top: 0.96, bottom: 0 } });
+      feeders.current.push((c) => {
+        const { news: list, tfS: step } = dataRef.current;
+        newsAt.current = new Map();
+        const strip: { time: UTCTimestamp; value: number; color: string }[] = [];
+        for (const n of list) {
+          const t = snap(c, n.t, step);
+          if (t == null) continue;
+          newsAt.current.set(t, [...(newsAt.current.get(t) ?? []), n.text]);
+          strip.push({ time: ts(t), value: 1, color: n.color });
+        }
+        // One bar per time; high impact wins.
+        strip.sort((x, y) => x.time - y.time || (x.color === "#dc2626" ? -1 : 1));
+        sr.setData(strip.filter((s, i) => i === 0 || s.time !== strip[i - 1].time));
+      });
+    } else newsAt.current = new Map();
+    // Heights once the panes exist.
+    requestAnimationFrame(() => {
+      const panes = api.current?.chart.panes() ?? [];
+      for (const [i, h] of heights) panes[i]?.setHeight(h);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- layoutKey carries the layout
+  }, [layoutKey]);
+
+  useEffect(() => {
+    if (!candles.length) return;
+    for (const f of feeders.current) f(candles);
+  }, [candles, pane, news, tfS, layoutKey]);
 
   return (
     <div className="relative">
