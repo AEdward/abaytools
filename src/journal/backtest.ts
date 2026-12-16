@@ -96,7 +96,8 @@ export function fills(o: Pending, bar: Candle): boolean {
 export function checkPending(side: Side, type: OrderType, market: number, price: number): string | null {
   if (!Number.isFinite(price) || price <= 0) return "priceNeeded";
   const wantBelow = (side === "buy") === (type === "limit");
-  return wantBelow ? (price < market ? null : "limitSide") : price > market ? null : "stopOrderSide";
+  const ok = wantBelow ? price < market : price > market;
+  return ok ? null : type === "limit" ? "limitSide" : "stopOrderSide";
 }
 
 /** Walks one bar: fills pending orders (at their price), then closes positions on stop / target.
