@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "./format";
-import { useZone } from "./store";
+import { useJournal, useZone } from "./store";
 import { computeStats, dailyTotals, equityCurve } from "./stats";
 import { useViewTrades } from "./useViewTrades";
 import { DailyBars, EquityChart } from "./charts";
@@ -17,6 +17,25 @@ function Tile({ label, value, sub, tone }: { label: string; value: string; sub?:
       <span className="text-xs text-muted-foreground">{label}</span>
       <span className={cn("text-xl font-semibold tabular-nums", tone)}>{value}</span>
       {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+    </div>
+  );
+}
+
+/** All / one tab per account; picks the same account as the top bar. */
+function AccountTabs() {
+  const accounts = useJournal((s) => s.accounts).filter((a) => !a.archived);
+  const accountId = useJournal((s) => s.accountId);
+  const setAccountId = useJournal((s) => s.setAccountId);
+  if (accounts.length < 2) return null;
+  const tab = (id: string | null, label: string) => (
+    <button key={id ?? "all"} type="button" role="tab" aria-selected={accountId === id} onClick={() => setAccountId(id)} className={cn("whitespace-nowrap rounded-md px-3 py-1.5 text-sm", accountId === id ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
+      {label}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label={t("journal.common.account")} className="flex gap-1 overflow-x-auto rounded-lg border border-border p-1">
+      {tab(null, t("journal.common.allAccounts"))}
+      {accounts.map((a) => tab(a.id, a.name))}
     </div>
   );
 }
@@ -56,6 +75,7 @@ export default function DashboardPage() {
           </label>
         )}
       </div>
+      <AccountTabs />
       <ErrorNote text={error} />
       {s.total === 0 ? (
         <Empty title={t("journal.dashboard.emptyTitle")} body={t("journal.dashboard.emptyBody")} />

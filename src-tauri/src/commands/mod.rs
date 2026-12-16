@@ -1,5 +1,6 @@
 //! `#[tauri::command]` functions. Grouped by area.
 
+pub mod apps;
 pub mod crash;
 pub mod background;
 pub mod capture;

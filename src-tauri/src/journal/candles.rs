@@ -316,6 +316,36 @@ pub async fn journal_candles(app: tauri::AppHandle, account_id: String, symbol: 
     .map_err(|e| AppError::Other(e.to_string()))?
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Symbol {
+    pub name: String,
+    pub description: String,
+    pub path: String,
+    pub digits: u32,
+    pub visible: bool,
+}
+
+/// Every symbol the broker offers, for the chart's symbol search.
+#[tauri::command]
+pub async fn journal_mt5_symbols(app: tauri::AppHandle, account_id: String) -> AppResult<Vec<Symbol>> {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let j = app.state::<Journal>();
+        let (path, _) = j.with(|c| {
+            let account = get_account(c, &account_id)?;
+            source(c, &account)
+        })?;
+        check_terminal(&path)?;
+        #[derive(Deserialize)]
+        struct A {
+            symbols: Vec<Symbol>,
+        }
+        run_helper::<A>(&["symbols", "--path", &path]).map(|a| a.symbols)
+    })
+    .await
+    .map_err(|e| AppError::Other(e.to_string()))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -6,6 +6,7 @@ pub mod backup;
 pub mod calc;
 pub mod candles;
 pub mod cash;
+pub mod cloud;
 pub mod db;
 pub mod import;
 pub mod mt5;

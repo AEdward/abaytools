@@ -294,6 +294,22 @@ export interface NewsEvent {
   previous: string;
 }
 
+export interface MtSymbol {
+  name: string;
+  description: string;
+  path: string;
+  digits: number;
+  visible: boolean;
+}
+
+export type CloudProvider = "google" | "dropbox";
+export interface CloudStatus {
+  provider: CloudProvider;
+  available: boolean;
+  connected: boolean;
+  lastBackup: string | null;
+}
+
 export const journalApi = {
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
@@ -351,5 +367,11 @@ export const journalApi = {
   getValue: (key: string) => invoke<string | null>("journal_get_value", { key }),
   setValue: (key: string, value: string) => invoke<void>("journal_set_value", { key, value }),
   news: (symbol: string, from: number, to: number) => invoke<NewsEvent[]>("journal_news", { symbol, from, to }),
+  mt5Symbols: (accountId: string) => invoke<MtSymbol[]>("journal_mt5_symbols", { accountId }),
+  economicCalendar: (from: number, to: number) => invoke<NewsEvent[]>("journal_economic_calendar", { from, to }),
+  cloudStatus: () => invoke<CloudStatus[]>("journal_cloud_status"),
+  cloudConnect: (provider: CloudProvider) => invoke<void>("journal_cloud_connect", { provider }),
+  cloudDisconnect: (provider: CloudProvider) => invoke<void>("journal_cloud_disconnect", { provider }),
+  cloudBackup: (provider: CloudProvider) => invoke<string>("journal_cloud_backup", { provider }),
   mt5Sync: (accountId: string) => invoke<SyncResult>("journal_mt5_sync", { accountId }),
 };

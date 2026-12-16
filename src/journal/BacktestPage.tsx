@@ -27,10 +27,11 @@ import {
   type SavedSession,
 } from "./backtest";
 import { currencyDecimals, formatDateTime, formatMoney, inputToUtc } from "./format";
-import { LwChart, type ChartLine, type ChartMarker } from "./LwChart";
+import { LwChart, type ChartHandle, type ChartLine, type ChartMarker } from "./LwChart";
 import { useJournal, useZone } from "./store";
-import { useNewsMarkers } from "./useNews";
+import { useNewsMarks } from "./useNews";
 import { DrawToolbar, useDrawings } from "./DrawTools";
+import { IndicatorMenu, SettingsMenu, useChartSettings, useIndicators } from "./ChartTools";
 import { Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, focus, input, pnlClass } from "./ui";
 
 const TF_S: Record<Timeframe, number> = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400 };
@@ -399,6 +400,12 @@ function Run({ initial, account, onSave, onExit }: { initial: SavedSession; acco
   }
 
   const draw = useDrawings(initial.symbol);
+  const [settings, setSettings] = useChartSettings();
+  const [indicators, setIndicators] = useIndicators();
+  const handleA = useRef<ChartHandle | null>(null);
+  const handleB = useRef<ChartHandle | null>(null);
+  // Fit / reset act on both charts.
+  const both = useRef<ChartHandle | null>({ fit: () => (handleA.current?.fit(), handleB.current?.fit()), reset: () => (handleA.current?.reset(), handleB.current?.reset()) });
   const pick = (v: number, time: number | null) => {
     if (draw.click(v, time)) return;
     const s = v.toFixed(digits ?? 5);
@@ -435,8 +442,7 @@ function Run({ initial, account, onSave, onExit }: { initial: SavedSession; acco
     return out;
   }, [positions, closed]);
 
-  const news = useNewsMarkers(initial.symbol, a.candles);
-  const allMarkers = useMemo(() => [...markers, ...news], [markers, news]);
+  const news = useNewsMarks(initial.symbol, a.candles);
   const endS = initial.endS ?? nowS();
   const pct = progress({ startS: initial.startS, endS, cursor }, nowS());
 
@@ -499,17 +505,21 @@ function Run({ initial, account, onSave, onExit }: { initial: SavedSession; acco
         </span>
       </div>
 
-      <DrawToolbar d={draw} />
+      <div className="flex flex-wrap items-center gap-2">
+        <IndicatorMenu value={indicators} onChange={setIndicators} />
+        <SettingsMenu value={settings} onChange={setSettings} handle={both} />
+        <DrawToolbar d={draw} />
+      </div>
       <ErrorNote text={a.error ?? b.error ?? error} />
       {!ready && !a.error && <p className="text-sm text-muted-foreground">{t("journal.chart.loading")}</p>}
 
       <div className={cn("grid gap-3", tfB ? "lg:grid-cols-2" : "")}>
         <ChartBox label={tfA}>
-          <LwChart candles={shownA} tfS={TF_S[tfA]} drawings={draw.drawings} lines={lines} markers={allMarkers} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfA}`} height={tfB ? 380 : 440} />
+          <LwChart handle={handleA} settings={settings} indicators={indicators} candles={shownA} tfS={TF_S[tfA]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfA}`} height={tfB ? 380 : 440} />
         </ChartBox>
         {tfB && (
           <ChartBox label={tfB}>
-            <LwChart candles={shownB} tfS={TF_S[tfB]} drawings={draw.drawings} lines={lines} markers={allMarkers} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfB}`} height={380} />
+            <LwChart handle={handleB} settings={settings} indicators={indicators} candles={shownB} tfS={TF_S[tfB]} drawings={draw.drawings} lines={lines} markers={markers} news={news} zone={zone} digits={digits} onPick={pick} fitKey={`${initial.id}:${tfB}`} height={380} />
           </ChartBox>
         )}
       </div>

@@ -190,6 +190,17 @@ def resolve_symbol(mt5, wanted):
 TIMEFRAMES = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"]
 
 
+def cmd_symbols(mt5, args):
+    """Every symbol the broker offers: name, description, group path, digits, shown in Market Watch."""
+    connect(mt5, args.path)
+    rows = [
+        {"name": x.name, "description": x.description, "path": x.path, "digits": x.digits, "visible": bool(x.visible)}
+        for x in (mt5.symbols_get() or [])
+    ]
+    mt5.shutdown()
+    out({"ok": True, "symbols": rows})
+
+
 def cmd_candles(mt5, args):
     """Bars between two server-time seconds: [time, open, high, low, close] rows."""
     if args.tf not in TIMEFRAMES:
@@ -222,6 +233,8 @@ def main():
     d.add_argument("--path", required=True)
     d.add_argument("--from", dest="from_", required=True)
     d.add_argument("--to")
+    y = sub.add_parser("symbols")
+    y.add_argument("--path", required=True)
     c = sub.add_parser("candles")
     c.add_argument("--path", required=True)
     c.add_argument("--symbol", required=True)
@@ -237,7 +250,7 @@ def main():
     except ImportError:
         fail("The MT5 link is missing a part. Reinstall Abay Trading Journal.")
     try:
-        {"account": cmd_account, "deals": cmd_deals, "candles": cmd_candles}[args.cmd](mt5, args)
+        {"account": cmd_account, "deals": cmd_deals, "candles": cmd_candles, "symbols": cmd_symbols}[args.cmd](mt5, args)
     except Exception as e:  # report, never crash silently
         fail(f"MT5 error: {e}")
 

@@ -923,7 +923,8 @@
       "reports": "Reports",
       "prop": "Prop rules",
       "backtest": "Backtesting",
-      "chart": "Chart"
+      "chart": "Chart",
+      "economic": "Economic calendar"
     },
     "common": {
       "save": "Save",
@@ -1142,7 +1143,9 @@
       "trades": "Trades this day",
       "noTrades": "No trades on this day.",
       "dayPnl": "Day P&L",
-      "counts": "Total {total} · Won {won} · Lost {lost}"
+      "counts": "Total {total} · Won {won} · Lost {lost}",
+      "reviewTrade": "Review this trade",
+      "reviewHint": "The result comes from the trade itself. Add your notes, pick the playbook you used and tick the rules you followed, then save."
     },
     "templates": {
       "insert": "Insert template",
@@ -1212,7 +1215,8 @@
       "trades": "{n} trades",
       "trade": "1 trade",
       "month": "Month total",
-      "noted": "Has journal notes"
+      "noted": "Has journal notes",
+      "openTrade": "Open this trade in the daily journal"
     },
     "filters": {
       "button": "Filters",
@@ -1613,7 +1617,7 @@
     "livechart": {
       "noMt5Title": "Charts need MT5",
       "noMt5Body": "Link an account to MT5 in Accounts. Prices come live from the MT5 on this PC.",
-      "note": "Live prices from your MT5 (updated every few seconds while MT5 is open). Your trades on this symbol are marked: arrow = entry, dot = exit. Scroll to zoom, drag to move."
+      "note": "Live prices from your MT5 (updated every few seconds while MT5 is open). Arrows = your entries, dots = exits; the strip at the bottom shows news (red = high impact, orange = medium; point at it to read). Scroll to zoom, drag to move."
     },
     "draw": {
       "title": "Draw:",
@@ -1622,8 +1626,100 @@
       "fib": "Fibonacci",
       "undo": "Undo",
       "clear": "Delete all drawings",
-      "first": "Click the chart to place it.",
-      "second": "Now click the second point."
+      "ray": "Ray",
+      "rect": "Zone",
+      "text": "Text",
+      "rr": "Risk/Reward",
+      "textLabel": "Text to place",
+      "clickN": "Click point {n} of {of} on the chart.",
+      "rrSteps": {
+        "0": "Click the entry price.",
+        "1": "Click the stop price.",
+        "2": "Click the target price."
+      }
+    },
+    "charttools": {
+      "searchPlaceholder": "Search symbols, e.g. gold, EURUSD, bitcoin",
+      "all": "All",
+      "favourites": "Favourites",
+      "favourite": "Favourite",
+      "noMt5": "Couldn't read the symbol list. Is MT5 open?",
+      "none": "No symbol matches.",
+      "fit": "Auto fit",
+      "reset": "Reset scale",
+      "settings": "Chart settings",
+      "autoScale": "Auto scale prices",
+      "grid": "Grid lines",
+      "magnet": "Magnet crosshair (snaps to prices)",
+      "scale": "Price scale",
+      "scales": {
+        "normal": "Normal",
+        "log": "Logarithmic",
+        "percent": "Percent"
+      },
+      "upColor": "Up candles",
+      "downColor": "Down candles",
+      "defaults": "Back to defaults",
+      "indicators": "Indicators",
+      "period": "Period",
+      "add": "Add",
+      "colour": "Colour",
+      "ownPane": "own pane",
+      "noIndicators": "No indicators yet.",
+      "ind": {
+        "sma": "Moving average (SMA)",
+        "ema": "Exponential MA (EMA)",
+        "bb": "Bollinger Bands",
+        "vwap": "VWAP (daily)",
+        "rsi": "RSI",
+        "macd": "MACD",
+        "atr": "ATR"
+      }
+    },
+    "econ": {
+      "title": "Economic calendar",
+      "week": "Week of {date}",
+      "prev": "Previous week",
+      "next": "Next week",
+      "thisWeek": "This week",
+      "impact": "Impact:",
+      "currency": "Currency",
+      "time": "Time",
+      "event": "Event",
+      "forecast": "Forecast",
+      "previous": "Previous",
+      "impacts": {
+        "High": "High",
+        "Medium": "Medium",
+        "Low": "Low",
+        "Holiday": "Holiday"
+      },
+      "none": "No events for this week yet. The calendar comes from a free weekly feed (when you're online), and past weeks are kept from the time you first opened the app.",
+      "noneFiltered": "No events match these filters.",
+      "note": "Times are in your time zone (Settings). Source: a free public weekly calendar; the actual figures aren't in it, so check them after the release."
+    },
+    "cloud": {
+      "title": "Cloud backup",
+      "intro": "Connect your Google Drive or Dropbox once; then one click uploads a backup. You sign in on Google's or Dropbox's own page; the app only keeps a token to upload its own backups.",
+      "names": {
+        "google": "Google Drive",
+        "dropbox": "Dropbox"
+      },
+      "notSetUp": "Coming soon in this version.",
+      "connect": "Connect",
+      "waiting": "Finish signing in in your browser…",
+      "connected": "Connected.",
+      "backupNow": "Back up now",
+      "disconnect": "Disconnect",
+      "last": "Last backup {time}",
+      "never": "No backup yet",
+      "done": "Uploaded: {file}"
     }
+  },
+  "moreApps": {
+    "title": "More apps by Abay Tools",
+    "by": "Made by Paraiba Technology. Free to download from abaytools.com; one Abay plan unlocks them all.",
+    "download": "Download",
+    "learn": "Learn more"
   }
 }

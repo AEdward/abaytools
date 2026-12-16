@@ -416,3 +416,13 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Backup = one .zip with `journal.db` (made with `VACUUM INTO`) and `media/`. Daily automatic backup in `backups\` on app start, newest 7 kept. Restore checks the zip (only `journal.db` and `media/...`, no `..`), refuses a newer database version, backs up the current data first ("Before restore …"), then swaps the files with the database closed.
 - `abay-mt5.exe` is built on the release runner with PyInstaller (one file, console build started with CREATE_NO_WINDOW) from `helpers/mt5/requirements.txt`; build-flavor adds it next to the app's exe for release builds only. Dev runs keep using the Python script.
 - Backtest trades: profit = risk x R, size saved as 1, a bar touching both stop and target counts as the stop.
+
+## 2026-12-16: Trading Journal next build
+- Charts: lightweight-charts panes in order indicators (own-pane ones), running P&L, news strip (a thin histogram at the bottom; hover shows the titles). The TradingView logo stays on (owner).
+- Indicators are computed in TS (SMA, EMA, Bollinger, daily VWAP without volume, RSI, MACD, ATR). Drawings: line, ray, trend, zone (top/bottom lines; the library has no filled boxes), Fibonacci, text, risk/reward (entry/stop/target lines).
+- Chart settings, indicators, favourite / recent symbols and drawings are saved as "ui." values in the journal database, so backups keep them.
+- Symbol search lists every MT5 symbol (helper `symbols`), grouped by the broker's folders.
+- Economic calendar page reads the stored feed; the feed has no "actual" figures.
+- Daily journal: calendar days show up to 3 trade chips; a chip opens the day with that trade's review (the trade's own notes, playbook, rules, tags).
+- "More apps by Abay Tools": GET https://abaytools.com/api/apps from Rust (links must be ours), cached in the window, built-in list offline; icons are the local brand files.
+- Cloud backup: OAuth with PKCE and a 127.0.0.1 loopback; only the refresh token is stored (settings table). Google Drive uses the drive.file scope and its own folder; Dropbox one upload up to 150 MB. Client ids are compile-time (ABAY_GDRIVE_CLIENT_ID, ABAY_GDRIVE_CLIENT_SECRET, ABAY_DROPBOX_APP_KEY); without them the buttons say "coming soon".

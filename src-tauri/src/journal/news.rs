@@ -95,28 +95,52 @@ pub fn currencies_of(symbol: &str) -> Vec<String> {
     out
 }
 
+/// Reads the feed when due. Best effort: offline or a feed problem just means no new events.
+async fn refresh(j: &Journal) {
+    let now = chrono::Utc::now().timestamp();
+    if !j.with(|c| Ok(due(c, now))).unwrap_or(false) {
+        return;
+    }
+    let fetched = async {
+        let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build().map_err(|e| AppError::Other(e.to_string()))?;
+        let res = client.get(FEED).send().await.map_err(|e| AppError::Other(e.to_string()))?;
+        if !res.status().is_success() {
+            return Err(AppError::Other(format!("news feed: HTTP {}", res.status())));
+        }
+        res.text().await.map_err(|e| AppError::Other(e.to_string()))
+    }
+    .await;
+    if let Ok(body) = fetched {
+        let _ = j.with(|c| store_feed(c, &body));
+    }
+}
+
+/// Every event (all impacts) between two UTC seconds, for the economic calendar page.
+pub fn list_all(conn: &Connection, from: i64, to: i64) -> AppResult<Vec<NewsEvent>> {
+    let mut st = conn.prepare("SELECT time, currency, impact, title, forecast, previous FROM news WHERE time BETWEEN ?1 AND ?2 ORDER BY time, currency").map_err(db_err)?;
+    let rows = st
+        .query_map(params![from, to], |r| {
+            Ok(NewsEvent { time: r.get(0)?, currency: r.get(1)?, impact: r.get(2)?, title: r.get(3)?, forecast: r.get(4)?, previous: r.get(5)? })
+        })
+        .map_err(db_err)?;
+    rows.collect::<Result<_, _>>().map_err(db_err)
+}
+
 #[tauri::command]
 pub async fn journal_news(app: tauri::AppHandle, symbol: String, from: i64, to: i64) -> AppResult<Vec<NewsEvent>> {
     use tauri::Manager;
     let j = app.state::<Journal>();
-    let now = chrono::Utc::now().timestamp();
-    if j.with(|c| Ok(due(c, now)))? {
-        // Best effort: offline or a feed problem just means no new events.
-        let fetched = async {
-            let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(10)).build().map_err(|e| AppError::Other(e.to_string()))?;
-            let res = client.get(FEED).send().await.map_err(|e| AppError::Other(e.to_string()))?;
-            if !res.status().is_success() {
-                return Err(AppError::Other(format!("news feed: HTTP {}", res.status())));
-            }
-            res.text().await.map_err(|e| AppError::Other(e.to_string()))
-        }
-        .await;
-        if let Ok(body) = fetched {
-            let _ = j.with(|c| store_feed(c, &body));
-        }
-    }
+    refresh(&j).await;
     let cur = currencies_of(&symbol);
     j.with(|c| list(c, &cur, from, to))
+}
+
+#[tauri::command]
+pub async fn journal_economic_calendar(app: tauri::AppHandle, from: i64, to: i64) -> AppResult<Vec<NewsEvent>> {
+    use tauri::Manager;
+    let j = app.state::<Journal>();
+    refresh(&j).await;
+    j.with(|c| list_all(c, from, to))
 }
 
 #[cfg(test)]
@@ -139,6 +163,7 @@ mod tests {
         assert_eq!(gold.len(), 1);
         assert_eq!((gold[0].time, gold[0].forecast.as_str()), (1_796_391_000, "150K"));
         assert_eq!(list(&c, &currencies_of("EURUSD"), 0, i64::MAX).unwrap().len(), 2);
+        assert_eq!(list_all(&c, 0, i64::MAX).unwrap().len(), 3); // the holiday too
         assert!(store_feed(&c, "{}").is_err());
     }
 

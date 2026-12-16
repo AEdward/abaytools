@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import type { Candle, Trade } from "./api";
 import { runningPnl } from "./excursion";
 import { LwChart, type ChartLine, type ChartMarker } from "./LwChart";
-import { useNewsMarkers } from "./useNews";
+import { useNewsMarks } from "./useNews";
 
 const num = (s: string | null) => (s == null || s.trim() === "" ? null : Number(s));
 const digitsOf = (s: string | null) => (s && s.includes(".") ? Math.min(6, s.split(".")[1].length) : undefined);
@@ -50,9 +50,8 @@ export function CandleChart({ candles, trade, tfS, zone, upto, labels, height }:
     return out;
   }, [trade.side, trade.netPnl, openS, closeS, entered, exited, labels]);
 
-  const news = useNewsMarkers(trade.symbol, candles);
-  const allMarkers = useMemo(() => [...markers, ...news], [markers, news]);
+  const news = useNewsMarks(trade.symbol, candles);
   const pane = useMemo(() => runningPnl(shown, trade, openS, closeS, tfS), [shown, trade, openS, closeS, tfS]);
 
-  return <LwChart candles={shown} tfS={tfS} markers={allMarkers} lines={lines} pane={pane} zone={zone} digits={digitsOf(trade.entry)} fitKey={`${trade.id}:${tfS}`} height={height} />;
+  return <LwChart candles={shown} tfS={tfS} markers={markers} news={news} lines={lines} pane={pane} zone={zone} digits={digitsOf(trade.entry)} fitKey={`${trade.id}:${tfS}`} height={height} />;
 }

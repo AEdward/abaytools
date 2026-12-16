@@ -5,11 +5,12 @@ import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { TIMEFRAMES, journalApi, type Candle, type Timeframe, type Trade } from "./api";
-import { LwChart, type ChartMarker } from "./LwChart";
+import { LwChart, type ChartHandle, type ChartMarker } from "./LwChart";
 import { useJournal, useZone } from "./store";
-import { useNewsMarkers } from "./useNews";
+import { useNewsMarks } from "./useNews";
 import { DrawToolbar, useDrawings } from "./DrawTools";
-import { Empty, ErrorNote, input } from "./ui";
+import { IndicatorMenu, SettingsMenu, SymbolSearch, useChartSettings, useIndicators } from "./ChartTools";
+import { Empty, ErrorNote } from "./ui";
 
 const TF_S: Record<Timeframe, number> = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400 };
 const BARS = 400;
@@ -50,7 +51,6 @@ function Live({ accountId }: { accountId: string }) {
   const zone = useZone();
   const version = useJournal((s) => s.version);
   const [symbol, setSymbol] = useState(() => localStorage.getItem("abay.chart.symbol") ?? "XAUUSD");
-  const [typed, setTyped] = useState(symbol);
   const [tf, setTf] = useState<Timeframe>(() => (localStorage.getItem("abay.chart.tf") as Timeframe) || "M15");
   const [candles, setCandles] = useState<Candle[]>([]);
   const [digits, setDigits] = useState<number | undefined>();
@@ -117,9 +117,11 @@ function Live({ accountId }: { accountId: string }) {
     return out;
   }, [trades, symbol]);
 
-  const news = useNewsMarkers(symbol, candles);
+  const news = useNewsMarks(symbol, candles);
   const draw = useDrawings(symbol);
-  const allMarkers = useMemo(() => [...markers, ...news], [markers, news]);
+  const [settings, setSettings] = useChartSettings();
+  const [indicators, setIndicators] = useIndicators();
+  const handle = useRef<ChartHandle | null>(null);
   const last = candles[candles.length - 1];
   const prev = candles[candles.length - 2];
   const change = last && prev ? last.c - prev.c : 0;
@@ -135,14 +137,7 @@ function Live({ accountId }: { accountId: string }) {
             </span>
           )}
         </h1>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (typed.trim()) setSymbol(typed.trim().toUpperCase());
-          }}
-        >
-          <input aria-label={t("journal.backtest.symbol")} className={cn(input, "w-32")} value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => typed.trim() && setSymbol(typed.trim().toUpperCase())} />
-        </form>
+        <SymbolSearch accountId={accountId} symbol={symbol} onPick={(v) => setSymbol(v)} />
         <div role="tablist" className="flex rounded-md border border-border p-0.5">
           {TIMEFRAMES.map((v) => (
             <button key={v} type="button" role="tab" aria-selected={tf === v} onClick={() => setTf(v)} className={cn("rounded px-2 py-1 text-xs", tf === v ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted")}>
@@ -151,9 +146,13 @@ function Live({ accountId }: { accountId: string }) {
           ))}
         </div>
       </div>
-      <DrawToolbar d={draw} />
+      <div className="flex flex-wrap items-center gap-2">
+        <IndicatorMenu value={indicators} onChange={setIndicators} />
+        <SettingsMenu value={settings} onChange={setSettings} handle={handle} />
+        <DrawToolbar d={draw} />
+      </div>
       <ErrorNote text={error} />
-      <LwChart drawings={draw.drawings} onPick={(p, tm) => draw.click(p, tm)} candles={candles} tfS={tfS} markers={allMarkers} zone={zone} digits={digits} fitKey={`${symbol}:${tf}`} height={520} />
+      <LwChart handle={handle} settings={settings} indicators={indicators} drawings={draw.drawings} onPick={(p, tm) => draw.click(p, tm)} candles={candles} tfS={tfS} markers={markers} news={news} zone={zone} digits={digits} fitKey={`${symbol}:${tf}`} height={520} />
       <p className="text-xs text-muted-foreground">{t("journal.livechart.note")}</p>
     </div>
   );

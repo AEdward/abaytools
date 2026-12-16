@@ -1,7 +1,8 @@
 // The daily journal (F-3.1–3.3): one page per day in the journal's time zone, with the
 // pre-session plan, post-session review, mood, notes, media and that day's trades.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { TradeDetail } from "./TradeDetail";
 import { ChevronLeft, ChevronRight, LayoutTemplate } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
@@ -112,7 +113,7 @@ function DayForm({ initial, onSaved }: { initial: Day; onSaved: (d: Day) => void
   );
 }
 
-function DayTrades({ trades }: { trades: Trade[] }) {
+function DayTrades({ trades, selected, onSelect }: { trades: Trade[]; selected: string | null; onSelect: (id: string | null) => void }) {
   const accounts = useJournal((s) => s.accounts);
   const zone = useZone();
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
@@ -148,7 +149,13 @@ function DayTrades({ trades }: { trades: Trade[] }) {
           {trades.map((tr) => {
             const acc = byId.get(tr.accountId);
             return (
-              <li key={tr.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <li key={tr.id}>
+                <button
+                  type="button"
+                  aria-pressed={selected === tr.id}
+                  onClick={() => onSelect(selected === tr.id ? null : tr.id)}
+                  className={cn("flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted", focus, selected === tr.id && "bg-primary-tint")}
+                >
                 <span>
                   <span className="font-medium">{tr.symbol}</span>{" "}
                   <span className={tr.side === "buy" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{t(`journal.trades.${tr.side}`)}</span>
@@ -156,6 +163,7 @@ function DayTrades({ trades }: { trades: Trade[] }) {
                   {tr.setup && <span className="ml-2 text-xs text-muted-foreground">{tr.setup}</span>}
                 </span>
                 <span className={cn("font-medium tabular-nums", pnlClass(tr.netPnl))}>{acc ? formatMoney(tr.netPnl, acc.currency, true) : tr.netPnl}</span>
+                </button>
               </li>
             );
           })}
@@ -172,6 +180,10 @@ export default function DaysPage() {
   const [params, setParams] = useSearchParams();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : todayIn(zone);
   const setDate = (d: string) => setParams({ date: d }, { replace: true });
+  const selected = params.get("trade");
+  const select = (id: string | null) => setParams(id ? { date, trade: id } : { date }, { replace: true });
+  const accounts = useJournal((s) => s.accounts);
+  const navigate = useNavigate();
   const [day, setDay] = useState<Day | null>(null);
   const [dayTrades, setTrades] = useState<Trade[]>([]);
   const trades = useFiltered(dayTrades);
@@ -214,7 +226,30 @@ export default function DaysPage() {
         </div>
       </div>
       <ErrorNote text={error} />
-      <DayTrades trades={trades} />
+      <DayTrades trades={trades} selected={selected} onSelect={select} />
+      {(() => {
+        const tr = dayTrades.find((x) => x.id === selected);
+        const acc = tr && accounts.find((a) => a.id === tr.accountId);
+        if (!tr || !acc) return null;
+        return (
+          <section className="flex flex-col gap-3 rounded-xl border border-primary/40 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">{t("journal.days.reviewTrade")}</h2>
+              <button type="button" className={btn} onClick={() => select(null)}>
+                {t("journal.common.close")}
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t("journal.days.reviewHint")}</p>
+            <TradeDetail
+              key={tr.id}
+              trade={tr}
+              account={acc}
+              onEditNumbers={() => navigate("/trades")}
+              onSaved={(saved) => setTrades((list) => list.map((x) => (x.id === saved.id ? saved : x)))}
+            />
+          </section>
+        );
+      })()}
       {day && day.date === date && <DayForm key={date} initial={day} onSaved={setDay} />}
       <MediaPanel key={`media-${date}`} ownerKind="day" ownerId={date} />
     </div>

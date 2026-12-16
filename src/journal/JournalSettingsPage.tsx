@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as pick } from "@tauri-apps/plugin-dialog";
+import { MoreApps } from "@/components/MoreApps";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { useSettings } from "@/store/settings";
 import type { Theme } from "@/theme";
-import { journalApi, type JournalSettings } from "./api";
-import { allZones, systemZone } from "./format";
+import { journalApi, type CloudProvider, type CloudStatus, type JournalSettings } from "./api";
+import { allZones, formatDateTime, systemZone } from "./format";
 import { useJournal } from "./store";
 import { ErrorNote, Field, btn, btnPrimary, input } from "./ui";
 
@@ -97,6 +98,8 @@ function SettingsForm({ saved, onOpenLicense }: { saved: JournalSettings; onOpen
       </section>
 
       <BackupSection />
+      <CloudSection />
+      <MoreApps />
     </div>
   );
 }
@@ -171,6 +174,68 @@ function BackupSection() {
         </div>
       )}
       {busy && <p className="text-sm text-muted-foreground">{t("journal.backup.working")}</p>}
+      <ErrorNote text={error} />
+      {msg && (
+        <p role="status" className="break-all text-sm text-emerald-700 dark:text-emerald-400">
+          {msg}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function CloudSection() {
+  const zone = useJournal((s) => s.settings?.timezone ?? undefined);
+  const [list, setList] = useState<CloudStatus[]>([]);
+  const [busy, setBusy] = useState<CloudProvider | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reload = () => journalApi.cloudStatus().then(setList, (e) => setError(friendlyError(e)));
+  useEffect(() => {
+    reload();
+  }, []);
+  const run = async (p: CloudProvider, job: () => Promise<string | void>) => {
+    setBusy(p);
+    setError(null);
+    setMsg(null);
+    try {
+      const out = await job();
+      if (out) setMsg(out);
+      await reload();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
+      <h2 className="font-medium">{t("journal.cloud.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("journal.cloud.intro")}</p>
+      <ul className="flex flex-col gap-2">
+        {list.map((c) => (
+          <li key={c.provider} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3 text-sm">
+            <span className="mr-auto font-semibold">{t(`journal.cloud.names.${c.provider}`)}</span>
+            {!c.available ? (
+              <span className="text-xs text-muted-foreground">{t("journal.cloud.notSetUp")}</span>
+            ) : c.connected ? (
+              <>
+                <span className="text-xs text-muted-foreground">{c.lastBackup ? t("journal.cloud.last").replace("{time}", formatDateTime(c.lastBackup, zone)) : t("journal.cloud.never")}</span>
+                <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => run(c.provider, async () => t("journal.cloud.done").replace("{file}", await journalApi.cloudBackup(c.provider)))}>
+                  {busy === c.provider ? t("journal.backup.working") : t("journal.cloud.backupNow")}
+                </button>
+                <button type="button" className={btn} disabled={!!busy} onClick={() => run(c.provider, () => journalApi.cloudDisconnect(c.provider))}>
+                  {t("journal.cloud.disconnect")}
+                </button>
+              </>
+            ) : (
+              <button type="button" className={btn} disabled={!!busy} onClick={() => run(c.provider, async () => (await journalApi.cloudConnect(c.provider), t("journal.cloud.connected")))}>
+                {busy === c.provider ? t("journal.cloud.waiting") : t("journal.cloud.connect")}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       <ErrorNote text={error} />
       {msg && (
         <p role="status" className="break-all text-sm text-emerald-700 dark:text-emerald-400">

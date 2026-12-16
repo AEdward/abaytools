@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { journalApi } from "./api";
 import { formatMoney } from "./format";
 import { useZone } from "./store";
-import { dailyTotals, monthGrid } from "./stats";
+import { dailyTotals, tradeDay, monthGrid } from "./stats";
 import { todayIn } from "./DaysPage";
 import { useViewTrades } from "./useViewTrades";
 import { ErrorNote, btn, focus, pnlClass } from "./ui";
@@ -31,6 +31,16 @@ export default function CalendarPage() {
   const [noted, setNoted] = useState<Set<string>>(new Set());
 
   const byDate = useMemo(() => new Map(dailyTotals(trades, zone).map((d) => [d.date, d])), [trades, zone]);
+  // Each day's trades, for the clickable chips (oldest first).
+  const tradesOn = useMemo(() => {
+    const m = new Map<string, typeof trades>();
+    for (const tr of trades) {
+      const d = tradeDay(tr, zone);
+      m.set(d, [...(m.get(d) ?? []), tr]);
+    }
+    for (const l of m.values()) l.sort((a, b) => a.openTime.localeCompare(b.openTime));
+    return m;
+  }, [trades, zone]);
   const weeks = useMemo(() => monthGrid(y, m), [y, m]);
   const today = todayIn(zone);
 
@@ -92,13 +102,10 @@ export default function CalendarPage() {
               if (!d) return <div key={`e${wi}-${i}`} />;
               const v = byDate.get(d);
               return (
-                <button
+                <div
                   key={d}
-                  type="button"
-                  onClick={() => navigate(`/days?date=${d}`)}
                   className={cn(
-                    "flex min-h-20 flex-col items-start gap-0.5 rounded-lg border p-2 text-left hover:ring-2 hover:ring-primary/40",
-                    focus,
+                    "flex min-h-20 flex-col items-stretch gap-0.5 rounded-lg border p-1.5 text-left hover:ring-2 hover:ring-primary/40",
                     !v && "border-border",
                     v && v.net > 0 && "border-emerald-300 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/50",
                     v && v.net < 0 && "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/50",
@@ -106,17 +113,32 @@ export default function CalendarPage() {
                     d === today && "ring-2 ring-primary",
                   )}
                 >
-                  <span className="flex w-full items-center justify-between text-xs text-muted-foreground">
-                    {Number(d.slice(8))}
-                    {noted.has(d) && <NotebookPen className="size-3" aria-label={t("journal.calendar.noted")} />}
-                  </span>
-                  {v && (
-                    <>
-                      <span className={cn("font-semibold tabular-nums", pnlClass(v.net))}>{money(v.net)}</span>
-                      <span className="text-xs text-muted-foreground">{count(v.trades)}</span>
-                    </>
-                  )}
-                </button>
+                  <button type="button" onClick={() => navigate(`/days?date=${d}`)} className={cn("flex flex-col items-start gap-0.5 rounded px-0.5 text-left", focus)}>
+                    <span className="flex w-full items-center justify-between text-xs text-muted-foreground">
+                      {Number(d.slice(8))}
+                      {noted.has(d) && <NotebookPen className="size-3" aria-label={t("journal.calendar.noted")} />}
+                    </span>
+                    {v && (
+                      <>
+                        <span className={cn("font-semibold tabular-nums", pnlClass(v.net))}>{money(v.net)}</span>
+                        <span className="text-xs text-muted-foreground">{count(v.trades)}</span>
+                      </>
+                    )}
+                  </button>
+                  {(tradesOn.get(d) ?? []).slice(0, 3).map((tr) => (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      title={t("journal.calendar.openTrade")}
+                      onClick={() => navigate(`/days?date=${d}&trade=${tr.id}`)}
+                      className={cn("flex justify-between gap-1 truncate rounded bg-background/70 px-1 text-[11px] tabular-nums hover:bg-background", focus)}
+                    >
+                      <span className="truncate">{tr.symbol}</span>
+                      <span className={pnlClass(tr.netPnl)}>{money(tr.netPnl)}</span>
+                    </button>
+                  ))}
+                  {(tradesOn.get(d)?.length ?? 0) > 3 && <span className="px-1 text-[11px] text-muted-foreground">+{(tradesOn.get(d)?.length ?? 0) - 3}</span>}
+                </div>
               );
             }),
             <div key={`w${wi}`} className="flex min-h-20 flex-col justify-center rounded-lg bg-muted p-2">

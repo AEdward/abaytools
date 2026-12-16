@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { BarChart3, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { JOURNAL_NAME, licenseCovers } from "@/config/flavor";
@@ -23,6 +23,7 @@ import ReportsPage from "./ReportsPage";
 import PropPage from "./PropPage";
 import BacktestPage from "./BacktestPage";
 import ChartPage from "./ChartPage";
+import EconomicPage from "./EconomicPage";
 import { FilterBar } from "./FilterBar";
 import { BalanceBadge, OnlineBadge } from "./StatusBar";
 
@@ -31,6 +32,7 @@ const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/calendar", icon: CalendarDays, key: "calendar" },
   { to: "/trades", icon: ListOrdered, key: "trades" },
   { to: "/chart", icon: CandlestickChart, key: "chart" },
+  { to: "/economic", icon: CalendarClock, key: "economic" },
   { to: "/days", icon: BookOpen, key: "days" },
   { to: "/playbooks", icon: BookMarked, key: "playbooks" },
   { to: "/reports", icon: BarChart3, key: "reports" },
@@ -137,6 +139,7 @@ function Shell() {
             <Route path="/prop" element={<PropPage />} />
             <Route path="/backtest" element={<BacktestPage />} />
             <Route path="/chart" element={<ChartPage />} />
+            <Route path="/economic" element={<EconomicPage />} />
             <Route path="/playbooks" element={<PlaybooksPage />} />
             <Route path="/days" element={<DaysPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
