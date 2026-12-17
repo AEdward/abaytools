@@ -35,14 +35,14 @@ struct Conf {
 
 fn conf(p: Provider) -> Option<Conf> {
     match p {
-        Provider::Google => option_env!("ABAY_GDRIVE_CLIENT_ID").map(|id| Conf {
+        Provider::Google => option_env!("ABAY_GDRIVE_CLIENT_ID").filter(|v| !v.is_empty()).map(|id| Conf {
             client_id: id,
-            secret: option_env!("ABAY_GDRIVE_CLIENT_SECRET"),
+            secret: option_env!("ABAY_GDRIVE_CLIENT_SECRET").filter(|v| !v.is_empty()),
             auth: "https://accounts.google.com/o/oauth2/v2/auth",
             token: "https://oauth2.googleapis.com/token",
             scope: "https://www.googleapis.com/auth/drive.file",
         }),
-        Provider::Dropbox => option_env!("ABAY_DROPBOX_APP_KEY").map(|id| Conf {
+        Provider::Dropbox => option_env!("ABAY_DROPBOX_APP_KEY").filter(|v| !v.is_empty()).map(|id| Conf {
             client_id: id,
             secret: None,
             auth: "https://www.dropbox.com/oauth2/authorize",

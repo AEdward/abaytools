@@ -37,6 +37,15 @@ runner (versions in `helpers/mt5/requirements.txt`) and ships it next to the app
 `npm run build:flavor -- journal` needs `src-tauri/binaries/mt5/abay-mt5.exe` built first.
 Unsigned PyInstaller exes are sometimes flagged by antivirus; Windows signing (below) helps.
 
+## Cloud backup (Google Drive)
+Google Cloud project `abay-trading-journal` (kept apart from `abay-tools`, which runs the
+website's Google sign-in): Drive API on, consent screen External, scope `drive.file`
+(non-sensitive), OAuth client of type "Desktop app". Its id and secret are the repository
+secrets `ABAY_GDRIVE_CLIENT_ID` / `ABAY_GDRIVE_CLIENT_SECRET`, compiled in by the release build.
+Local test: load them from the downloaded JSON into the same PowerShell before `tauri dev`.
+While the consent screen is in Testing, only listed test users can connect; publish it (branding,
+privacy policy, abaytools.com domain) before customers use it. Dropbox: `ABAY_DROPBOX_APP_KEY`.
+
 ## Cloudflare R2 (downloads.abaytools.com), one-time setup
 1. Cloudflare dashboard -> R2 -> create bucket **`abay-downloads`** (R2 asks for a card even on the
    free plan; the size guard keeps us under the free 10 GB).
