@@ -1,6 +1,6 @@
 [package]
 name = "abaytools"
-version = "1.0.3"
+version = "1.0.4"
 description = "Abay Tools: media and document tools"
 authors = ["Abay Tools"]
 edition = "2024"

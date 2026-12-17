@@ -895,6 +895,10 @@
     "notNow": "Not now"
   },
   "changelog": {
+    "1.0.4": {
+      "1": "Each installer now shows its app's own icon.",
+      "2": "Trading Journal: a reminder to install or link MetaTrader 5, and a setting to choose whether the journal opens MT5 automatically."
+    },
     "1.0.3": {
       "1": "Settings: More apps by Abay Tools, with download links to every Abay app.",
       "2": "New app: Abay Trading Journal, included in every plan with the same license key."
