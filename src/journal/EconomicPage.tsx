@@ -1,5 +1,5 @@
-// Economic calendar: this week's events (and every past week the app has seen), grouped by day
-// in the user's time zone, filtered by impact and currency.
+// Economic calendar: Today (default), This week or This month, grouped by day in the user's
+// time zone, filtered by impact and currency.
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { t } from "@/i18n";
@@ -22,18 +22,51 @@ export function mondayOf(date: string): string {
   return addDays(date, -wd);
 }
 
+type View = "day" | "week" | "month";
+
+/** First day of the period that holds `date`, and the first day after it. */
+export function period(view: View, date: string): [string, string] {
+  if (view === "day") return [date, addDays(date, 1)];
+  if (view === "week") {
+    const m = mondayOf(date);
+    return [m, addDays(m, 7)];
+  }
+  const first = `${date.slice(0, 7)}-01`;
+  const [y, mo] = first.split("-").map(Number);
+  const next = mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;
+  return [first, next];
+}
+
+/** Moves a date by one period. */
+function shift(view: View, date: string, dir: 1 | -1): string {
+  if (view === "day") return addDays(date, dir);
+  if (view === "week") return addDays(date, 7 * dir);
+  const [y, m] = date.split("-").map(Number);
+  const total = y * 12 + (m - 1) + dir;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}-01`;
+}
+
+function periodLabel(view: View, from: string, to: string): string {
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(new Date(`${d}T00:00:00Z`));
+  if (view === "day") return f(from, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  if (view === "month") return f(from, { month: "long", year: "numeric" });
+  return `${f(from, { day: "numeric", month: "short" })} – ${f(addDays(to, -1), { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
 export default function EconomicPage() {
   const zone = useZone();
-  const [week, setWeek] = useState(() => mondayOf(todayIn(zone)));
+  const [view, setView] = useState<View>("day");
+  const [date, setDate] = useState(() => todayIn(zone));
+  const [from, to] = period(view, date);
   const [events, setEvents] = useState<NewsEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useSaved<{ impacts: string[]; currencies: string[] }>("ui.econ_filter", { impacts: ["High", "Medium"], currencies: [] });
 
   useEffect(() => {
     let alive = true;
-    const from = Date.parse(inputToUtc(`${week}T00:00`, zone)) / 1000;
-    const to = Date.parse(inputToUtc(`${addDays(week, 7)}T00:00`, zone)) / 1000 - 1;
-    journalApi.economicCalendar(from, to).then(
+    const fromS = Date.parse(inputToUtc(`${from}T00:00`, zone)) / 1000;
+    const toS = Date.parse(inputToUtc(`${to}T00:00`, zone)) / 1000 - 1;
+    journalApi.economicCalendar(fromS, toS).then(
       (e) => {
         if (!alive) return;
         setEvents(e);
@@ -44,7 +77,7 @@ export default function EconomicPage() {
     return () => {
       alive = false;
     };
-  }, [week, zone]);
+  }, [from, to, zone]);
 
   const dayOf = useMemo(() => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }), [zone]);
   const timeOf = useMemo(() => new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), [zone]);
@@ -66,16 +99,33 @@ export default function EconomicPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">{t("journal.econ.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("journal.econ.week").replace("{date}", heading(week))}</p>
+          <p className="text-sm text-muted-foreground">{periodLabel(view, from, to)}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" className={btn} onClick={() => setWeek(addDays(week, -7))} aria-label={t("journal.econ.prev")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" className="flex rounded-md border border-border p-0.5">
+            {(["day", "week", "month"] as View[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => {
+                  setView(v);
+                  setDate(todayIn(zone));
+                }}
+                className={cn("rounded px-3 py-1 text-sm", view === v ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}
+              >
+                {t(`journal.econ.views.${v}`)}
+              </button>
+            ))}
+          </div>
+          <button type="button" className={btn} onClick={() => setDate(shift(view, date, -1))} aria-label={t("journal.econ.prev")}>
             <ChevronLeft className="size-4" aria-hidden />
           </button>
-          <button type="button" className={btn} onClick={() => setWeek(mondayOf(todayIn(zone)))}>
-            {t("journal.econ.thisWeek")}
+          <button type="button" className={btn} onClick={() => setDate(todayIn(zone))}>
+            {t(`journal.econ.current.${view}`)}
           </button>
-          <button type="button" className={btn} onClick={() => setWeek(addDays(week, 7))} aria-label={t("journal.econ.next")}>
+          <button type="button" className={btn} onClick={() => setDate(shift(view, date, 1))} aria-label={t("journal.econ.next")}>
             <ChevronRight className="size-4" aria-hidden />
           </button>
         </div>

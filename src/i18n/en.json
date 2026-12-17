@@ -925,8 +925,7 @@
       "backtest": "Backtesting",
       "chart": "Chart",
       "economic": "Economic calendar",
-      "challenge": "Challenge",
-      "sheets": "Sheets"
+      "challenge": "Challenge"
     },
     "common": {
       "save": "Save",
@@ -1680,10 +1679,8 @@
     },
     "econ": {
       "title": "Economic calendar",
-      "week": "Week of {date}",
-      "prev": "Previous week",
-      "next": "Next week",
-      "thisWeek": "This week",
+      "prev": "Previous",
+      "next": "Next",
       "impact": "Impact:",
       "currency": "Currency",
       "time": "Time",
@@ -1696,9 +1693,19 @@
         "Low": "Low",
         "Holiday": "Holiday"
       },
-      "none": "No events for this week yet. The calendar comes from a free weekly feed (when you're online), and past weeks are kept from the time you first opened the app.",
+      "none": "No events for this time yet. The calendar comes from a free weekly feed (when you're online): the current week is always there, and past weeks are kept from the time you first opened the app. Later weeks appear when they come into the feed.",
       "noneFiltered": "No events match these filters.",
-      "note": "Times are in your time zone (Settings). Source: a free public weekly calendar; the actual figures aren't in it, so check them after the release."
+      "note": "Times are in your time zone (Settings). Source: a free public weekly calendar; the actual figures aren't in it, so check them after the release.",
+      "views": {
+        "day": "Today",
+        "week": "This week",
+        "month": "This month"
+      },
+      "current": {
+        "day": "Today",
+        "week": "This week",
+        "month": "This month"
+      }
     },
     "cloud": {
       "title": "Cloud backup",
@@ -1758,18 +1765,16 @@
       "addRows": "Add 10 rows",
       "columnPlaceholder": "New column name",
       "addColumn": "Add column",
-      "help": "Type a result in TP1 / TP2 (a minus or brackets for a loss, e.g. -20 or (20)), or use ✓ ✗ =. Each ending balance becomes the next starting balance. Blank SL pips use the default above. Saved automatically."
-    },
-    "sheets": {
-      "title": "Sheets",
-      "new": "New sheet",
-      "name": "Sheet name",
-      "addRows": "Add 10 rows",
-      "addColumn": "Add column",
-      "export": "Export CSV",
-      "delete": "Delete sheet",
-      "formula": "Cell content or formula",
-      "help": "Type a number, text or a formula starting with = (e.g. =A1*B1, =SUM(B2:B20), =ROUND(A3/100,2), =IF(C2>0,\"win\",\"loss\")). Functions: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, IF; operators + - * / ^ % & and comparisons. Enter = down, Tab = right, arrows move, Delete clears. Saved automatically."
+      "help": "1) Fill in the boxes at the top and the number of trades, then Generate table. 2) Each row shows the plan in grey: the lot size to open and what it makes if both targets are hit. 3) After a trade, type your real result: TP1 / TP2 (or ✓ ✗ =), or the whole Profit (e.g. 80 instead of the planned 100). Every row after it updates from the new balance. A minus or brackets mean a loss: -20 or (20). Saved automatically.",
+      "count": "Number of trades",
+      "generate": "Generate table",
+      "projected": "Plan ends at",
+      "targetAt": "Target reached at",
+      "plan": "plan",
+      "profitHint": "Type your real profit for this trade (e.g. 80). It replaces TP1 + TP2, and every row after it updates.",
+      "confirmDelete": "Delete the challenge \"{name}\" and all its rows? This can't be undone.",
+      "confirmRow": "Delete row {n}? The rows after it move up and recalculate.",
+      "confirmColumn": "Delete the column \"{name}\" and everything in it?"
     }
   },
   "moreApps": {

@@ -9,7 +9,7 @@ import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi } from "./api";
-import { calc, newChallenge, summary, type Challenge, type ChallengeRow } from "./challenge";
+import { blankRows, calc, newChallenge, summary, type Challenge, type ChallengeRow } from "./challenge";
 import { toCsv } from "./reports";
 import { ErrorNote, btn, btnPrimary, focus, pnlClass } from "./ui";
 
@@ -25,7 +25,7 @@ const num = (s: string): number | null => {
 };
 const blankRow = (): ChallengeRow => ({ sl: null, tp1: null, tp2: null, note: "" });
 
-/** A cell that edits a number but keeps what the user is typing until they leave it. */
+/** A number cell: the table updates as you type; half-typed text ("-", "1.") stays until valid. */
 function NumCell({ value, onChange, placeholder, className }: { value: number | null; onChange: (v: number | null) => void; placeholder?: string; className?: string }) {
   const [text, setText] = useState<string | null>(null);
   return (
@@ -34,11 +34,13 @@ function NumCell({ value, onChange, placeholder, className }: { value: number | 
       inputMode="decimal"
       placeholder={placeholder}
       value={text ?? (value == null ? "" : String(value))}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => {
-        if (text != null) onChange(num(text));
-        setText(null);
+      onChange={(e) => {
+        const v = e.target.value;
+        setText(v);
+        const n = num(v);
+        if (v.trim() === "" || n != null) onChange(n);
       }}
+      onBlur={() => setText(null)}
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
       }}
@@ -104,7 +106,13 @@ export default function ChallengePage() {
         </button>
       </div>
       <ErrorNote text={error} />
-      <Sheet key={c.id} c={c} update={update} onError={setError} onDelete={list.length > 1 ? () => persist(list.filter((x) => x.id !== c.id)) : undefined} />
+      <Sheet key={c.id} c={c} update={update} onError={setError} onDelete={
+          list.length > 1
+            ? () => {
+                if (window.confirm(t("journal.challenge.confirmDelete").replace("{name}", c.name || t("journal.challenge.untitled")))) persist(list.filter((x) => x.id !== c.id));
+              }
+            : undefined
+        } />
     </div>
   );
 }
@@ -114,6 +122,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
   const s = useMemo(() => summary(c, rows), [c, rows]);
   const columns = c.columns ?? [];
   const [newCol, setNewCol] = useState("");
+  const [count, setCount] = useState(String(c.rows.length));
   const money = (v: number) => {
     const abs = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return v < 0 ? `(${abs})` : abs;
@@ -143,7 +152,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
   const quick = (i: number, which: "tp1" | "tp2", kind: "win" | "loss" | "be") => {
     const r = rows[i];
     const v = kind === "win" ? (which === "tp1" ? r.tp1Win : r.tp2Win) : kind === "loss" ? -Math.round((r.risk / 2) * 100) / 100 : 0;
-    setRow(i, { [which]: v });
+    setRow(i, { [which]: v, profit: null });
   };
   const qb = "rounded px-1 text-[11px] leading-5 hover:bg-background";
 
@@ -161,6 +170,22 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
         {setting(t("journal.challenge.tp2Pips"), "tp2Pips")}
         {setting(t("journal.challenge.pipValue"), "pipValue", t("journal.challenge.pipValueHint"))}
         {setting(t("journal.challenge.target"), "target")}
+        <label className="flex flex-col gap-0.5 text-xs">
+          <span className="text-muted-foreground">{t("journal.challenge.count")}</span>
+          <input className="w-20 rounded border border-border-strong bg-background px-1.5 py-1 text-sm" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} />
+        </label>
+        <button
+          type="button"
+          className={btnPrimary}
+          onClick={() => {
+            const n = Math.max(1, Math.min(1000, Math.round(Number(count) || 1)));
+            // Keep rows already filled in; add or drop empty ones at the end.
+            const kept = c.rows.slice(0, n);
+            update({ rows: [...kept, ...(n > kept.length ? blankRows(n - kept.length) : [])] });
+          }}
+        >
+          {t("journal.challenge.generate")}
+        </button>
         <div className="ml-auto flex gap-2">
           <button type="button" className={btn} onClick={exportCsv}>
             <Download className="size-3.5" aria-hidden />
@@ -175,7 +200,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         {[
           [t("journal.challenge.balance"), money(s.balance), pnlClass(s.balance - c.start)],
           [t("journal.challenge.growth"), `${s.growthPct > 0 ? "+" : ""}${s.growthPct}%`, pnlClass(s.growthPct)],
@@ -183,6 +208,8 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
           [t("journal.challenge.wonLost"), `${s.won} / ${s.lost}`, ""],
           [t("journal.challenge.drawdown"), `${s.drawdownPct}%`, ""],
           [t("journal.challenge.toTarget"), s.toTarget == null ? "—" : s.toTarget <= 0 ? t("journal.challenge.reached") : money(s.toTarget), ""],
+          [t("journal.challenge.projected"), money(s.projected), "text-muted-foreground"],
+          [t("journal.challenge.targetAt"), s.targetAt == null ? "—" : `#${s.targetAt}`, ""],
         ].map(([label, value, cls]) => (
           <div key={label} className="rounded-xl border border-border p-3">
             <p className="text-xs text-muted-foreground">{label}</p>
@@ -210,7 +237,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                 <th key={col.id} className={cn(th, "min-w-28")}>
                   <span className="flex items-center gap-1">
                     <input aria-label={t("journal.challenge.columnName")} className="w-full bg-transparent text-xs font-semibold outline-none" value={col.name} onChange={(e) => update({ columns: columns.map((x) => (x.id === col.id ? { ...x, name: e.target.value } : x)) })} />
-                    <button type="button" aria-label={t("journal.challenge.removeColumn")} onClick={() => update({ columns: columns.filter((x) => x.id !== col.id) })} className={cn("rounded p-0.5 hover:bg-background", focus)}>
+                    <button type="button" aria-label={t("journal.challenge.removeColumn")} onClick={() => window.confirm(t("journal.challenge.confirmColumn").replace("{name}", col.name)) && update({ columns: columns.filter((x) => x.id !== col.id) })} className={cn("rounded p-0.5 hover:bg-background", focus)}>
                       <X className="size-3" />
                     </button>
                   </span>
@@ -235,7 +262,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                   {(["tp1", "tp2"] as const).map((k) => (
                     <td key={k} className={cn(td, row[k] != null && pnlClass(row[k] as number))}>
                       <div className="flex items-center">
-                        <NumCell value={row[k]} placeholder="—" onChange={(v) => setRow(i, { [k]: v })} className="flex-1" />
+                        <NumCell value={row[k]} placeholder={money(k === "tp1" ? r.tp1Win : r.tp2Win)} onChange={(v) => setRow(i, { [k]: v, profit: null })} className="flex-1" />
                         <span className="flex shrink-0 gap-0.5 pr-1 text-muted-foreground">
                           <button type="button" title={t("journal.challenge.hit")} className={cn(qb, "text-emerald-700 dark:text-emerald-400")} onClick={() => quick(i, k, "win")}>
                             ✓
@@ -250,8 +277,10 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                       </div>
                     </td>
                   ))}
-                  <td className={cn(td, "px-1.5 text-right font-semibold tabular-nums", r.profit != null && pnlClass(r.profit))}>{r.profit == null ? "" : money(r.profit)}</td>
-                  <td className={cn(td, "px-1.5 text-right font-semibold tabular-nums")}>{money(r.end)}</td>
+                  <td className={cn(td, "font-semibold", r.profit != null && pnlClass(r.profit))} title={t("journal.challenge.profitHint")}>
+                    <NumCell value={row.profit ?? r.profit} placeholder={`${money(r.planned)} ${t("journal.challenge.plan")}`} onChange={(v) => setRow(i, { profit: v })} />
+                  </td>
+                  <td className={cn(td, "px-1.5 text-right font-semibold tabular-nums", r.projected && "font-normal italic text-muted-foreground")}>{money(r.end)}</td>
                   <td className={td}>
                     <input className={cn(cell, "text-left")} value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} />
                   </td>
@@ -261,7 +290,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                     </td>
                   ))}
                   <td className={cn(td, "text-center")}>
-                    <button type="button" aria-label={t("journal.challenge.removeRow")} onClick={() => update({ rows: c.rows.filter((_, j) => j !== i) })} className={cn("rounded p-0.5 text-muted-foreground hover:bg-muted", focus)}>
+                    <button type="button" aria-label={t("journal.challenge.removeRow")} onClick={() => window.confirm(t("journal.challenge.confirmRow").replace("{n}", String(r.n))) && update({ rows: c.rows.filter((_, j) => j !== i) })} className={cn("rounded p-0.5 text-muted-foreground hover:bg-muted", focus)}>
                       <X className="size-3" />
                     </button>
                   </td>

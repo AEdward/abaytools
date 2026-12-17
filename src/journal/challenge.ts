@@ -9,6 +9,8 @@ export interface ChallengeRow {
   /** Money result of each half; null = not closed yet. */
   tp1: number | null;
   tp2: number | null;
+  /** Profit typed straight in (overrides TP1 + TP2). */
+  profit?: number | null;
   note: string;
   /** Values of the user's own columns, by column id. */
   extra?: Record<string, string>;
@@ -48,13 +50,23 @@ export interface RowCalc {
   /** What each half makes if its TP is hit. */
   tp1Win: number;
   tp2Win: number;
+  /** Planned result: both targets hit. */
+  planned: number;
+  /** Real result if entered, else null. */
   profit: number | null;
+  /** Result used for the balance: the real one, or the plan while the trade isn't done. */
+  used: number;
+  /** True while this row still runs on the plan. */
+  projected: boolean;
   end: number;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 export const lotRound = (v: number) => Math.floor(v * 100) / 100;
 
+/** Rows from the start balance; a row without a real result uses the plan (both targets hit),
+ *  so the table shows where the challenge is heading. Entering a real result moves every later
+ *  row. */
 export function calc(c: Challenge): RowCalc[] {
   const out: RowCalc[] = [];
   let bal = c.start;
@@ -63,10 +75,13 @@ export function calc(c: Challenge): RowCalc[] {
     const risk = r2((bal * c.riskPct) / 100);
     const lots = sl > 0 && c.pipValue > 0 ? lotRound(risk / (sl * c.pipValue)) : 0;
     const half = Math.round((lots / 2) * 100) / 100;
-    const done = row.tp1 != null || row.tp2 != null;
-    const profit = done ? r2((row.tp1 ?? 0) + (row.tp2 ?? 0)) : null;
-    const end = r2(bal + (profit ?? 0));
-    out.push({ n: i + 1, start: bal, sl, risk, lots, half, tp1Win: r2(half * c.tp1Pips * c.pipValue), tp2Win: r2(half * c.tp2Pips * c.pipValue), profit, end });
+    const tp1Win = r2(half * c.tp1Pips * c.pipValue);
+    const tp2Win = r2(half * c.tp2Pips * c.pipValue);
+    const planned = r2(tp1Win + tp2Win);
+    const profit = row.profit != null ? r2(row.profit) : row.tp1 != null || row.tp2 != null ? r2((row.tp1 ?? 0) + (row.tp2 ?? 0)) : null;
+    const used = profit ?? planned;
+    const end = r2(bal + used);
+    out.push({ n: i + 1, start: bal, sl, risk, lots, half, tp1Win, tp2Win, planned, profit, used, projected: profit == null, end });
     bal = end;
   });
   return out;
@@ -74,19 +89,33 @@ export function calc(c: Challenge): RowCalc[] {
 
 export function summary(c: Challenge, rows: RowCalc[]) {
   const closed = rows.filter((r) => r.profit != null);
-  const balance = rows.length ? rows[rows.length - 1].end : c.start;
-  const peak = Math.max(c.start, ...rows.map((r) => r.end));
-  const low = Math.min(c.start, ...rows.map((r) => r.end));
+  // Real balance: up to the last row with a real result.
+  const lastReal = [...rows].reverse().find((r) => !r.projected);
+  const balance = lastReal ? lastReal.end : c.start;
+  const projected = rows.length ? rows[rows.length - 1].end : c.start;
+  const real = [c.start, ...rows.filter((r) => !r.projected).map((r) => r.end)];
+  let peak = real[0];
+  let dd = 0;
+  for (const v of real) {
+    peak = Math.max(peak, v);
+    dd = Math.max(dd, peak ? (peak - v) / peak : 0);
+  }
   return {
     balance,
+    projected,
     growthPct: c.start ? r2(((balance - c.start) / c.start) * 100) : 0,
     won: closed.filter((r) => (r.profit ?? 0) > 0).length,
     lost: closed.filter((r) => (r.profit ?? 0) < 0).length,
     total: closed.length,
-    drawdownPct: peak ? r2(((peak - low) / peak) * 100) : 0,
+    drawdownPct: r2(dd * 100),
     toTarget: c.target != null ? r2(c.target - balance) : null,
+    /** Trade number where the plan reaches the target, if it does. */
+    targetAt: c.target != null ? (rows.find((r) => r.end >= (c.target as number))?.n ?? null) : null,
   };
 }
+
+/** N empty rows (the plan fills them until real results are entered). */
+export const blankRows = (n: number): ChallengeRow[] => Array.from({ length: Math.max(1, Math.min(1000, Math.round(n))) }, () => ({ sl: null, tp1: null, tp2: null, note: "" }));
 
 export const newChallenge = (): Challenge => ({
   id: crypto.randomUUID(),

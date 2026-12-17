@@ -11,6 +11,7 @@ import { journalApi, type Day, type Trade } from "./api";
 import { formatDateTime, formatMoney, inputToUtc, utcToInput } from "./format";
 import { useFiltered, useJournal, useZone } from "./store";
 import { ErrorNote, btn, btnPrimary, focus, input, pnlClass } from "./ui";
+import { tradeDay } from "./stats";
 import { MediaPanel, TemplatePicker, TemplatesDialog, appendText, useTemplates } from "./notes";
 
 /** "2026-12-14" plus `n` days. */
@@ -197,8 +198,14 @@ export default function DaysPage() {
       },
       (e) => setError(friendlyError(e)),
     );
-    const { from, to } = dayRange(date, zone);
-    journalApi.trades({ accountId, from, to }).then((list) => setTrades([...list].reverse()), (e) => setError(friendlyError(e)));
+    // Same rule as the calendar: a trade belongs to the day it closed (open trades: the day they
+    // opened). The list is asked by open time, so look back far enough for trades held for days.
+    const { to } = dayRange(date, zone);
+    const from = dayRange(addDays(date, -60), zone).from;
+    journalApi.trades({ accountId, from, to }).then(
+      (list) => setTrades(list.filter((tr) => tradeDay(tr, zone) === date).reverse()),
+      (e) => setError(friendlyError(e)),
+    );
     // version: reload after an MT5 sync
   }, [date, zone, accountId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load]);
