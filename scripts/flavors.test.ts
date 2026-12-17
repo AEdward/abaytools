@@ -79,4 +79,8 @@ describe("update feeds", () => {
     }
     expect(base.bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
   });
+  it("the journal has its own version; the other apps follow tauri.conf.json", () => {
+    expect(flavorConfig("journal", base).version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(flavorConfig("pdf", base).version).toBeUndefined();
+  });
 });

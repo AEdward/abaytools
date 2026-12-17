@@ -16,7 +16,7 @@ export const FLAVORS = {
   compress: { name: "Abay Video Compressor", slug: "video-compressor", engines: ["ffmpeg", "ffprobe"] },
   recorder: { name: "Abay Screen Recorder", slug: "screen-recorder", engines: ["ffmpeg", "ffprobe"] },
   screenshot: { name: "Abay Screenshot", slug: "screenshot", engines: ["ffmpeg", "tesseract"] }, // GIFs, screenshot → text
-  journal: { name: "Abay Trading Journal", slug: "trading-journal", engines: [], helpers: { "binaries/mt5/abay-mt5.exe": "abay-mt5.exe" } }, // not in the All-in-One bundle
+  journal: { name: "Abay Trading Journal", slug: "trading-journal", version: "1.0.4", engines: [], helpers: { "binaries/mt5/abay-mt5.exe": "abay-mt5.exe" } }, // not in the All-in-One bundle
 };
 
 /**
@@ -33,6 +33,8 @@ export function flavorConfig(flavor, base, { helpers = false } = {}) {
   // dev runs use the Python script instead.
   if (helpers) Object.assign(resources, f.helpers ?? {});
   return {
+    // The journal is released on its own (tags journal-vX.Y.Z) with its own version number.
+    ...(f.version ? { version: f.version } : {}),
     productName: f.name,
     mainBinaryName: `abay-${f.slug}`,
     identifier: `com.abaytools.${flavor}`,

@@ -31,6 +31,15 @@ The matching public key is in `src-tauri/tauri.conf.json` → `plugins.updater.p
    `<slug>/latest.json`) to Cloudflare R2, deletes the previous version, and refuses to upload if
    the bucket would pass 9 GB. Installed apps see the update on their next start.
 
+## Abay Trading Journal: its own releases
+The journal is not part of the `v*` releases. Its version is `FLAVORS.journal.version` in
+`scripts/flavors.mjs`. To release it:
+1. Bump that version (and add the "what's new" lines to `changelog` in `src/i18n/en.json`).
+2. Commit, then tag and push: `git tag journal-v1.0.5 && git push origin journal-v1.0.5`.
+3. The release workflow builds only the journal into a draft release "Abay Trading Journal v1.0.5".
+4. Test, then **Publish release**: publish-r2 replaces only the `trading-journal/` files on R2;
+   the other apps' downloads are left alone.
+
 ## Abay Trading Journal (MT5 link)
 The `journal` build packs `helpers/mt5/abay_mt5.py` into `abay-mt5.exe` with PyInstaller on the
 runner (versions in `helpers/mt5/requirements.txt`) and ships it next to the app's exe. A local

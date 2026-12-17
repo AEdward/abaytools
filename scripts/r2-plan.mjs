@@ -36,11 +36,16 @@ export function plan(existing, incoming, limit = LIMIT_BYTES) {
     .filter((f) => f.key)
     .sort((a, b) => Number(a.key.endsWith("latest.json")) - Number(b.key.endsWith("latest.json")) || a.key.localeCompare(b.key));
   const keep = new Set(uploads.map((u) => u.key));
-  const deletes = existing.filter((o) => !keep.has(o.key) && !o.key.startsWith(KEEP_PREFIX)).map((o) => o.key);
+  // Only the apps in this release are touched: a journal-only release must not delete the others.
+  const folders = new Set(uploads.map((u) => u.key.split("/")[0]));
+  const deletes = existing.filter((o) => folders.has(o.key.split("/")[0]) && !keep.has(o.key) && !o.key.startsWith(KEEP_PREFIX)).map((o) => o.key);
   const engines = existing.filter((o) => o.key.startsWith(KEEP_PREFIX)).reduce((n, o) => n + o.size, 0);
-  const totalAfter = engines + uploads.reduce((n, u) => n + u.size, 0);
+  // Other apps' files stay in the bucket and still count.
+  const gone = new Set(deletes);
+  const others = existing.filter((o) => !o.key.startsWith(KEEP_PREFIX) && !keep.has(o.key) && !gone.has(o.key)).reduce((n, o) => n + o.size, 0);
+  const totalAfter = engines + others + uploads.reduce((n, u) => n + u.size, 0);
   // While uploading, replaced files still count until overwritten: the peak is the larger of the two.
-  const peak = Math.max(totalAfter, engines + existing.filter((o) => keep.has(o.key)).reduce((n, o) => n + o.size, 0));
+  const peak = Math.max(totalAfter, engines + others + existing.filter((o) => keep.has(o.key)).reduce((n, o) => n + o.size, 0));
   return { uploads, deletes, totalAfter, peak, fits: totalAfter <= limit && peak <= limit };
 }
 

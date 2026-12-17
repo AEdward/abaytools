@@ -1,12 +1,14 @@
-# Release: push a tag like v0.2.0 -> the All-in-One app and every standalone app, each with its
+# Release: push a tag like v0.2.0 -> the All-in-One app and every standalone tool app, each with its
 # own installer and update feed (<slug>-latest.json), in one draft GitHub release.
+# Abay Trading Journal is released on its own: a tag like journal-v1.0.5 builds only the journal
+# (its version is in scripts/flavors.mjs), so a journal fix doesn't rebuild the other apps.
 # Linux (AppImage + .deb + .rpm) builds alongside; the feeds job merges both into <slug>-latest.json.
 # Secrets and setup: docs/RELEASING.md. macOS joins after the macOS phase.
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "journal-v*"]
 
 permissions:
   contents: write
@@ -14,6 +16,8 @@ permissions:
 jobs:
   checks:
     runs-on: windows-latest
+    outputs:
+      flavors: ${{ steps.apps.outputs.flavors }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +40,23 @@ jobs:
       - name: Tag matches the app version
         shell: bash
         run: |
-          v=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::tag ${GITHUB_REF_NAME} but tauri.conf.json says $v"; exit 1; }
+          if [[ "$GITHUB_REF_NAME" == journal-v* ]]; then
+            v=$(node --input-type=module -e "import('./scripts/flavors.mjs').then((m) => console.log(m.FLAVORS.journal.version))")
+            [ "journal-v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::tag ${GITHUB_REF_NAME} but scripts/flavors.mjs says journal $v"; exit 1; }
+          else
+            v=$(node -p "require('./src-tauri/tauri.conf.json').version")
+            [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "::error::tag ${GITHUB_REF_NAME} but tauri.conf.json says $v"; exit 1; }
+          fi
+
+      - name: Apps to build
+        id: apps
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_NAME" == journal-v* ]]; then
+            echo 'flavors=["journal"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'flavors=["suite","video","image","docs","pdf","compress","recorder","screenshot"]' >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -57,7 +76,10 @@ jobs:
       - name: Create the draft release
         shell: bash
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Abay Tools $GITHUB_REF_NAME" --notes ""
+        run: |
+          title="Abay Tools $GITHUB_REF_NAME"
+          [[ "$GITHUB_REF_NAME" == journal-v* ]] && title="Abay Trading Journal ${GITHUB_REF_NAME#journal-}"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "$title" --notes ""
 
   build:
     needs: checks
@@ -65,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [suite, video, image, docs, pdf, compress, recorder, screenshot, journal]
+        flavor: ${{ fromJSON(needs.checks.outputs.flavors) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -129,6 +151,8 @@ jobs:
 
   build-linux:
     needs: checks
+    # Linux has the All-in-One only, so a journal release skips it.
+    if: ${{ !startsWith(github.ref_name, 'journal-') }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -180,6 +204,8 @@ jobs:
   # One update feed per app with both platforms (the Windows job wrote Windows only).
   feeds:
     needs: [build, build-linux]
+    # Runs after a journal release too (build-linux is skipped then; there is nothing to merge).
+    if: ${{ always() && needs.build.result == 'success' && needs.build-linux.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

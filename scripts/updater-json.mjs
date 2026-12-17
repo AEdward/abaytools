@@ -71,7 +71,7 @@ function main() {
   }
   const [flavor, rawVersion, base, platform] = process.argv.slice(2);
   if (!flavor || !rawVersion || !base) throw new Error("usage: updater-json.mjs <flavor> <version> <download-base-url>");
-  const version = rawVersion.replace(/^v/, "");
+  const version = rawVersion.replace(/^([a-z-]+-)?v/, ""); // v1.0.4 or journal-v1.0.4
   if (!/^\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$/.test(version)) throw new Error(`Bad version "${rawVersion}"`);
   const slug = slugFor(flavor);
   if (platform === "linux") return linux(slug, version, base);

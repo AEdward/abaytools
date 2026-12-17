@@ -17,7 +17,7 @@ describe("R2 upload plan", () => {
     expect(keyFor("all-in-one-linux.json")).toBeNull();
   });
 
-  it("uploads packages before feeds, deletes leftovers, and guards the size", () => {
+  it("uploads packages before feeds, deletes leftovers of the same app, and guards the size", () => {
     const incoming = [
       { name: "all-in-one-latest.json", size: 1000 },
       { name: "abay-all-in-one_x64-setup.exe", size: 2 * GB },
@@ -25,11 +25,11 @@ describe("R2 upload plan", () => {
     ];
     const existing = [
       { key: "all-in-one/abay-all-in-one_x64-setup.exe", size: 2 * GB },
-      { key: "old-app/abay-old-app_x64-setup.exe", size: GB },
+      { key: "all-in-one/abay-all-in-one.x86_64.rpm", size: GB },
     ];
     const p = plan(existing, incoming);
     expect(p.uploads.map((u: { key: string }) => u.key)).toEqual(["all-in-one/abay-all-in-one_x64-setup.exe", "all-in-one/latest.json"]);
-    expect(p.deletes).toEqual(["old-app/abay-old-app_x64-setup.exe"]);
+    expect(p.deletes).toEqual(["all-in-one/abay-all-in-one.x86_64.rpm"]);
     expect(p.fits).toBe(true);
     expect(plan([], [{ name: "abay-all-in-one_x64-setup.exe", size: 10 * GB }]).fits).toBe(false);
   });
@@ -40,5 +40,15 @@ describe("R2 upload plan", () => {
     expect(p.deletes).toEqual([]);
     expect(p.totalAfter).toBe(8 * GB);
     expect(plan(engines, [{ name: "abay-all-in-one_x64-setup.exe", size: 6 * GB }]).fits).toBe(false);
+  });
+  it("a single-app release leaves the other apps alone and counts their size", () => {
+    const existing = [
+      { key: "all-in-one/abay-all-in-one_x64-setup.exe", size: 5 * GB },
+      { key: "trading-journal/abay-trading-journal_x64-setup.exe", size: GB },
+    ];
+    const p = plan(existing, [{ name: "abay-trading-journal_x64-setup.exe", size: GB }, { name: "trading-journal-latest.json", size: 1000 }]);
+    expect(p.deletes).toEqual([]);
+    expect(p.totalAfter).toBe(6 * GB + 1000);
+    expect(plan(existing, [{ name: "abay-trading-journal_x64-setup.exe", size: 4.5 * GB }]).fits).toBe(false);
   });
 });

@@ -9,7 +9,7 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
-      tag: { description: "Release tag to publish (v1.2.3)", required: true }
+      tag: { description: "Release tag to publish (v1.2.3 or journal-v1.2.3)", required: true }
 
 permissions:
   contents: read
@@ -63,8 +63,13 @@ jobs:
             aws s3 cp --endpoint-url "$R2_ENDPOINT" "$path" "s3://$BUCKET/$key" --content-type "$type" --cache-control "$cache"
           done
       - name: Check the public address
-        run: curl -fsSI "https://downloads.abaytools.com/all-in-one/latest.json" | head -5
+        run: |
+          slug=all-in-one; [[ "$TAG" == journal-v* ]] && slug=trading-journal
+          curl -fsSI "https://downloads.abaytools.com/$slug/latest.json" | head -5
+      # Store packages are for the All-in-One only.
       - name: winget and Chocolatey package files for this version
+        if: ${{ !startsWith(env.TAG, 'journal-') }}
         run: node scripts/store-manifests.mjs "$TAG" release/abay-all-in-one_x64-setup.exe store-manifests
       - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(env.TAG, 'journal-') }}
         with: { name: "store-manifests-${{ env.TAG }}", path: store-manifests }
