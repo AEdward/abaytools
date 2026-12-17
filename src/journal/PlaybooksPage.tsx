@@ -13,6 +13,7 @@ import { useJournal } from "./store";
 import { useViewTrades } from "./useViewTrades";
 import { MediaPanel } from "./notes";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, focus, input, pnlClass } from "./ui";
+import { askConfirm } from "./confirm";
 
 const BLANK: Playbook = { name: "", description: "", rules: [""], grades: ["A+", "A", "B"], archived: false };
 
@@ -31,7 +32,7 @@ function PlaybookForm({ initial, onDone }: { initial: Playbook; onDone: (changed
     }
   };
   const remove = async () => {
-    if (!p.id || !window.confirm(t("journal.playbooks.confirmDelete"))) return;
+    if (!p.id || !(await askConfirm({ message: t("journal.playbooks.confirmDelete") }))) return;
     try {
       await journalApi.deletePlaybook(p.id);
       onDone(true);
@@ -264,7 +265,7 @@ function TagsTab() {
     }
   };
   const remove = async (tag: Tag) => {
-    if (!tag.id || !window.confirm(t("journal.tags.confirmDelete").replace("{name}", tag.name))) return;
+    if (!tag.id || !(await askConfirm({ message: t("journal.tags.confirmDelete").replace("{name}", tag.name) }))) return;
     await journalApi.deleteTag(tag.id).catch((err) => setError(friendlyError(err)));
     reloadMeta();
   };

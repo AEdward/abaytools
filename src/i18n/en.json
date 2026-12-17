@@ -1276,7 +1276,8 @@
       "tagsNone": "Has none of these tags",
       "ratingMin": "Rating at least",
       "rulesMin": "Rules followed at least (%)",
-      "hasNotes": "Has notes"
+      "hasNotes": "Has notes",
+      "saveTitle": "Save this filter"
     },
     "playbooks": {
       "title": "Playbooks",
@@ -1792,6 +1793,9 @@
       "link": "MetaTrader 5 is on this PC. Link your MT5 account to import trades automatically and get charts.",
       "linkButton": "Link MT5 account",
       "later": "Later"
+    },
+    "confirm": {
+      "title": "Are you sure?"
     }
   },
   "moreApps": {

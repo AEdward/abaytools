@@ -8,6 +8,7 @@ import { formatDateTime, formatDuration, formatMoney, inputToUtc, minorToInput, 
 import { useFiltered, useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input, pnlClass } from "./ui";
 import { TradeDetail } from "./TradeDetail";
+import { askConfirm } from "./confirm";
 
 /** Form state: times as datetime-local strings in the user's zone. */
 type Draft = Omit<TradeInput, "openTime" | "closeTime" | "exit" | "stop" | "target"> & {
@@ -75,7 +76,7 @@ function TradeForm({ initial, accounts, onDone }: { initial: Draft; accounts: Ac
   };
 
   const remove = async () => {
-    if (!d.id || !window.confirm(t("journal.trades.confirmDelete"))) return;
+    if (!d.id || !(await askConfirm({ message: t("journal.trades.confirmDelete") }))) return;
     try {
       await journalApi.deleteTrade(d.id);
       onDone(true);

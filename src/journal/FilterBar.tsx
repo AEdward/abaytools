@@ -8,6 +8,7 @@ import { journalApi, type AccountKind, type Result, type SavedFilter, type Side,
 import { EMPTY_FILTER, SESSIONS, activeCount, normalizeFilter, type Session, type TradeFilterSpec } from "./filters";
 import { useJournal } from "./store";
 import { Dialog, ErrorNote, btn, btnDanger, btnPrimary, focus, input } from "./ui";
+import { askConfirm, askText } from "./confirm";
 
 type F = TradeFilterSpec;
 
@@ -177,7 +178,7 @@ export function FilterBar() {
   }, [open, accountId, version]);
 
   const saveCurrent = async () => {
-    const name = window.prompt(t("journal.filters.saveName"));
+    const name = await askText({ title: t("journal.filters.saveTitle"), label: t("journal.filters.saveName") });
     if (!name?.trim()) return;
     try {
       await journalApi.saveFilter<F>({ name, filter });
@@ -187,7 +188,7 @@ export function FilterBar() {
     }
   };
   const removeSaved = async (id: string) => {
-    if (!window.confirm(t("journal.filters.confirmDelete"))) return;
+    if (!(await askConfirm({ message: t("journal.filters.confirmDelete") }))) return;
     await journalApi.deleteFilter(id).catch(() => {});
     reloadSaved();
   };

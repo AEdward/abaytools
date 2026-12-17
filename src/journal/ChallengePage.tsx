@@ -12,6 +12,7 @@ import { journalApi } from "./api";
 import { blankRows, calc, newChallenge, summary, type Challenge, type ChallengeRow } from "./challenge";
 import { toCsv } from "./reports";
 import { ErrorNote, btn, btnPrimary, focus, pnlClass } from "./ui";
+import { askConfirm } from "./confirm";
 
 const KEY = "ui.challenges";
 const cell = cn("w-full min-w-0 bg-transparent px-1.5 py-1 text-right tabular-nums outline-none focus:bg-primary-tint/60", focus);
@@ -109,7 +110,9 @@ export default function ChallengePage() {
       <Sheet key={c.id} c={c} update={update} onError={setError} onDelete={
           list.length > 1
             ? () => {
-                if (window.confirm(t("journal.challenge.confirmDelete").replace("{name}", c.name || t("journal.challenge.untitled")))) persist(list.filter((x) => x.id !== c.id));
+                void askConfirm({ message: t("journal.challenge.confirmDelete").replace("{name}", c.name || t("journal.challenge.untitled")) }).then((ok) => {
+                  if (ok) persist(list.filter((x) => x.id !== c.id));
+                });
               }
             : undefined
         } />
@@ -237,7 +240,9 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                 <th key={col.id} className={cn(th, "min-w-28")}>
                   <span className="flex items-center gap-1">
                     <input aria-label={t("journal.challenge.columnName")} className="w-full bg-transparent text-xs font-semibold outline-none" value={col.name} onChange={(e) => update({ columns: columns.map((x) => (x.id === col.id ? { ...x, name: e.target.value } : x)) })} />
-                    <button type="button" aria-label={t("journal.challenge.removeColumn")} onClick={() => window.confirm(t("journal.challenge.confirmColumn").replace("{name}", col.name)) && update({ columns: columns.filter((x) => x.id !== col.id) })} className={cn("rounded p-0.5 hover:bg-background", focus)}>
+                    <button type="button" aria-label={t("journal.challenge.removeColumn")} onClick={() => void askConfirm({ message: t("journal.challenge.confirmColumn").replace("{name}", col.name) }).then((ok) => {
+                        if (ok) update({ columns: columns.filter((x) => x.id !== col.id) });
+                      })} className={cn("rounded p-0.5 hover:bg-background", focus)}>
                       <X className="size-3" />
                     </button>
                   </span>
@@ -290,7 +295,9 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
                     </td>
                   ))}
                   <td className={cn(td, "text-center")}>
-                    <button type="button" aria-label={t("journal.challenge.removeRow")} onClick={() => window.confirm(t("journal.challenge.confirmRow").replace("{n}", String(r.n))) && update({ rows: c.rows.filter((_, j) => j !== i) })} className={cn("rounded p-0.5 text-muted-foreground hover:bg-muted", focus)}>
+                    <button type="button" aria-label={t("journal.challenge.removeRow")} onClick={() => void askConfirm({ message: t("journal.challenge.confirmRow").replace("{n}", String(r.n)) }).then((ok) => {
+                        if (ok) update({ rows: c.rows.filter((_, j) => j !== i) });
+                      })} className={cn("rounded p-0.5 text-muted-foreground hover:bg-muted", focus)}>
                       <X className="size-3" />
                     </button>
                   </td>

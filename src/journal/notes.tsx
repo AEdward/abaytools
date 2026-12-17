@@ -10,6 +10,7 @@ import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi, type Media, type OwnerKind, type Template } from "./api";
 import { Dialog, ErrorNote, Field, btn, btnDanger, btnPrimary, focus, input } from "./ui";
+import { askConfirm } from "./confirm";
 
 const IMAGE_EXT = ["png", "jpg", "jpeg", "webp", "gif"];
 const MIME: Record<string, string> = {
@@ -105,7 +106,7 @@ export function TemplatesDialog({ open, onClose }: { open: boolean; onClose: () 
     }
   };
   const remove = async (id: string) => {
-    if (!window.confirm(t("journal.templates.confirmDelete"))) return;
+    if (!(await askConfirm({ message: t("journal.templates.confirmDelete") }))) return;
     try {
       await journalApi.deleteTemplate(id);
       reload();
@@ -353,8 +354,8 @@ export function MediaPanel({ ownerKind, ownerId }: { ownerKind: OwnerKind; owner
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : [];
     paths.forEach((p) => run(() => journalApi.addMediaFile(ownerKind, ownerId, "screenshot", p)));
   };
-  const remove = (id: string) => {
-    if (window.confirm(t("journal.media.confirmDelete"))) run(() => journalApi.deleteMedia(id));
+  const remove = async (id: string) => {
+    if (await askConfirm({ message: t("journal.media.confirmDelete") })) run(() => journalApi.deleteMedia(id));
   };
 
   const shots = items.filter((m) => m.kind === "screenshot");

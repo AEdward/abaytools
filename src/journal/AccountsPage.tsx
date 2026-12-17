@@ -9,6 +9,7 @@ import { ImportPanel } from "./ImportDialog";
 import { CashPanel } from "./CashPanel";
 import { useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
+import { askConfirm } from "./confirm";
 
 const KINDS: AccountKind[] = ["live", "demo", "prop", "backtest"];
 const PLATFORMS: Platform[] = ["mt5", "mt4", "csv", "manual"];
@@ -203,7 +204,9 @@ function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () =
     }
   };
   const remove = () => {
-    if (window.confirm(t("journal.accounts.confirmDelete").replace("{name}", a.name))) run(() => journalApi.deleteAccount(a.id));
+    void askConfirm({ message: t("journal.accounts.confirmDelete").replace("{name}", a.name) }).then((ok) => {
+      if (ok) void run(() => journalApi.deleteAccount(a.id));
+    });
   };
   const sync = async () => {
     setSyncing(true);

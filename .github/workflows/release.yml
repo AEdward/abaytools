@@ -88,7 +88,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r helpers/mt5/requirements.txt pyinstaller
-          python -m PyInstaller --onefile --name abay-mt5 --distpath src-tauri/binaries/mt5 --workpath build/pyinstaller --specpath build/pyinstaller helpers/mt5/abay_mt5.py
+          python -m PyInstaller --onefile --name abay-mt5 --hidden-import numpy --collect-all MetaTrader5 --distpath src-tauri/binaries/mt5 --workpath build/pyinstaller --specpath build/pyinstaller helpers/mt5/abay_mt5.py
+          # Fail the release if the packed link can't load MetaTrader5 (numpy was missing in 1.0.3/1.0.4).
+          ./src-tauri/binaries/mt5/abay-mt5.exe selftest | tee selftest.json
+          grep -q '"ok": true' selftest.json
 
       - name: Build
         shell: bash

@@ -11,6 +11,7 @@ import { PRESETS, presetRules, propMeters, type Level, type Meter } from "./prop
 import { useJournal, useZone } from "./store";
 import { todayIn } from "./DaysPage";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
+import { askConfirm } from "./confirm";
 
 const EMPTY: PropRules = { preset: "custom", dailyLoss: null, maxDrawdown: null, drawdownMode: "fixed", profitTarget: null, minDays: null, consistencyPct: null };
 
@@ -72,7 +73,7 @@ function RulesForm({ account, initial, onDone }: { account: Account; initial: Pr
     }
   };
   const remove = async () => {
-    if (!window.confirm(t("journal.prop.confirmRemove"))) return;
+    if (!(await askConfirm({ message: t("journal.prop.confirmRemove") }))) return;
     await journalApi.deletePropRules(account.id).catch(() => {});
     onDone(true);
   };

@@ -28,6 +28,7 @@ import ChallengePage from "./ChallengePage";
 import { FilterBar } from "./FilterBar";
 import { BalanceBadge, OnlineBadge } from "./StatusBar";
 import { Mt5Banner } from "./Mt5Banner";
+import { ConfirmHost } from "./confirm";
 
 const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
@@ -113,6 +114,7 @@ function Shell() {
       </header>
       <UpdateBanner />
       <Mt5Banner />
+      <ConfirmHost />
       <CrashReporter />
       <div className="flex min-h-0 flex-1">
         <nav aria-label={t("journal.nav.label")} className="w-52 print:hidden shrink-0 border-r border-border bg-muted p-2">

@@ -233,6 +233,7 @@ def main():
     d.add_argument("--path", required=True)
     d.add_argument("--from", dest="from_", required=True)
     d.add_argument("--to")
+    sub.add_parser("selftest")  # release check: the packed exe can load MetaTrader5
     y = sub.add_parser("symbols")
     y.add_argument("--path", required=True)
     c = sub.add_parser("candles")
@@ -246,9 +247,15 @@ def main():
         out({"ok": True, "terminals": find_terminals()})
         return
     try:
+        # numpy is loaded by MetaTrader5's compiled code, where the exe packer can't see it:
+        # importing it here makes sure it is packed into abay-mt5.exe.
+        import numpy  # noqa: F401
         import MetaTrader5 as mt5
-    except ImportError:
-        fail("The MT5 link is missing a part. Reinstall Abay Trading Journal.")
+    except ImportError as e:
+        fail(f"The MT5 link is missing a part ({getattr(e, 'name', None) or e}). Update or reinstall Abay Trading Journal.")
+    if args.cmd == "selftest":
+        out({"ok": True, "metatrader5": getattr(mt5, "__version__", "?"), "numpy": numpy.__version__})
+        return
     try:
         {"account": cmd_account, "deals": cmd_deals, "candles": cmd_candles, "symbols": cmd_symbols}[args.cmd](mt5, args)
     except Exception as e:  # report, never crash silently
