@@ -182,10 +182,10 @@ fn load(j: &Journal, path: &str, offset: i64, symbol: &str, tf: &str, from: i64,
     if symbol.is_empty() {
         return Err(bad("Pick a symbol."));
     }
-    if let Some(c) = j.with(|c| cached(c, &symbol, tf, from, to))? {
-        if !c.is_empty() {
-            return Ok((None, c));
-        }
+    if let Some(c) = j.with(|c| cached(c, &symbol, tf, from, to))?
+        && !c.is_empty()
+    {
+        return Ok((None, c));
     }
     let (digits, candles) = fetch(path, offset, &symbol, tf, from, to)?;
     let now = chrono::Utc::now().timestamp();
@@ -215,14 +215,13 @@ fn chart(j: &Journal, trade_id: &str, tf: Option<String>) -> AppResult<Chart> {
     let (digits, candles) = candles_for(j, &p, &tf, from, to)?;
     let mut trade = p.trade.clone();
     // Fill MAE / MFE the first time a closed trade is charted on M1.
-    if let (Some(close), "M1", None) = (p.close, tf.as_str(), trade.mae) {
-        if let Ok(entry) = trade.entry.parse::<f64>() {
-            if let Some((mae, mfe)) = excursions(&candles, tf_s, &trade.side, entry, p.open, close) {
-                j.with(|c| save_excursions(c, &trade.id, mae, mfe))?;
-                trade.mae = Some(mae);
-                trade.mfe = Some(mfe);
-            }
-        }
+    if let (Some(close), "M1", None) = (p.close, tf.as_str(), trade.mae)
+        && let Ok(entry) = trade.entry.parse::<f64>()
+        && let Some((mae, mfe)) = excursions(&candles, tf_s, &trade.side, entry, p.open, close)
+    {
+        j.with(|c| save_excursions(c, &trade.id, mae, mfe))?;
+        trade.mae = Some(mae);
+        trade.mfe = Some(mfe);
     }
     Ok(Chart { tf, candles, digits, trade })
 }

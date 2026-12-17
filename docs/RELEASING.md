@@ -44,7 +44,13 @@ website's Google sign-in): Drive API on, consent screen External, scope `drive.f
 secrets `ABAY_GDRIVE_CLIENT_ID` / `ABAY_GDRIVE_CLIENT_SECRET`, compiled in by the release build.
 Local test: load them from the downloaded JSON into the same PowerShell before `tauri dev`.
 While the consent screen is in Testing, only listed test users can connect; publish it (branding,
-privacy policy, abaytools.com domain) before customers use it. Dropbox: `ABAY_DROPBOX_APP_KEY`.
+privacy policy, abaytools.com domain) before customers use it.
+
+Dropbox: app "Abay Trading Journal" in the Dropbox App Console (Scoped access, App folder,
+permission `files.content.write`, public clients / PKCE allowed). Dropbox wants exact redirect
+URIs, so the app listens on one of three fixed ports: `http://127.0.0.1:53682/`, `:53683/`,
+`:53684/` (all three registered). Its App key (shown as "API key") is the secret
+`ABAY_DROPBOX_APP_KEY`; the App secret is not used.
 
 ## Cloudflare R2 (downloads.abaytools.com), one-time setup
 1. Cloudflare dashboard -> R2 -> create bucket **`abay-downloads`** (R2 asks for a card even on the

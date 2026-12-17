@@ -34,10 +34,10 @@ pub struct TradeJournal {
 
 pub fn save_trade_journal(conn: &Connection, j: &TradeJournal) -> AppResult<Trade> {
     get_trade(conn, &j.id)?;
-    if let Some(r) = j.rating {
-        if !(1..=5).contains(&r) {
-            return Err(bad("Rating must be 1 to 5 stars."));
-        }
+    if let Some(r) = j.rating
+        && !(1..=5).contains(&r)
+    {
+        return Err(bad("Rating must be 1 to 5 stars."));
     }
     if j.setup.chars().count() > 100 || j.grade.chars().count() > 20 || j.notes.len() > 200_000 {
         return Err(bad("Text is too long."));
@@ -96,10 +96,10 @@ pub fn get_day(conn: &Connection, date: &str) -> AppResult<Day> {
 
 pub fn save_day(conn: &Connection, d: &Day) -> AppResult<Day> {
     valid_date(&d.date)?;
-    if let Some(m) = d.mood {
-        if !(1..=5).contains(&m) {
-            return Err(bad("Mood must be 1 to 5."));
-        }
+    if let Some(m) = d.mood
+        && !(1..=5).contains(&m)
+    {
+        return Err(bad("Mood must be 1 to 5."));
     }
     if d.plan.len() + d.review.len() + d.notes.len() > 300_000 {
         return Err(bad("Text is too long."));

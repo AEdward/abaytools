@@ -279,7 +279,7 @@ pub fn import_deals(conn: &Connection, account_id: &str, deals: &[Deal]) -> AppR
         if !["buy", "sell"].contains(&deal.side.as_str()) || !["in", "out", "inout", "out_by"].contains(&deal.entry.as_str()) {
             continue;
         }
-        if calc::parse_price(&deal.price).is_none() || !(deal.volume > 0.0) {
+        if calc::parse_price(&deal.price).is_none() || deal.volume.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             continue;
         }
         let n = tx

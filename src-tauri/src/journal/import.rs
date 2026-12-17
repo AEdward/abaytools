@@ -224,7 +224,7 @@ pub struct CsvMapping {
 
 fn sniff_delimiter(text: &str) -> u8 {
     let line = text.lines().next().unwrap_or("");
-    [b',', b';', b'\t', b'|'].into_iter().max_by_key(|d| line.bytes().filter(|b| b == d).count()).unwrap_or(b',')
+    b",;\t|".iter().copied().max_by_key(|d| line.bytes().filter(|b| b == d).count()).unwrap_or(b',')
 }
 
 fn read_csv(text: &str) -> AppResult<(Vec<String>, Vec<Vec<String>>)> {
@@ -415,7 +415,7 @@ fn read_text(path: &str) -> AppResult<String> {
     let bytes = std::fs::read(p)?;
     // MT4 saves reports as UTF-8 or Windows-1252; UTF-16 files start with a BOM.
     if bytes.starts_with(&[0xff, 0xfe]) {
-        let u: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let u: Vec<u16> = bytes[2..].as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         return Ok(String::from_utf16_lossy(&u));
     }
     Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -428,6 +428,7 @@ fn layout_key(headers: &[String]) -> String {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
+#[allow(clippy::large_enum_variant)] // one value per file preview; boxing would only add noise
 pub enum Preview {
     #[serde(rename_all = "camelCase")]
     Mt4 { trades: usize, first: Option<String>, last: Option<String> },

@@ -52,6 +52,9 @@ fn conf(p: Provider) -> Option<Conf> {
     }
 }
 
+/// Registered as redirect URIs (http://127.0.0.1:<port>/) in the Dropbox App Console.
+const DROPBOX_PORTS: [u16; 3] = [53682, 53683, 53684];
+
 fn key(p: Provider) -> &'static str {
     match p {
         Provider::Google => "cloud_google",
@@ -118,12 +121,13 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
+        if b[i] == b'%'
+            && i + 2 < b.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+        {
+            out.push(v);
+            i += 3;
+            continue;
         }
         out.push(if b[i] == b'+' { b' ' } else { b[i] });
         i += 1;
@@ -164,7 +168,20 @@ async fn token_request(c: &Conf, form: &[(&str, &str)]) -> AppResult<Tokens> {
 pub async fn journal_cloud_connect(app: tauri::AppHandle, provider: Provider) -> AppResult<()> {
     use tauri::Manager;
     let c = conf(provider).ok_or_else(|| bad("Cloud backup isn't set up in this build yet."))?;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    // Google takes any loopback port; Dropbox only the exact registered ones.
+    let listener = match provider {
+        Provider::Google => tokio::net::TcpListener::bind("127.0.0.1:0").await?,
+        Provider::Dropbox => {
+            let mut found = None;
+            for port in DROPBOX_PORTS {
+                if let Ok(l) = tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+                    found = Some(l);
+                    break;
+                }
+            }
+            found.ok_or_else(|| bad("Couldn't open a local port for the Dropbox sign-in. Close other apps and try again."))?
+        }
+    };
     let redirect = format!("http://127.0.0.1:{}/", listener.local_addr()?.port());
     let (verifier, challenge) = pkce();
     let state = uuid::Uuid::new_v4().simple().to_string();
@@ -281,7 +298,7 @@ async fn dropbox_upload(cl: &reqwest::Client, token: &str, name: &str, bytes: Ve
     if bytes.len() > 150 * 1024 * 1024 {
         return Err(bad("This backup is over 150 MB, too big for a single Dropbox upload. Back up to a folder instead."));
     }
-    let arg = serde_json::json!({ "path": format!("/Abay Trading Journal/{name}"), "mode": "add", "autorename": true }).to_string();
+    let arg = serde_json::json!({ "path": format!("/{name}"), "mode": "add", "autorename": true }).to_string();
     let res = cl
         .post("https://content.dropboxapi.com/2/files/upload")
         .header("Authorization", format!("Bearer {token}"))
