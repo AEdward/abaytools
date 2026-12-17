@@ -40,6 +40,8 @@ export function flavorConfig(flavor, base, { helpers = false } = {}) {
     bundle: {
       icon: ICON_FILES.map((i) => `icons/flavors/${flavor}/${i}`),
       externalBin: SIDECARS.filter((e) => f.engines.includes(e)).map((e) => `binaries/${e}`),
+      // The downloaded setup file shows this app's icon (NSIS uses a generic one otherwise).
+      windows: { nsis: { installerIcon: `icons/flavors/${flavor}/icon.ico` } },
       resources,
     },
     plugins: { updater: { endpoints: [`https://downloads.abaytools.com/${f.slug}/latest.json`] } },

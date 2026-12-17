@@ -53,6 +53,11 @@
       "binaries/pdfium/": "pdfium/",
       "binaries/tesseract/": "tesseract/"
     },
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    },
     "linux": {
       "deb": {
         "depends": ["tesseract-ocr", "pulseaudio-utils", "xdotool", "fonts-dejavu-core", "fonts-sil-abyssinica"]

@@ -71,4 +71,12 @@ describe("update feeds", () => {
     expect(flavorConfig("journal", base).bundle.resources["binaries/mt5/abay-mt5.exe"]).toBeUndefined();
     expect(flavorConfig("journal", base, { helpers: true }).bundle.resources["binaries/mt5/abay-mt5.exe"]).toBe("abay-mt5.exe");
   });
+  it("gives every installer its app's icon", () => {
+    for (const f of Object.keys(FLAVORS)) {
+      const icon = flavorConfig(f, base).bundle.windows.nsis.installerIcon;
+      expect(icon).toBe(`icons/flavors/${f}/icon.ico`);
+      expect(existsSync(`src-tauri/${icon}`), icon).toBe(true);
+    }
+    expect(base.bundle.windows.nsis.installerIcon).toBe("icons/icon.ico");
+  });
 });
