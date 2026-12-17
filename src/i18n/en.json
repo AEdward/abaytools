@@ -1042,7 +1042,9 @@
       },
       "dataFolder": "Data folder",
       "dataFolderHint": "Everything stays on this computer. Copy this folder to back it up.",
-      "license": "Plan and license"
+      "license": "Plan and license",
+      "autoOpenMt5": "Open MetaTrader 5 automatically",
+      "autoOpenMt5Hint": "On: the journal starts MT5 when it needs it (for syncing trades and charts), even if you closed it. Off: it only syncs and loads charts while MT5 is already open."
     },
     "mt5": {
       "intro": "Open MT5 on this PC and log in to the account, then find MT5 and read the account. No password is needed.",
@@ -1621,7 +1623,7 @@
     },
     "livechart": {
       "noMt5Title": "Charts need MT5",
-      "noMt5Body": "Link an account to MT5 in Accounts. Prices come live from the MT5 on this PC.",
+      "noMt5Body": "Charts, replay and backtesting use prices from MetaTrader 5. Install MT5 (free; a demo account works), log in, then link it in Accounts.",
       "note": "Live prices from your MT5 (updated every few seconds while MT5 is open). Arrows = your entries, dots = exits; the strip at the bottom shows news (red = high impact, orange = medium; point at it to read). Scroll to zoom, drag to move."
     },
     "draw": {
@@ -1779,6 +1781,13 @@
       "confirmDelete": "Delete the challenge \"{name}\" and all its rows? This can't be undone.",
       "confirmRow": "Delete row {n}? The rows after it move up and recalculate.",
       "confirmColumn": "Delete the column \"{name}\" and everything in it?"
+    },
+    "mt5banner": {
+      "install": "Install MetaTrader 5 to get charts, backtesting and automatic trade import. It's free from your broker or metatrader5.com (a demo account works too).",
+      "download": "Download MT5",
+      "link": "MetaTrader 5 is on this PC. Link your MT5 account to import trades automatically and get charts.",
+      "linkButton": "Link MT5 account",
+      "later": "Later"
     }
   },
   "moreApps": {

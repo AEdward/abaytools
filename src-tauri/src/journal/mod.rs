@@ -46,11 +46,14 @@ pub struct JournalSettings {
     pub display_currency: String,
     /// Trades whose net P&L is within ± this amount count as breakeven (decimal string).
     pub breakeven: String,
+    /// Let the journal start MetaTrader 5 when it needs it (sync, charts). Off = only while MT5
+    /// is already open.
+    pub auto_open_mt5: bool,
 }
 
 impl Default for JournalSettings {
     fn default() -> Self {
-        Self { timezone: None, display_currency: "USD".into(), breakeven: "0".into() }
+        Self { timezone: None, display_currency: "USD".into(), breakeven: "0".into(), auto_open_mt5: true }
     }
 }
 
@@ -556,11 +559,15 @@ pub fn journal_dir() -> String {
 }
 #[tauri::command]
 pub fn journal_settings(j: State<'_, Journal>) -> AppResult<JournalSettings> {
-    j.with(get_settings)
+    let s = j.with(get_settings)?;
+    mt5::set_auto_open(s.auto_open_mt5);
+    Ok(s)
 }
 #[tauri::command]
 pub fn journal_set_settings(j: State<'_, Journal>, settings: JournalSettings) -> AppResult<()> {
-    j.with(|c| set_settings(c, &settings))
+    j.with(|c| set_settings(c, &settings))?;
+    mt5::set_auto_open(settings.auto_open_mt5);
+    Ok(())
 }
 #[tauri::command]
 pub fn journal_get_value(j: State<'_, Journal>, key: String) -> AppResult<Option<String>> {

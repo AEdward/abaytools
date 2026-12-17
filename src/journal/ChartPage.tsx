@@ -11,6 +11,7 @@ import { useNewsMarks } from "./useNews";
 import { DrawToolbar, useDrawings } from "./DrawTools";
 import { IndicatorMenu, SettingsMenu, SymbolSearch, useChartSettings, useIndicators } from "./ChartTools";
 import { Empty, ErrorNote } from "./ui";
+import { DownloadMt5Button } from "./Mt5Banner";
 
 const TF_S: Record<Timeframe, number> = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400 };
 const BARS = 400;
@@ -43,7 +44,7 @@ export default function ChartPage() {
   const pickedId = useJournal((s) => s.accountId);
   const linked = accounts.filter((a) => a.terminalPath);
   const account = accounts.find((a) => a.id === pickedId && a.terminalPath) ?? linked[0] ?? null;
-  if (!account) return <Empty title={t("journal.livechart.noMt5Title")} body={t("journal.livechart.noMt5Body")} />;
+  if (!account) return <Empty title={t("journal.livechart.noMt5Title")} body={t("journal.livechart.noMt5Body")} action={<DownloadMt5Button />} />;
   return <Live accountId={account.id} />;
 }
 

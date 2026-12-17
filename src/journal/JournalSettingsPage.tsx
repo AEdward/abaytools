@@ -65,6 +65,13 @@ function SettingsForm({ saved, onOpenLicense }: { saved: JournalSettings; onOpen
         <Field label={t("journal.settings.breakeven")} hint={t("journal.settings.breakevenHint")}>
           <input className={input} inputMode="decimal" value={s.breakeven} onChange={(e) => setS({ ...s, breakeven: e.target.value })} />
         </Field>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5" checked={s.autoOpenMt5 ?? true} onChange={(e) => setS({ ...s, autoOpenMt5: e.target.checked })} />
+          <span>
+            <span className="font-medium">{t("journal.settings.autoOpenMt5")}</span>
+            <span className="block text-xs text-muted-foreground">{t("journal.settings.autoOpenMt5Hint")}</span>
+          </span>
+        </label>
         <ErrorNote text={error} />
         {msg && (
           <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">

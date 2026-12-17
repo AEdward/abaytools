@@ -10,6 +10,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::process::Command;
 use tauri::State;
 
@@ -62,7 +63,27 @@ pub(crate) fn check_terminal(path: &str) -> AppResult<()> {
     if path.is_empty() || !path.to_ascii_lowercase().ends_with("terminal64.exe") || !std::path::Path::new(path).is_file() {
         return Err(bad("MT5 terminal not found. Pick it again in the account settings."));
     }
+    // Connecting starts MT5 when it is closed; with the setting off, wait for the user to open it.
+    if !AUTO_OPEN.load(Ordering::Relaxed) && !mt5_running() {
+        return Err(bad("MetaTrader 5 is closed. Open it, or turn on \"Open MetaTrader 5 automatically\" in Settings."));
+    }
     Ok(())
+}
+
+static AUTO_OPEN: AtomicBool = AtomicBool::new(true);
+
+/// From the journal settings (read when the window loads them, and when they are saved).
+pub(crate) fn set_auto_open(on: bool) {
+    AUTO_OPEN.store(on, Ordering::Relaxed);
+}
+
+/// Is any MetaTrader 5 terminal running? (Windows task list; fixed arguments, no shell.)
+fn mt5_running() -> bool {
+    let mut cmd = Command::new("tasklist");
+    cmd.args(["/FI", "IMAGENAME eq terminal64.exe", "/FO", "CSV", "/NH"]);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // CREATE_NO_WINDOW
+    cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("terminal64.exe")).unwrap_or(true)
 }
 
 // ---------- data from the helper ----------

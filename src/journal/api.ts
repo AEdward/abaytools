@@ -12,6 +12,8 @@ export interface JournalSettings {
   displayCurrency: string;
   /** Decimal string: trades within ± this net P&L are breakeven. */
   breakeven: string;
+  /** Let the journal start MetaTrader 5 when it needs it. */
+  autoOpenMt5: boolean;
 }
 
 export interface Account {
