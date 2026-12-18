@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { open as pick } from "@tauri-apps/plugin-dialog";
 import { MoreApps } from "@/components/MoreApps";
+import { JournalUpdates } from "./JournalUpdates";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { useSettings } from "@/store/settings";
@@ -106,6 +107,7 @@ function SettingsForm({ saved, onOpenLicense }: { saved: JournalSettings; onOpen
 
       <BackupSection />
       <CloudSection />
+      <JournalUpdates />
       <MoreApps />
     </div>
   );

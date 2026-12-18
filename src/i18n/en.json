@@ -1048,7 +1048,8 @@
       "dataFolderHint": "Everything stays on this computer. Copy this folder to back it up.",
       "license": "Plan and license",
       "autoOpenMt5": "Open MetaTrader 5 automatically",
-      "autoOpenMt5Hint": "On: the journal starts MT5 when it needs it (for syncing trades and charts), even if you closed it. Off: it only syncs and loads charts while MT5 is already open."
+      "autoOpenMt5Hint": "On: the journal starts MT5 when it needs it (for syncing trades and charts), even if you closed it. Off: it only syncs and loads charts while MT5 is already open.",
+      "about": "About and updates"
     },
     "mt5": {
       "intro": "Open MT5 on this PC and log in to the account, then find MT5 and read the account. No password is needed.",

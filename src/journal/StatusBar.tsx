@@ -61,28 +61,34 @@ export function BalanceBadge() {
   const version = useJournal((s) => s.version);
   const picked = all.find((a) => a.id === accountId) ?? null;
   const accounts = picked ? [picked] : all.filter((a) => a.kind !== "backtest" && !a.archived);
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [cash, setCash] = useState<CashFlow[]>([]);
-  const [live, setLive] = useState<Mt5Account | null>(null);
+  // Trades and deposits for the picked account (or all), loaded together and tagged with the
+  // account they belong to, so a switch never mixes one account's trades with another's deposits.
+  const key = accountId ?? "all";
+  const [data, setData] = useState<{ key: string; trades: Trade[]; cash: CashFlow[] } | null>(null);
+  // Live MT5 numbers, tagged with the account they were read for.
+  const [live, setLive] = useState<{ id: string; a: Mt5Account } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    journalApi.trades({ accountId }).then((list) => alive && setTrades(list), () => {});
-    journalApi.cash(accountId).then((list) => alive && setCash(list), () => {});
+    Promise.all([journalApi.trades({ accountId }), journalApi.cash(accountId)]).then(
+      ([trades, cash]) => alive && setData({ key, trades, cash }),
+      () => {},
+    );
     return () => {
       alive = false;
     };
-  }, [accountId, version]);
+  }, [accountId, key, version]);
 
-  // Live MT5 numbers for a linked account, refreshed every 15 s.
+  // Live MT5 numbers for a linked account, refreshed every 15 s (only while MT5 is logged in to it).
+  const pickedId = picked?.id ?? "";
   const path = picked?.terminalPath ?? "";
   const login = picked?.login ?? "";
   useEffect(() => {
-    if (!path) return;
+    if (!path || !pickedId) return;
     let alive = true;
     const read = () =>
       journalApi.mt5Account(path).then(
-        (a) => alive && setLive(a.login === login ? a : null),
+        (a) => alive && setLive(a.login === login ? { id: pickedId, a } : null),
         () => alive && setLive(null),
       );
     read();
@@ -91,9 +97,9 @@ export function BalanceBadge() {
       alive = false;
       window.clearInterval(id);
     };
-  }, [path, login]);
+  }, [path, login, pickedId]);
 
-  const shownLive = path && live ? live : null;
+  const shownLive = picked && live && live.id === picked.id ? live.a : null;
   if (shownLive) {
     const m = (v: number) => formatMoney(Math.round(v * 10 ** currencyDecimals(shownLive.currency)), shownLive.currency);
     return (
@@ -112,8 +118,9 @@ export function BalanceBadge() {
     );
   }
 
+  if (!data || data.key !== key) return null; // still loading this account
   const ids = new Set(accounts.map((a) => a.id));
-  const totals = [...journalBalances(accounts, trades.filter((x) => ids.has(x.accountId)), cash.filter((x) => ids.has(x.accountId))).entries()];
+  const totals = [...journalBalances(accounts, data.trades.filter((x) => ids.has(x.accountId)), data.cash.filter((x) => ids.has(x.accountId))).entries()];
   if (!totals.length) return null;
   return (
     <span className="text-sm tabular-nums" title={t("journal.status.fromJournal")}>
