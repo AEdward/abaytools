@@ -895,6 +895,13 @@
     "notNow": "Not now"
   },
   "changelog": {
+    "1.0.5": {
+      "1": "Trading Journal: challenges can follow your trading account and fill in by themselves, with your own rules.",
+      "2": "Trading Journal: plan 1 to 5 positions per trade in a challenge, and move, rename or delete your columns.",
+      "3": "Trading Journal: filter trades by date, and open the Daily journal on your saved journals with one Save button.",
+      "4": "Trading Journal: a Help page and a Get started checklist. Insights now show each group's real result.",
+      "5": "Trading Journal: on the free version one trading account stays active (you choose which) and the others are read-only."
+    },
     "1.0.4": {
       "1": "Each installer now shows its app's own icon.",
       "2": "Trading Journal: a reminder to install or link MetaTrader 5, and a setting to choose whether the journal opens MT5 automatically."
