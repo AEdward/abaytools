@@ -10,6 +10,7 @@ import { useViewTrades } from "./useViewTrades";
 import { DailyBars, EquityChart } from "./charts";
 import { Empty, ErrorNote, focus, pnlClass } from "./ui";
 import { InsightList } from "./InsightList";
+import { StartChecklist } from "./StartChecklist";
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
@@ -76,6 +77,7 @@ export default function DashboardPage() {
         )}
       </div>
       <AccountTabs />
+      <StartChecklist />
       <ErrorNote text={error} />
       {s.total === 0 ? (
         <Empty title={t("journal.dashboard.emptyTitle")} body={t("journal.dashboard.emptyBody")} />

@@ -1,58 +1,33 @@
 // Challenge sheet (spreadsheet style): grow an account trade by trade with a fixed risk %.
-// Each row's ending balance starts the next row. Type the result of each half (TP1 / TP2) or use
+// Each row's ending balance starts the next row. Type the result of each position (TP1, TP2...) or use
 // the quick buttons (✓ target hit, ✗ stopped, = breakeven). Add as many rows and your own columns
-// as you like. Several challenges can be kept; they are saved in the journal database.
+// as you like. A completed row is locked until Edit. A challenge can also follow a trading account:
+// its rows then come from the trades (ChallengeLinked). Saved in the journal database.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { Download, Plus, Trash2, X } from "lucide-react";
+import { Download, Plus, Settings2, Trash2 } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi } from "./api";
-import { blankRows, calc, newChallenge, summary, type Challenge, type ChallengeRow } from "./challenge";
+import { blankRows, calc, newChallenge, summary, targets, upgrade, type Challenge } from "./challenge";
+import { ManualTable } from "./ChallengeManual";
+import { byTarget, discipline } from "./challengeLink";
+import { LinkedTable, useLinkedRows, verdictText } from "./ChallengeLinked";
+import { ChallengeSetup } from "./ChallengeSetup";
+import { NumCell, sheetMoney as money } from "./challengeCells";
+import { currencyDecimals, formatDateTime } from "./format";
+import { useJournal, useZone } from "./store";
 import { toCsv } from "./reports";
-import { ErrorNote, btn, btnPrimary, focus, pnlClass } from "./ui";
+import { Dialog, ErrorNote, btn, btnPrimary, focus, pnlClass } from "./ui";
 import { askConfirm } from "./confirm";
 
 const KEY = "ui.challenges";
-const cell = cn("w-full min-w-0 bg-transparent px-1.5 py-1 text-right tabular-nums outline-none focus:bg-primary-tint/60", focus);
-const th = "sticky top-0 z-10 border border-border bg-muted px-1.5 py-1 text-xs font-semibold";
-const td = "border border-border p-0";
-const num = (s: string): number | null => {
-  const v = s.trim().replace(/,/g, "");
-  if (!v) return null;
-  const n = Number(v.replace(/^\((.*)\)$/, "-$1"));
-  return Number.isFinite(n) ? n : null;
-};
-const blankRow = (): ChallengeRow => ({ sl: null, tp1: null, tp2: null, note: "" });
-
-/** A number cell: the table updates as you type; half-typed text ("-", "1.") stays until valid. */
-function NumCell({ value, onChange, placeholder, className }: { value: number | null; onChange: (v: number | null) => void; placeholder?: string; className?: string }) {
-  const [text, setText] = useState<string | null>(null);
-  return (
-    <input
-      className={cn(cell, className)}
-      inputMode="decimal"
-      placeholder={placeholder}
-      value={text ?? (value == null ? "" : String(value))}
-      onChange={(e) => {
-        const v = e.target.value;
-        setText(v);
-        const n = num(v);
-        if (v.trim() === "" || n != null) onChange(n);
-      }}
-      onBlur={() => setText(null)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
-    />
-  );
-}
-
 export default function ChallengePage() {
   const [list, setList] = useState<Challenge[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const saveTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -64,7 +39,7 @@ export default function ChallengePage() {
         } catch {
           v = [];
         }
-        if (!Array.isArray(v) || !v.length) v = [newChallenge()];
+        v = Array.isArray(v) && v.length ? v.map(upgrade) : [newChallenge()];
         setList(v);
         setActiveId(v[0].id);
       },
@@ -96,11 +71,7 @@ export default function ChallengePage() {
         <button
           type="button"
           className={btn}
-          onClick={() => {
-            const n = { ...newChallenge(), name: `${t("journal.challenge.title")} ${list.length + 1}` };
-            persist([...list, n]);
-            setActiveId(n.id);
-          }}
+          onClick={() => setCreating(true)}
         >
           <Plus className="size-3.5" aria-hidden />
           {t("journal.challenge.new")}
@@ -116,21 +87,39 @@ export default function ChallengePage() {
               }
             : undefined
         } />
+      <Dialog open={creating} wide title={t("journal.challenge.new")} onClose={() => setCreating(false)}>
+        {creating && (
+          <ChallengeSetup
+            initial={null}
+            name={`${t("journal.challenge.title")} ${list.length + 1}`}
+            hasTrades={false}
+            onCancel={() => setCreating(false)}
+            onSave={(n) => {
+              persist([...list, n]);
+              setActiveId(n.id);
+              setCreating(false);
+            }}
+          />
+        )}
+      </Dialog>
     </div>
   );
 }
 
 function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Partial<Challenge>) => void; onError: (e: string | null) => void; onDelete?: () => void }) {
-  const rows = useMemo(() => calc(c), [c]);
+  const zone = useZone();
+  const account = useJournal((x) => x.accounts.find((a) => a.id === c.link?.accountId));
+  const linked = useLinkedRows(c, onError);
+  const typed = useMemo(() => calc(c), [c]);
+  const rows = linked?.rows ?? typed;
+  const kept = linked ? discipline(linked.rows) : null;
+  const [setup, setSetup] = useState(false);
   const s = useMemo(() => summary(c, rows), [c, rows]);
   const columns = c.columns ?? [];
   const [newCol, setNewCol] = useState("");
   const [count, setCount] = useState(String(c.rows.length));
-  const money = (v: number) => {
-    const abs = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return v < 0 ? `(${abs})` : abs;
-  };
-  const setRow = (i: number, patch: Partial<ChallengeRow>) => update({ rows: c.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
+  const tps = targets(c);
+  const tpName = (i: number) => (c.positions === 1 ? "TP" : `TP${i + 1}`);
   const setting = (label: string, key: keyof Challenge, hint?: string) => (
     <label className="flex flex-col gap-0.5 text-xs" title={hint}>
       <span className="text-muted-foreground">{label}</span>
@@ -140,27 +129,75 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
     </label>
   );
 
-  const exportCsv = async () => {
-    onError(null);
-    const head = ["#", "Starting balance", "SL pips", `Risk (${c.riskPct}%)`, "Lot size", "Lots x 2", `TP1 (${c.tp1Pips} pips)`, `TP2 (${c.tp2Pips} pips)`, "Profit", "Ending balance", "Note", ...columns.map((x) => x.name)];
-    const body = rows.map((r, i) => [r.n, r.start, r.sl, r.risk, r.lots, r.half, c.rows[i].tp1, c.rows[i].tp2, r.profit, r.end, c.rows[i].note, ...columns.map((x) => c.rows[i].extra?.[x.id] ?? "")]);
+  const saveSheet = async (table: Parameters<typeof toCsv>[0]) => {
     try {
       const path = await saveDialog({ defaultPath: `${c.name || "challenge"}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }] });
-      if (path) await journalApi.saveCsv(path, toCsv([head, ...body]));
+      if (path) await journalApi.saveCsv(path, toCsv(table));
     } catch (e) {
       onError(friendlyError(e));
     }
   };
-
-  const quick = (i: number, which: "tp1" | "tp2", kind: "win" | "loss" | "be") => {
-    const r = rows[i];
-    const v = kind === "win" ? (which === "tp1" ? r.tp1Win : r.tp2Win) : kind === "loss" ? -Math.round((r.risk / 2) * 100) / 100 : 0;
-    setRow(i, { [which]: v, profit: null });
+  const exportCsv = () => {
+    onError(null);
+    if (linked) {
+      const top = ["#", "Opened", "Pair", "Buy/Sell", "Positions", "Starting balance", "Lot size", "Lots per position", ...tps.map((v, i) => `${tpName(i)} (${v} pips)`), "Profit", "Ending balance", "Grade", "Rules", ...columns.map((x) => x.name)];
+      const lines = linked.rows.flatMap((r) => {
+        const g = r.group;
+        if (!g) return [];
+        const byTp = byTarget(g.trades);
+        const results = tps.map((_, k) => (byTp[k]?.closeTime ? byTp[k].netPnl / 10 ** currencyDecimals(account?.currency ?? c.currency) : null));
+        return [[r.n, formatDateTime(g.openTime, zone), g.symbol, g.side, g.trades.length, r.start, r.lots, r.each, ...results, r.profit, r.profit == null ? null : r.end, g.grade, verdictText(r.verdict), ...columns.map((x) => c.edits?.[g.key]?.extra?.[x.id] ?? "")]];
+      });
+      return saveSheet([top, ...lines]);
+    }
+    const head = ["#", "Starting balance", "SL pips", `Risk (${c.riskPct}%)`, "Lot size", "Lots per position", ...tps.map((v, i) => `${tpName(i)} (${v} pips)`), "Profit", "Ending balance", "Note", ...columns.map((x) => x.name)];
+    const body = rows.map((r, i) => [r.n, r.start, r.sl, r.risk, r.lots, r.each, ...tps.map((_, k) => c.rows[i].tps[k] ?? null), r.profit, r.end, c.rows[i].note, ...columns.map((x) => c.rows[i].extra?.[x.id] ?? "")]);
+    return saveSheet([head, ...body]);
   };
-  const qb = "rounded px-1 text-[11px] leading-5 hover:bg-background";
 
   return (
     <>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border px-3 py-2 text-sm">
+        <span className="mr-auto">
+          {c.link ? (
+            <>
+              <span className="font-semibold">{account?.name ?? t("journal.challenge.accountGone")}</span> · {c.link.symbols.join(", ")} · {t("journal.challenge.since").replace("{date}", c.link.from)}
+            </>
+          ) : (
+            <span className="text-muted-foreground">{t("journal.challenge.notLinked")}</span>
+          )}
+          {!!linked?.outside && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("journal.challenge.outside").replace("{n}", String(linked.outside))}</span>}
+        </span>
+        <button type="button" className={c.link ? btn : btnPrimary} onClick={() => setSetup(true)}>
+          <Settings2 className="size-3.5" aria-hidden />
+          {c.link ? t("journal.challenge.accountRules") : t("journal.challenge.linkAccount")}
+        </button>
+      </div>
+      <Dialog open={setup} wide title={t("journal.challenge.accountRules")} onClose={() => setSetup(false)}>
+        {setup && (
+          <ChallengeSetup
+            initial={c}
+            name={c.name}
+            hasTrades={!!linked?.rows.some((r) => r.group)}
+            onCancel={() => setSetup(false)}
+            onSave={(n) => {
+              update(n);
+              setSetup(false);
+            }}
+          />
+        )}
+      </Dialog>
+      {kept && kept.checked > 0 && (
+        <p className="rounded-xl border border-border px-3 py-2 text-sm">
+          <span className="font-semibold">{t("journal.challenge.kept").replace("{ok}", String(kept.ok)).replace("{n}", String(kept.checked))}</span>
+          {kept.broken > 0 && (
+            <span className="ml-2 text-red-700 dark:text-red-400">
+              {t("journal.challenge.brokenNet").replace("{n}", String(kept.broken)).replace("{v}", `${kept.brokenNet > 0 ? "+" : ""}${kept.brokenNet.toFixed(2)} ${account?.currency ?? c.currency}`)}
+            </span>
+          )}
+          {kept.ungraded > 0 && <span className="ml-2 text-amber-700 dark:text-amber-400">{t("journal.challenge.ungraded").replace("{n}", String(kept.ungraded))}</span>}
+        </p>
+      )}
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border p-3">
         <label className="flex flex-col gap-0.5 text-xs">
           <span className="text-muted-foreground">{t("journal.challenge.name")}</span>
@@ -169,8 +206,14 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
         {setting(t("journal.challenge.start"), "start")}
         {setting(t("journal.challenge.riskPct"), "riskPct")}
         {setting(t("journal.challenge.sl"), "sl")}
-        {setting(t("journal.challenge.tp1Pips"), "tp1Pips")}
-        {setting(t("journal.challenge.tp2Pips"), "tp2Pips")}
+        {tps.map((v, i) => (
+          <label key={i} className="flex flex-col gap-0.5 text-xs">
+            <span className="text-muted-foreground">{t("journal.challenge.tpPips").replace("{n}", c.positions === 1 ? "" : String(i + 1))}</span>
+            <span className="rounded border border-border-strong bg-background">
+              <NumCell value={v} onChange={(x) => update({ tpPips: Array.from({ length: Math.max(c.tpPips.length, tps.length) }, (_, j) => (j === i ? (x ?? 0) : (c.tpPips[j] ?? tps[j]))) })} className="w-20 text-left" />
+            </span>
+          </label>
+        ))}
         {setting(t("journal.challenge.pipValue"), "pipValue", t("journal.challenge.pipValueHint"))}
         {setting(t("journal.challenge.target"), "target")}
         <label className="flex flex-col gap-0.5 text-xs">
@@ -221,103 +264,22 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
         ))}
       </div>
 
-      <div className="max-h-[60vh] overflow-auto rounded-lg border border-border">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr>
-              <th className={cn(th, "w-10")}>#</th>
-              <th className={th}>{t("journal.challenge.colStart")}</th>
-              <th className={cn(th, "w-16")}>{t("journal.challenge.colSl")}</th>
-              <th className={th}>{t("journal.challenge.colRisk").replace("{pct}", String(c.riskPct))}</th>
-              <th className={th}>{t("journal.challenge.colLots")}</th>
-              <th className={th}>{t("journal.challenge.colHalf")}</th>
-              <th className={cn(th, "min-w-36")}>{t("journal.challenge.colTp").replace("{n}", "1").replace("{pips}", String(c.tp1Pips))}</th>
-              <th className={cn(th, "min-w-36")}>{t("journal.challenge.colTp").replace("{n}", "2").replace("{pips}", String(c.tp2Pips))}</th>
-              <th className={th}>{t("journal.challenge.colProfit")}</th>
-              <th className={th}>{t("journal.challenge.colEnd")}</th>
-              <th className={cn(th, "min-w-40")}>{t("journal.challenge.colNote")}</th>
-              {columns.map((col) => (
-                <th key={col.id} className={cn(th, "min-w-28")}>
-                  <span className="flex items-center gap-1">
-                    <input aria-label={t("journal.challenge.columnName")} className="w-full bg-transparent text-xs font-semibold outline-none" value={col.name} onChange={(e) => update({ columns: columns.map((x) => (x.id === col.id ? { ...x, name: e.target.value } : x)) })} />
-                    <button type="button" aria-label={t("journal.challenge.removeColumn")} onClick={() => void askConfirm({ message: t("journal.challenge.confirmColumn").replace("{name}", col.name) }).then((ok) => {
-                        if (ok) update({ columns: columns.filter((x) => x.id !== col.id) });
-                      })} className={cn("rounded p-0.5 hover:bg-background", focus)}>
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                </th>
-              ))}
-              <th className={cn(th, "w-8")} />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const row = c.rows[i];
-              return (
-                <tr key={i} className="hover:bg-muted/40">
-                  <td className={cn(td, "px-1.5 text-center text-xs text-muted-foreground")}>{r.n}</td>
-                  <td className={cn(td, "px-1.5 text-right tabular-nums")}>{money(r.start)}</td>
-                  <td className={td}>
-                    <NumCell value={row.sl} placeholder={String(c.sl)} onChange={(v) => setRow(i, { sl: v })} />
-                  </td>
-                  <td className={cn(td, "px-1.5 text-right tabular-nums")}>{money(r.risk)}</td>
-                  <td className={cn(td, "px-1.5 text-right tabular-nums")}>{r.lots.toFixed(2)}</td>
-                  <td className={cn(td, "px-1.5 text-right tabular-nums")}>{r.half.toFixed(2)}</td>
-                  {(["tp1", "tp2"] as const).map((k) => (
-                    <td key={k} className={cn(td, row[k] != null && pnlClass(row[k] as number))}>
-                      <div className="flex items-center">
-                        <NumCell value={row[k]} placeholder={money(k === "tp1" ? r.tp1Win : r.tp2Win)} onChange={(v) => setRow(i, { [k]: v, profit: null })} className="flex-1" />
-                        <span className="flex shrink-0 gap-0.5 pr-1 text-muted-foreground">
-                          <button type="button" title={t("journal.challenge.hit")} className={cn(qb, "text-emerald-700 dark:text-emerald-400")} onClick={() => quick(i, k, "win")}>
-                            ✓
-                          </button>
-                          <button type="button" title={t("journal.challenge.stopped")} className={cn(qb, "text-red-700 dark:text-red-400")} onClick={() => quick(i, k, "loss")}>
-                            ✗
-                          </button>
-                          <button type="button" title={t("journal.challenge.be")} className={qb} onClick={() => quick(i, k, "be")}>
-                            =
-                          </button>
-                        </span>
-                      </div>
-                    </td>
-                  ))}
-                  <td className={cn(td, "font-semibold", r.profit != null && pnlClass(r.profit))} title={t("journal.challenge.profitHint")}>
-                    <NumCell value={row.profit ?? r.profit} placeholder={`${money(r.planned)} ${t("journal.challenge.plan")}`} onChange={(v) => setRow(i, { profit: v })} />
-                  </td>
-                  <td className={cn(td, "px-1.5 text-right font-semibold tabular-nums", r.projected && "font-normal italic text-muted-foreground")}>{money(r.end)}</td>
-                  <td className={td}>
-                    <input className={cn(cell, "text-left")} value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} />
-                  </td>
-                  {columns.map((col) => (
-                    <td key={col.id} className={td}>
-                      <input className={cn(cell, "text-left")} value={row.extra?.[col.id] ?? ""} onChange={(e) => setRow(i, { extra: { ...row.extra, [col.id]: e.target.value } })} />
-                    </td>
-                  ))}
-                  <td className={cn(td, "text-center")}>
-                    <button type="button" aria-label={t("journal.challenge.removeRow")} onClick={() => void askConfirm({ message: t("journal.challenge.confirmRow").replace("{n}", String(r.n)) }).then((ok) => {
-                        if (ok) update({ rows: c.rows.filter((_, j) => j !== i) });
-                      })} className={cn("rounded p-0.5 text-muted-foreground hover:bg-muted", focus)}>
-                      <X className="size-3" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {linked ? <LinkedTable c={c} rows={linked.rows} update={update} /> : <ManualTable c={c} rows={typed} update={update} />}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btnPrimary} onClick={() => update({ rows: [...c.rows, blankRow()] })}>
-          <Plus className="size-3.5" aria-hidden />
-          {t("journal.challenge.addRow")}
-        </button>
-        <button type="button" className={btn} onClick={() => update({ rows: [...c.rows, ...Array.from({ length: 10 }, blankRow)] })}>
-          {t("journal.challenge.addRows")}
-        </button>
+        {!linked && (
+          <>
+            <button type="button" className={btnPrimary} onClick={() => update({ rows: [...c.rows, ...blankRows(1)] })}>
+              <Plus className="size-3.5" aria-hidden />
+              {t("journal.challenge.addRow")}
+            </button>
+            <button type="button" className={btn} onClick={() => update({ rows: [...c.rows, ...blankRows(10)] })}>
+              {t("journal.challenge.addRows")}
+            </button>
+          </>
+        )}
         <form
-          className="ml-4 flex items-center gap-2"
+          className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!newCol.trim()) return;
@@ -332,7 +294,7 @@ function Sheet({ c, update, onError, onDelete }: { c: Challenge; update: (p: Par
           </button>
         </form>
       </div>
-      <p className="text-xs text-muted-foreground">{t("journal.challenge.help")}</p>
+      <p className="text-xs text-muted-foreground">{t(linked ? "journal.challenge.helpLinked" : "journal.challenge.help")}</p>
     </>
   );
 }

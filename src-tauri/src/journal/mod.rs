@@ -2,6 +2,7 @@
 //! `Documents\Abay Trading Journal\`. Store functions take a `&Connection` so they can be
 //! tested; the `#[tauri::command]`s at the bottom only open the database and call them.
 
+pub mod access;
 pub mod backup;
 pub mod calc;
 pub mod candles;
@@ -535,24 +536,6 @@ impl Journal {
     }
 }
 
-/// The free version allows one trading account; backtest accounts don't count.
-pub(crate) fn check_account_limit(conn: &Connection, a: &AccountInput, unlocked: bool) -> AppResult<()> {
-    if unlocked || a.kind == "backtest" {
-        return Ok(());
-    }
-    let others: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM accounts WHERE deleted_at IS NULL AND kind <> 'backtest' AND id <> ?1",
-            [a.id.as_deref().unwrap_or("")],
-            |r| r.get(0),
-        )
-        .map_err(db_err)?;
-    if others >= 1 {
-        return Err(bad("The free version has 1 trading account (backtest accounts are free). Get Abay Pro for unlimited accounts."));
-    }
-    Ok(())
-}
-
 #[tauri::command]
 pub fn journal_dir() -> String {
     data_dir().to_string_lossy().into_owned()
@@ -585,7 +568,7 @@ pub fn journal_accounts(j: State<'_, Journal>) -> AppResult<Vec<Account>> {
 pub fn journal_save_account(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, account: AccountInput) -> AppResult<Account> {
     let unlocked = lic.journal_unlocked(chrono::Utc::now());
     j.with(|c| {
-        check_account_limit(c, &account, unlocked)?;
+        access::check_account_limit(c, &account, unlocked)?;
         save_account(c, &account)
     })
 }
@@ -602,12 +585,23 @@ pub fn journal_trades(j: State<'_, Journal>, filter: TradeFilter) -> AppResult<V
     j.with(|c| list_trades(c, &filter))
 }
 #[tauri::command]
-pub fn journal_save_trade(j: State<'_, Journal>, trade: TradeInput) -> AppResult<Trade> {
-    j.with(|c| save_trade(c, &trade))
+pub fn journal_save_trade(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, trade: TradeInput) -> AppResult<Trade> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        access::check_writable(c, &trade.account_id, unlocked)?;
+        if let Some(id) = &trade.id {
+            access::check_trade_writable(c, id, unlocked)?; // also when it would move to another account
+        }
+        save_trade(c, &trade)
+    })
 }
 #[tauri::command]
-pub fn journal_delete_trade(j: State<'_, Journal>, id: String) -> AppResult<()> {
-    j.with(|c| delete_trade(c, &id))
+pub fn journal_delete_trade(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, id: String) -> AppResult<()> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        access::check_trade_writable(c, &id, unlocked)?;
+        delete_trade(c, &id)
+    })
 }
 
 #[cfg(test)]
@@ -641,18 +635,6 @@ mod tests {
         set_value(&conn, "ui.backtest_sessions", "[2]").unwrap();
         assert_eq!(get_value(&conn, "ui.backtest_sessions").unwrap().as_deref(), Some("[2]"));
         assert_eq!(get_value(&conn, "ui.none").unwrap(), None);
-    }
-
-    #[test]
-    fn free_version_allows_one_trading_account() {
-        let conn = db::memory();
-        let first = account(&conn, "USD");
-        let new = |kind: &str| AccountInput { name: "x".into(), kind: kind.into(), platform: "manual".into(), currency: "USD".into(), ..Default::default() };
-        assert!(check_account_limit(&conn, &new("demo"), false).is_err());
-        assert!(check_account_limit(&conn, &new("demo"), true).is_ok());
-        assert!(check_account_limit(&conn, &new("backtest"), false).is_ok());
-        let edit = AccountInput { id: Some(first.id), ..new("live") };
-        assert!(check_account_limit(&conn, &edit, false).is_ok());
     }
 
     fn trade(account_id: &str) -> TradeInput {

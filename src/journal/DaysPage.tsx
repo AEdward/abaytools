@@ -1,16 +1,18 @@
-// The daily journal (F-3.1–3.3): one page per day in the journal's time zone, with the
-// pre-session plan, post-session review, mood, notes, media and that day's trades.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// The daily journal (F-3.1–3.3). Opens on the list of saved journals; a day's page has that
+// day's trades, the pre-session plan, post-session review, mood, notes and media, with one
+// Save button for the day and the trade being reviewed.
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { TradeDetail } from "./TradeDetail";
-import { ChevronLeft, ChevronRight, LayoutTemplate } from "lucide-react";
+import { TradeDetail, type SaveHandle } from "./TradeDetail";
+import { ArrowLeft, ChevronLeft, ChevronRight, LayoutTemplate, Plus } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { journalApi, type Day, type Trade } from "./api";
 import { formatDateTime, formatMoney, inputToUtc, utcToInput } from "./format";
 import { useFiltered, useJournal, useZone } from "./store";
-import { ErrorNote, btn, btnPrimary, focus, input, pnlClass } from "./ui";
+import { Empty, ErrorNote, btn, btnPrimary, focus, input, pnlClass } from "./ui";
+import { askConfirm } from "./confirm";
 import { tradeDay } from "./stats";
 import { MediaPanel, TemplatePicker, TemplatesDialog, appendText, useTemplates } from "./notes";
 
@@ -29,29 +31,28 @@ export const dayRange = (date: string, zone?: string) => ({ from: inputToUtc(`${
 const MOODS = [1, 2, 3, 4, 5];
 const MOOD_FACE = ["😣", "🙁", "😐", "🙂", "😄"];
 
-function DayForm({ initial, onSaved }: { initial: Day; onSaved: (d: Day) => void }) {
+function DayForm({ initial, onSaved, saveRef }: { initial: Day; onSaved: (d: Day) => void; saveRef: RefObject<SaveHandle | null> }) {
   const { templates, reload } = useTemplates();
   const [d, setD] = useState(initial);
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
-  const up = <K extends keyof Day>(k: K, v: Day[K]) => {
-    setD((x) => ({ ...x, [k]: v }));
-    setState("idle");
-  };
+  const up = <K extends keyof Day>(k: K, v: Day[K]) => setD((x) => ({ ...x, [k]: v }));
+  const dirty = d.plan !== initial.plan || d.review !== initial.review || d.notes !== initial.notes || d.mood !== initial.mood;
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setState("saving");
-    setError(null);
-    try {
-      onSaved(await journalApi.saveDay(d));
-      setState("saved");
-    } catch (err) {
-      setError(friendlyError(err));
-      setState("idle");
-    }
-  };
+  useImperativeHandle(saveRef, () => ({
+    dirty: () => dirty,
+    save: async () => {
+      if (!dirty) return true;
+      setError(null);
+      try {
+        onSaved(await journalApi.saveDay(d));
+        return true;
+      } catch (err) {
+        setError(friendlyError(err));
+        return false;
+      }
+    },
+  }));
 
   const area = (k: "plan" | "review" | "notes", tall = true) => (
     <div className="flex flex-col gap-1 text-sm">
@@ -66,7 +67,7 @@ function DayForm({ initial, onSaved }: { initial: Day; onSaved: (d: Day) => void
   );
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-1 text-sm">
         <legend className="mb-1 font-medium">{t("journal.days.mood")}</legend>
         <div className="flex gap-1">
@@ -91,18 +92,10 @@ function DayForm({ initial, onSaved }: { initial: Day; onSaved: (d: Day) => void
       </div>
       {area("notes", false)}
       <ErrorNote text={error} />
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" className={btn} onClick={() => setManage(true)}>
-          <LayoutTemplate className="size-3.5" aria-hidden />
-          {t("journal.templates.manage")}
-        </button>
-        <div className="flex items-center gap-3">
-          {state === "saved" && <span className="text-sm text-emerald-700 dark:text-emerald-400">{t("journal.journalTab.saved")}</span>}
-          <button type="submit" className={btnPrimary} disabled={state === "saving"}>
-            {state === "saving" ? t("journal.journalTab.saving") : t("journal.common.save")}
-          </button>
-        </div>
-      </div>
+      <button type="button" className={cn(btn, "w-fit")} onClick={() => setManage(true)}>
+        <LayoutTemplate className="size-3.5" aria-hidden />
+        {t("journal.templates.manage")}
+      </button>
       <TemplatesDialog
         open={manage}
         onClose={() => {
@@ -110,7 +103,7 @@ function DayForm({ initial, onSaved }: { initial: Day; onSaved: (d: Day) => void
           reload();
         }}
       />
-    </form>
+    </div>
   );
 }
 
@@ -174,21 +167,122 @@ function DayTrades({ trades, selected, onSelect }: { trades: Trade[]; selected: 
   );
 }
 
+const longDate = (date: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+
+/** Something was written about this trade in the journal. */
+const reviewed = (tr: Trade) => !!(tr.notes.trim() || tr.grade || tr.rating || tr.playbookId);
+
+/** The saved journals, newest first: days with anything written, and days with a reviewed trade. */
+function DayList({ onOpen }: { onOpen: (date: string) => void }) {
+  const zone = useZone();
+  const accounts = useJournal((s) => s.accounts);
+  const accountId = useJournal((s) => s.accountId);
+  const version = useJournal((s) => s.version);
+  const [days, setDays] = useState<Day[] | null>(null);
+  const [all, setAll] = useState<Trade[]>([]);
+  const trades = useFiltered(all);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([journalApi.listDays(), journalApi.trades({ accountId })]).then(
+      ([d, tr]) => {
+        if (!alive) return;
+        setAll(tr);
+        setDays(d);
+      },
+      (e) => alive && setError(friendlyError(e)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [accountId, version]);
+
+  const rows = useMemo(() => {
+    const currency = new Map(accounts.map((a) => [a.id, a.currency]));
+    const byDay = new Map<string, Trade[]>();
+    for (const tr of trades) {
+      const d = tradeDay(tr, zone);
+      byDay.set(d, [...(byDay.get(d) ?? []), tr]);
+    }
+    const saved = new Map((days ?? []).map((d) => [d.date, d]));
+    const dates = new Set([...saved.keys(), ...[...byDay].filter(([, l]) => l.some(reviewed)).map(([d]) => d)]);
+    return [...dates]
+      .sort()
+      .reverse()
+      .map((date) => {
+        const list = byDay.get(date) ?? [];
+        const pnl = new Map<string, number>();
+        for (const tr of list) pnl.set(currency.get(tr.accountId) ?? "", (pnl.get(currency.get(tr.accountId) ?? "") ?? 0) + tr.netPnl);
+        const day = saved.get(date);
+        const text = [day?.review, day?.notes, day?.plan, ...list.map((x) => x.notes)].find((x) => x?.trim()) ?? "";
+        return { date, mood: day?.mood ?? null, text: text.trim(), count: list.length, reviewed: list.filter(reviewed).length, pnl: [...pnl] };
+      });
+  }, [days, trades, accounts, zone]);
+
+  return (
+    <div className="flex flex-col gap-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{t("journal.days.title")}</h1>
+          {days && <p className="text-sm text-muted-foreground">{t("journal.days.savedCount").replace("{n}", String(rows.length))}</p>}
+        </div>
+        <button type="button" className={btnPrimary} onClick={() => onOpen(todayIn(zone))}>
+          <Plus className="size-4" aria-hidden />
+          {t("journal.days.new")}
+        </button>
+      </div>
+      <ErrorNote text={error} />
+      {days && rows.length === 0 ? (
+        <Empty title={t("journal.days.emptyTitle")} body={t("journal.days.emptyBody")} />
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {rows.map((r) => (
+            <li key={r.date}>
+              <button type="button" onClick={() => onOpen(r.date)} className={cn("flex w-full items-start justify-between gap-4 rounded-xl border border-border px-4 py-3 text-left hover:bg-muted", focus)}>
+                <span className="min-w-0">
+                  <span className="font-semibold">
+                    {longDate(r.date)} {r.mood && <span aria-label={t(`journal.days.moods.${r.mood}`)}>{MOOD_FACE[r.mood - 1]}</span>}
+                  </span>
+                  <span className="line-clamp-2 text-sm text-muted-foreground">{r.text || t("journal.days.noText")}</span>
+                </span>
+                <span className="shrink-0 text-right text-sm">
+                  {r.pnl.map(([cur, v]) => (
+                    <span key={cur} className={cn("block font-semibold tabular-nums", pnlClass(v))}>
+                      {cur ? formatMoney(v, cur, true) : v}
+                    </span>
+                  ))}
+                  <span className="text-xs text-muted-foreground">{t("journal.days.reviewedOf").replace("{n}", String(r.reviewed)).replace("{total}", String(r.count))}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function DaysPage() {
+  const [params, setParams] = useSearchParams();
+  const date = params.get("date") ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return <DayList onOpen={(d) => setParams({ date: d })} />;
+  return <DayPage date={date} selected={params.get("trade")} go={(p, replace) => setParams(p, { replace })} />;
+}
+
+function DayPage({ date, selected, go }: { date: string; selected: string | null; go: (p: Record<string, string>, replace?: boolean) => void }) {
   const zone = useZone();
   const accountId = useJournal((s) => s.accountId);
   const version = useJournal((s) => s.version);
-  const [params, setParams] = useSearchParams();
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? params.get("date")! : todayIn(zone);
-  const setDate = (d: string) => setParams({ date: d }, { replace: true });
-  const selected = params.get("trade");
-  const select = (id: string | null) => setParams(id ? { date, trade: id } : { date }, { replace: true });
   const accounts = useJournal((s) => s.accounts);
   const navigate = useNavigate();
   const [day, setDay] = useState<Day | null>(null);
   const [dayTrades, setTrades] = useState<Trade[]>([]);
   const trades = useFiltered(dayTrades);
   const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const dayRef = useRef<SaveHandle>(null);
+  const tradeRef = useRef<SaveHandle>(null);
 
   const load = useCallback(() => {
     journalApi.day(date).then(
@@ -210,55 +304,86 @@ export default function DaysPage() {
   }, [date, zone, accountId, version]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load]);
 
-  const title = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  /** One button saves the day and the trade being reviewed. */
+  const save = async () => {
+    setState("saving");
+    const a = (await tradeRef.current?.save()) ?? true;
+    const b = (await dayRef.current?.save()) ?? true;
+    setState(a && b ? "saved" : "idle");
+  };
+  /** Runs `next` unless there are unsaved changes the user wants to keep working on. */
+  const leave = async (next: () => void) => {
+    const unsaved = dayRef.current?.dirty() || tradeRef.current?.dirty();
+    if (unsaved && !(await askConfirm({ title: t("journal.days.unsavedTitle"), message: t("journal.days.unsaved"), confirmLabel: t("journal.days.leave") }))) return;
+    setState("idle");
+    next();
+  };
+  const toDate = (d: string) => void leave(() => go({ date: d }, true));
+  /** Opening another trade saves the one being reviewed first, so nothing typed is lost. */
+  const select = async (id: string | null) => {
+    if (tradeRef.current && !(await tradeRef.current.save())) return;
+    go(id ? { date, trade: id } : { date }, true);
+  };
+
+  const tr = dayTrades.find((x) => x.id === selected);
+  const acc = tr && accounts.find((a) => a.id === tr.accountId);
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <div className="flex flex-col gap-6 p-6" onInput={() => setState("idle")} onClickCapture={() => state === "saved" && setState("idle")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">{t("journal.days.title")}</h1>
-          <p className="text-sm text-muted-foreground">{title}</p>
+        <div className="flex items-center gap-3">
+          <button type="button" className={btn} onClick={() => void leave(() => go({}))}>
+            <ArrowLeft className="size-4" aria-hidden />
+            {t("journal.days.allJournals")}
+          </button>
+          <h1 className="text-xl font-semibold">{longDate(date)}</h1>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" className={btn} onClick={() => setDate(addDays(date, -1))} aria-label={t("journal.days.prev")}>
+          <button type="button" className={btn} onClick={() => toDate(addDays(date, -1))} aria-label={t("journal.days.prev")}>
             <ChevronLeft className="size-4" aria-hidden />
           </button>
-          <input type="date" aria-label={t("journal.days.pickDate")} className={cn(input, "w-auto")} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-          <button type="button" className={btn} onClick={() => setDate(addDays(date, 1))} aria-label={t("journal.days.next")}>
+          <input type="date" aria-label={t("journal.days.pickDate")} className={cn(input, "w-auto")} value={date} onChange={(e) => e.target.value && toDate(e.target.value)} />
+          <button type="button" className={btn} onClick={() => toDate(addDays(date, 1))} aria-label={t("journal.days.next")}>
             <ChevronRight className="size-4" aria-hidden />
           </button>
-          <button type="button" className={btn} onClick={() => setDate(todayIn(zone))}>
+          <button type="button" className={btn} onClick={() => toDate(todayIn(zone))}>
             {t("journal.days.today")}
           </button>
         </div>
       </div>
       <ErrorNote text={error} />
-      <DayTrades trades={trades} selected={selected} onSelect={select} />
-      {(() => {
-        const tr = dayTrades.find((x) => x.id === selected);
-        const acc = tr && accounts.find((a) => a.id === tr.accountId);
-        if (!tr || !acc) return null;
-        return (
-          <section className="flex flex-col gap-3 rounded-xl border border-primary/40 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">{t("journal.days.reviewTrade")}</h2>
-              <button type="button" className={btn} onClick={() => select(null)}>
-                {t("journal.common.close")}
-              </button>
-            </div>
-            <p className="text-xs text-muted-foreground">{t("journal.days.reviewHint")}</p>
-            <TradeDetail
-              key={tr.id}
-              trade={tr}
-              account={acc}
-              onEditNumbers={() => navigate("/trades")}
-              onSaved={(saved) => setTrades((list) => list.map((x) => (x.id === saved.id ? saved : x)))}
-            />
-          </section>
-        );
-      })()}
-      {day && day.date === date && <DayForm key={date} initial={day} onSaved={setDay} />}
+      <DayTrades trades={trades} selected={selected} onSelect={(id) => void select(id)} />
+      {tr && acc && (
+        <section className="flex flex-col gap-3 rounded-xl border border-primary/40 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{t("journal.days.reviewTrade")}</h2>
+            <button type="button" className={btn} onClick={() => void select(null)}>
+              {t("journal.common.close")}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("journal.days.reviewHint")}</p>
+          <TradeDetail
+            key={tr.id}
+            trade={tr}
+            account={acc}
+            saveRef={tradeRef}
+            onEditNumbers={() => void leave(() => navigate("/trades"))}
+            onSaved={(saved) => setTrades((list) => list.map((x) => (x.id === saved.id ? saved : x)))}
+          />
+        </section>
+      )}
+      {day && day.date === date && <DayForm key={date} initial={day} onSaved={setDay} saveRef={dayRef} />}
       <MediaPanel key={`media-${date}`} ownerKind="day" ownerId={date} />
+      <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-end gap-3 border-t border-border bg-background px-6 py-3">
+        {state === "saved" && (
+          <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+            {t("journal.journalTab.saved")}
+          </span>
+        )}
+        <button type="button" className={btnPrimary} disabled={state === "saving"} onClick={() => void save()}>
+          {state === "saving" ? t("journal.journalTab.saving") : t("journal.journalTab.save")}
+        </button>
+      </div>
     </div>
   );
 }

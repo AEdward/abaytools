@@ -123,12 +123,22 @@ pub fn journal_cash(j: State<'_, Journal>, account_id: Option<String>) -> AppRes
     j.with(|c| list(c, account_id.as_deref()))
 }
 #[tauri::command]
-pub fn journal_save_cash(j: State<'_, Journal>, cash: CashInput) -> AppResult<CashFlow> {
-    j.with(|c| save(c, &cash))
+pub fn journal_save_cash(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, cash: CashInput) -> AppResult<CashFlow> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        super::access::check_writable(c, &cash.account_id, unlocked)?;
+        save(c, &cash)
+    })
 }
 #[tauri::command]
-pub fn journal_delete_cash(j: State<'_, Journal>, id: String) -> AppResult<()> {
-    j.with(|c| delete(c, &id))
+pub fn journal_delete_cash(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, id: String) -> AppResult<()> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        if let Some(flow) = list(c, None)?.into_iter().find(|f| f.id == id) {
+            super::access::check_writable(c, &flow.account_id, unlocked)?;
+        }
+        delete(c, &id)
+    })
 }
 
 #[cfg(test)]

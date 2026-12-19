@@ -510,8 +510,12 @@ pub fn journal_import_preview(j: tauri::State<'_, Journal>, path: String) -> App
 
 /// `offset_min`: the file's times minus UTC (MT4: broker server time; CSV: the zone the file uses).
 #[tauri::command]
-pub fn journal_import(j: tauri::State<'_, Journal>, account_id: String, path: String, mapping: Option<CsvMapping>, offset_min: Option<i64>) -> AppResult<ImportResult> {
-    j.with(|c| import(c, &account_id, &path, mapping, offset_min))
+pub fn journal_import(j: tauri::State<'_, Journal>, lic: tauri::State<'_, crate::license::LicenseManager>, account_id: String, path: String, mapping: Option<CsvMapping>, offset_min: Option<i64>) -> AppResult<ImportResult> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        super::access::check_writable(c, &account_id, unlocked)?;
+        import(c, &account_id, &path, mapping, offset_min)
+    })
 }
 
 #[cfg(test)]

@@ -933,7 +933,8 @@
       "backtest": "Backtesting",
       "chart": "Chart",
       "economic": "Economic calendar",
-      "challenge": "Challenge"
+      "challenge": "Challenge",
+      "help": "Help"
     },
     "common": {
       "save": "Save",
@@ -1025,7 +1026,21 @@
       "emptyTitle": "No trades yet",
       "emptyBody": "Link an MT5 account to bring your trades in automatically, or add a trade by hand.",
       "details": "Trade details",
-      "editNumbers": "Edit numbers"
+      "editNumbers": "Edit numbers",
+      "period": "Dates",
+      "from": "From",
+      "to": "To",
+      "periods": {
+        "today": "Today",
+        "week": "This week",
+        "month": "This month",
+        "lastMonth": "Last month",
+        "all": "All",
+        "custom": "Custom dates"
+      },
+      "periodEmptyTitle": "No trades in these dates",
+      "periodEmptyBody": "You have trades in other dates.",
+      "showAll": "Show all trades"
     },
     "settings": {
       "journal": "Journal",
@@ -1157,7 +1172,17 @@
       "dayPnl": "Day P&L",
       "counts": "Total {total} · Won {won} · Lost {lost}",
       "reviewTrade": "Review this trade",
-      "reviewHint": "The result comes from the trade itself. Add your notes, pick the playbook you used and tick the rules you followed, then save."
+      "reviewHint": "The result comes from the trade itself. Add your notes, pick the playbook you used and tick the rules you followed. The Save button at the bottom saves everything on this page.",
+      "new": "New journal",
+      "allJournals": "All journals",
+      "savedCount": "{n} saved",
+      "emptyTitle": "No saved journals yet",
+      "emptyBody": "Click New journal to write today's plan and review. Days where you reviewed a trade appear here too.",
+      "noText": "No notes written.",
+      "reviewedOf": "{n} of {total} trades reviewed",
+      "unsavedTitle": "Leave without saving?",
+      "unsaved": "You have changes that aren't saved yet. They will be lost.",
+      "leave": "Leave without saving"
     },
     "templates": {
       "insert": "Insert template",
@@ -1617,9 +1642,9 @@
       "title": "Insights",
       "and": "and",
       "none": "Not enough closed trades yet. Insights start after 10 closed trades, from groups of 3 or more.",
-      "focusHead": "Only {labels} ({dim}):",
-      "focusBody": "{labels} made {share}% of your profit; everything else came to {rest}. Trading only those would have made {ifOnly} instead of {total}.",
-      "focusBodyLoss": "Overall you're at {total}, but {labels} made {ifOnly}; everything else came to {rest}.",
+      "focusHead": "{labels} ({dim}) made you",
+      "focusBody": "Over {n} trades. That's {share}% of your profit; all your other trades together came to {rest}. Your total is {total}.",
+      "focusBodyLoss": "Over {n} trades. All your other trades together came to {rest}, so your total is {total}.",
       "leakHead": "{label} ({dim}) costs you",
       "leakBody": "{net} over {n} trades. Consider skipping it or trading it smaller.",
       "mistakesHead": "Trades tagged with a mistake cost you",
@@ -1744,8 +1769,6 @@
       "start": "Starting balance",
       "riskPct": "Risk %",
       "sl": "SL pips",
-      "tp1Pips": "TP1 pips",
-      "tp2Pips": "TP2 pips",
       "pipValue": "$ per pip (1 lot)",
       "pipValueHint": "Money one pip is worth on 1.00 lot: 10 for most USD pairs; check your symbol in MT5.",
       "target": "Target balance",
@@ -1762,7 +1785,6 @@
       "colSl": "SL pips",
       "colRisk": "Risk ({pct}%)",
       "colLots": "Lot size",
-      "colHalf": "Lots ÷ 2",
       "colTp": "TP{n} ({pips} pips)",
       "colProfit": "Profit",
       "colEnd": "Ending balance",
@@ -1771,13 +1793,13 @@
       "removeColumn": "Remove this column",
       "removeRow": "Remove this row",
       "hit": "Target hit: fill the win",
-      "stopped": "Stopped: fill half the risk as a loss",
+      "stopped": "Stopped: fill this position's loss",
       "be": "Breakeven: 0",
       "addRow": "Add row",
       "addRows": "Add 10 rows",
       "columnPlaceholder": "New column name",
       "addColumn": "Add column",
-      "help": "1) Fill in the boxes at the top and the number of trades, then Generate table. 2) Each row shows the plan in grey: the lot size to open and what it makes if both targets are hit. 3) After a trade, type your real result: TP1 / TP2 (or ✓ ✗ =), or the whole Profit (e.g. 80 instead of the planned 100). Every row after it updates from the new balance. A minus or brackets mean a loss: -20 or (20). Saved automatically.",
+      "help": "Each row shows the plan in grey: the lot size to open, and what each position makes if its target is hit. After a trade, type each position's result (or ✓ ✗ =), or the whole Profit. Every row after it updates. A minus or brackets mean a loss: -20 or (20). A complete row is locked until you click Edit. Drag a column heading to move it.",
       "count": "Number of trades",
       "generate": "Generate table",
       "projected": "Plan ends at",
@@ -1786,7 +1808,84 @@
       "profitHint": "Type your real profit for this trade (e.g. 80). It replaces TP1 + TP2, and every row after it updates.",
       "confirmDelete": "Delete the challenge \"{name}\" and all its rows? This can't be undone.",
       "confirmRow": "Delete row {n}? The rows after it move up and recalculate.",
-      "confirmColumn": "Delete the column \"{name}\" and everything in it?"
+      "confirmColumn": "Delete the column \"{name}\" and everything in it?",
+      "colDate": "Opened",
+      "colTrade": "Trade",
+      "colResult": "Result",
+      "colGrade": "Grade",
+      "colRules": "Rules",
+      "planned": "planned",
+      "running": "still open",
+      "edited": "edited (account: {v})",
+      "automatic": "Back to automatic",
+      "lock": "Done",
+      "openJournal": "Open this trade in the daily journal",
+      "showPositions": "Show the {n} positions",
+      "unlockTitle": "Edit row {n}?",
+      "unlock": "This row is complete. Changing it recalculates every row after it.",
+      "unlockLinked": "This result came from your account. A number you type here replaces it in this challenge only, and syncing won't change it back.",
+      "notLinked": "You fill in this challenge by hand.",
+      "linkAccount": "Link an account",
+      "accountRules": "Account and rules",
+      "accountGone": "Account not found",
+      "since": "since {date}",
+      "outside": "{n} trades outside this challenge",
+      "kept": "{ok} of {n} trades followed your rules.",
+      "brokenNet": "{n} broke them, with a result of {v}.",
+      "ungraded": "{n} still need a grade.",
+      "broken": {
+        "grade": "Grade {grade} isn't allowed",
+        "session": "Outside your sessions",
+        "risk": "Risk {pct}% (limit {max}%)",
+        "perDay": "Trade {n} of the day (limit {max})",
+        "stop": "No stop loss",
+        "dailyLoss": "Opened after the daily loss limit"
+      },
+      "verdict": {
+        "ok": "Followed",
+        "grade": "Needs a grade"
+      },
+      "helpLinked": "Rows fill in by themselves from the linked account: positions of the same pair and direction opened within 5 minutes are one trade, and a row is complete when all of them are closed. Click a row to open it in the daily journal, where you can grade it. Trades that break a rule still count in the balance. Grey rows are the plan. TP1 is the position with the nearest target. Drag a column heading to move it.",
+      "setup": {
+        "account": "Trading account",
+        "accountHint": "The table then fills in by itself from this account's trades.",
+        "noAccount": "None, I'll type the results",
+        "pairs": "Pairs in this challenge",
+        "addPair": "Add pair",
+        "pairsHint": "Only these pairs count. Your broker's version of the name (like XAUUSDz) is matched automatically.",
+        "from": "Start date",
+        "fromHint": "Trades opened on or after this day count.",
+        "rules": "Rules",
+        "rulesHint": "All optional. Each trade is checked, and one that breaks a rule is marked in red. It still counts in the balance.",
+        "grades": "Allowed grades",
+        "sessions": "Allowed sessions",
+        "maxRisk": "Max risk per trade (%)",
+        "maxRiskHint": "Checked against the stop, and against the loss if the stop was moved.",
+        "perDay": "Max trades per day",
+        "dailyLoss": "Daily loss limit",
+        "dailyLossHint": "Trades opened after it's reached are marked.",
+        "unit": "Percent or money",
+        "needStop": "Every trade must have a stop loss",
+        "create": "Create challenge",
+        "change": "Change",
+        "needStart": "Enter a starting balance above 0.",
+        "needPair": "Choose at least one pair.",
+        "needDate": "Choose a start date.",
+        "badNumber": "Rule limits must be numbers above 0, or empty.",
+        "linkTitle": "Change the account, pairs or date?",
+        "linkConfirm": "This changes which trades fill the table.",
+        "rulesTitle": "Change the rules?",
+        "rulesConfirm": "The new rules apply to trades opened from now on. Trades already in the table keep the old rules.",
+        "positions": "How many positions do you open per trade?",
+        "positionsHint": "Your lot size is split equally between them, rounded down so you never go over your risk. Each position has its own target.",
+        "badPips": "SL pips, TP pips and $ per pip must be numbers above 0."
+      },
+      "tpPips": "TP{n} pips",
+      "colEach": "Lots ÷ {n}",
+      "colTpOne": "TP ({pips} pips)",
+      "more": "+{n} more",
+      "tooSmall": "This lot size is too small to split over {n} positions.",
+      "moveColumn": "Move column {name}: drag, or use the left and right arrow keys"
     },
     "mt5banner": {
       "install": "Install MetaTrader 5 to get charts, backtesting and automatic trade import. It's free from your broker or metatrader5.com (a demo account works too).",
@@ -1797,6 +1896,107 @@
     },
     "confirm": {
       "title": "Are you sure?"
+    },
+    "start": {
+      "title": "Get started",
+      "progress": "{done} of {total} done",
+      "hide": "Hide",
+      "guide": "How?",
+      "steps": {
+        "mt5": "Install MetaTrader 5 and log in",
+        "link": "Link your trading account",
+        "import": "Get your first trades in",
+        "grade": "Grade your first trade",
+        "backup": "Make a backup"
+      }
+    },
+    "help": {
+      "title": "Help",
+      "intro": "Short guides for each part of the journal.",
+      "search": "Search, for example: balance",
+      "none": "Nothing found. Try another word, or contact us.",
+      "contact": "Still stuck? Contact support",
+      "thisPage": "Help for this page",
+      "topics": {
+        "start": {
+          "title": "Get started",
+          "words": "begin first new setup",
+          "body": "The journal reads your trades from MetaTrader 5 (MT5) on this computer. You never enter your broker password here.\n1. Install MT5 from your broker and log in to your trading account.\n2. In the journal, open Accounts and click Add account.\n3. Click Find MT5, choose it, then click Read account. Save.\n4. Your trades come in by themselves every 30 seconds while the journal is open.\n5. Open a trade in the Daily journal, give it a grade and write what you learned.\nNo MT5? You can still add trades by hand, or import an MT4 report or a CSV file from Accounts with Import file."
+        },
+        "accounts": {
+          "title": "Link MT5 and use several accounts",
+          "words": "login broker two second switch mt4 csv import link connect free plan ended expired read-only locked subscription",
+          "body": "Each trading account is one account in the journal. Add as many as you use.\n1. In MT5, log in to the account you want to add.\n2. In the journal, open Accounts, click Add account, then Find MT5 and Read account.\n3. For another account, log in to it in MT5 first, then repeat.\nOne MT5 program is logged in to one account at a time. The journal only updates the account MT5 is logged in to. To update the other one, switch accounts in MT5.\nTo update two accounts at the same time, install a second MT5 in another folder and link each account to its own MT5.\nThe free version has 1 trading account. Backtest accounts are free. Any Abay plan unlocks unlimited accounts.\nIf your plan ends while you have several, nothing is deleted. One account stays active, which you choose in Accounts, and the others become read-only until you renew."
+        },
+        "missing": {
+          "title": "My trades aren't showing",
+          "words": "sync empty not working no trades error problem",
+          "body": "Check these in order:\n1. MT5 is open and logged in to the same account. If it shows another account, switch it in MT5.\n2. In Accounts, click Sync now on the account. Any problem is written there.\n3. On the Trades page, click All. It opens on This month.\n4. Look at the top bar: the account picker and Filters both hide trades.\nIf the message says MetaTrader 5 is closed, open it, or turn on Open MetaTrader 5 automatically in Settings."
+        },
+        "balance": {
+          "title": "My balance is different from MT5",
+          "words": "wrong money deposit withdrawal equity",
+          "body": "When you pick an account that MT5 is logged in to, the top bar shows MT5's own balance.\nOtherwise the journal works it out: deposits and withdrawals, plus the result of your trades. MT5 deposits are read automatically. For accounts you fill in by hand, add them in Accounts with Deposits & withdrawals.\nEquity includes trades that are still open. Balance doesn't.\nA challenge has its own balance. It starts from the amount you set and counts only the pairs in that challenge."
+        },
+        "trades": {
+          "title": "Trades",
+          "words": "list date filter add edit manual",
+          "body": "All your trades, for the dates you choose at the top. Click a trade to see its numbers, its chart and your notes.\n- Add trade adds one by hand.\n- Edit numbers corrects a price, size or result.\n- Filters in the top bar narrow the list by pair, side, session, grade and more. They apply to every page until you clear them.\nA trade belongs to the day it closed, the same as in the calendar."
+        },
+        "daily": {
+          "title": "Daily journal",
+          "words": "notes plan review mood screenshot voice grade save write",
+          "body": "Opens on your saved journals. Click one to read it, or New journal for today.\n1. Before trading, write your plan.\n2. After trading, click a trade to review it: pick the playbook, give it a grade, tick the rules you followed and add notes.\n3. Write your review of the day and click Save journal. One button saves everything on the page.\nYou can add screenshots and voice notes to a day or to a single trade. Clicking a trade in the Calendar opens it here."
+        },
+        "playbooks": {
+          "title": "Playbooks and grades",
+          "words": "setup strategy rules tags mistakes a+",
+          "body": "A playbook is one of your setups, with its rules and grades.\n1. Open Playbooks and click New playbook.\n2. Write the rules you check before entering, and the grades you use, such as A+, A and B.\n3. When you review a trade, choose the playbook, tick the rules you followed and pick the grade.\nReports then show which setups and grades make you money. The Tags tab has mistakes, such as entering too early, that you can mark on a trade."
+        },
+        "challenge": {
+          "title": "Challenge",
+          "words": "compound target risk rules account link tp row locked edit position split lots column move delete tp1 tp2 tp3",
+          "body": "A challenge grows a balance trade by trade. You can type the results, or link an account and let the table fill itself.\n1. Click New challenge and choose the trading account, the pairs and the start date.\n2. Set the starting balance, the risk per trade and, if you like, a target.\n3. Choose how many positions you open per trade, and the target of each one. The lot size is split between them.\n4. Choose your rules: grades, sessions, risk, trades per day, stop loss and daily loss limit. All are optional.\nPositions of the same pair and direction opened within 5 minutes count as one trade. Its row is complete when all of them are closed.\n- Drag a column heading to move it. Your own columns can be renamed, and deleted with the x.\n- Coloured rows are complete and locked. Edit asks first, then lets you type a different result. Back to automatic undoes it.\n- Red rows broke a rule. They still count in the balance.\n- Needs a grade means you haven't graded the trade yet. Click the row to open it in the Daily journal.\nThe app can't stop a trade. It reads your trades after they are opened, so it can only mark the ones that broke a rule.\nMT5 keeps only the last stop loss of a trade. If you move your stop, the first risk can't be seen, so the loss is checked too."
+        },
+        "reports": {
+          "title": "Dashboard, reports and insights",
+          "words": "statistics score mae mfe winrate profit factor",
+          "body": "The Dashboard shows your results at a glance. Reports goes deeper.\n- Insights says in plain words what makes and loses you money. It needs at least 10 closed trades.\n- Breakdown groups your trades by pair, hour, weekday, setup and more.\n- Winners vs losers compares your winning and losing trades.\n- MAE / MFE shows how far trades went against you and for you before they closed.\n- Abay Score sums up your trading in one number.\nInsights look back at what already happened. A good hour with only a few trades can be luck, so check the number of trades."
+        },
+        "charts": {
+          "title": "Charts and replay",
+          "words": "candles indicators drawing news symbol live",
+          "body": "Charts use live prices from the MT5 on this computer, so MT5 must be open.\n- Click the symbol name to search for another one.\n- Scroll to zoom and drag to move. Auto fit and Reset scale bring the view back.\n- Add Indicators, or pick a drawing tool and click on the chart.\n- The strip at the bottom shows news: red is high impact, orange is medium. Point at it to read.\nTo watch a trade again, open it, click Show chart, then Replay."
+        },
+        "backtest": {
+          "title": "Backtesting",
+          "words": "practice test strategy simulate",
+          "body": "Practise on past prices without risking money. It needs MT5 for the prices.\n1. Add an account of the type Backtest in Accounts.\n2. Open Backtesting, choose the symbol and a start date, then click Start backtest.\n3. Step through the candles and place orders with a stop and a target.\nSave & exit keeps the session so you can go on later. The trades are saved to the backtest account, and reports work on them too. Spread and commission are not included."
+        },
+        "prop": {
+          "title": "Prop firm rules",
+          "words": "funded ftmo drawdown evaluation",
+          "body": "Follow the limits of a funded or evaluation account.\n1. Set the account's starting balance in Accounts.\n2. Open Prop rules and click Set rules.\n3. Start from a preset, then check every number against your firm's own rules.\nThe bars show how close you are to each limit. Your firm's own numbers always decide."
+        },
+        "economic": {
+          "title": "Economic calendar",
+          "words": "news forecast previous event",
+          "body": "Shows economic news in your time zone: Today, This week or This month. Filter it by impact and currency.\nIt comes from a free weekly calendar, so later weeks appear when they are published. It shows the forecast and previous figures, not the actual result."
+        },
+        "backup": {
+          "title": "Backup and safety",
+          "words": "google drive dropbox restore password privacy safe data lost computer",
+          "body": "Your journal is stored on this computer, in Documents, in the folder Abay Trading Journal. We never receive it.\n- The app makes a backup once a day by itself and keeps the newest 7.\n- In Settings, Back up now saves a copy to any folder you choose.\n- With Cloud backup, connect Google Drive or Dropbox and upload a backup with one click. Keep one there in case this computer breaks.\nYour broker password is never asked for or stored. The journal reads the MT5 that is already logged in.\nTo move to a new computer, install the journal there and use Restore from backup in Settings."
+        }
+      }
+    },
+    "free": {
+      "readOnly": "Read-only",
+      "activate": "Keep this one active",
+      "confirm": "{name} will sync and take edits, and your other trading accounts become read-only. You can change this again in 30 days.",
+      "banner": "The free version keeps 1 trading account up to date. {n} are read-only: you can see everything, but they no longer sync.",
+      "choose": "Choose account",
+      "plan": "Get a plan"
     }
   },
   "moreApps": {

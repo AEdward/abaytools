@@ -125,6 +125,18 @@ pub fn days_with_notes(conn: &Connection, from: &str, to: &str) -> AppResult<Vec
     rows.collect::<Result<_, _>>().map_err(db_err)
 }
 
+/// Every day with something written or a mood, newest first (the Daily journal list).
+pub fn list_days(conn: &Connection) -> AppResult<Vec<Day>> {
+    let mut st = conn
+        .prepare(
+            "SELECT date, plan, review, mood, notes FROM days WHERE deleted_at IS NULL
+               AND (plan <> '' OR review <> '' OR notes <> '' OR mood IS NOT NULL) ORDER BY date DESC",
+        )
+        .map_err(db_err)?;
+    let rows = st.query_map([], |r| Ok(Day { date: r.get(0)?, plan: r.get(1)?, review: r.get(2)?, mood: r.get(3)?, notes: r.get(4)? })).map_err(db_err)?;
+    rows.collect::<Result<_, _>>().map_err(db_err)
+}
+
 // ---------- templates ----------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -326,8 +338,12 @@ fn read_source_file(path: &str) -> AppResult<(String, Vec<u8>)> {
 // ---------- Tauri commands ----------
 
 #[tauri::command]
-pub fn journal_save_trade_journal(j: State<'_, Journal>, entry: TradeJournal) -> AppResult<Trade> {
-    j.with(|c| save_trade_journal(c, &entry))
+pub fn journal_save_trade_journal(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, entry: TradeJournal) -> AppResult<Trade> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    j.with(|c| {
+        super::access::check_trade_writable(c, &entry.id, unlocked)?;
+        save_trade_journal(c, &entry)
+    })
 }
 #[tauri::command]
 pub fn journal_day(j: State<'_, Journal>, date: String) -> AppResult<Day> {
@@ -340,6 +356,10 @@ pub fn journal_save_day(j: State<'_, Journal>, day: Day) -> AppResult<Day> {
 #[tauri::command]
 pub fn journal_days_with_notes(j: State<'_, Journal>, from: String, to: String) -> AppResult<Vec<String>> {
     j.with(|c| days_with_notes(c, &from, &to))
+}
+#[tauri::command]
+pub fn journal_list_days(j: State<'_, Journal>) -> AppResult<Vec<Day>> {
+    j.with(list_days)
 }
 #[tauri::command]
 pub fn journal_templates(j: State<'_, Journal>) -> AppResult<Vec<Template>> {
@@ -475,6 +495,11 @@ mod tests {
         assert_eq!(save_day(&c, &d).unwrap(), d);
         assert_eq!(days_with_notes(&c, "2026-12-01", "2026-12-31").unwrap(), vec!["2026-12-10".to_string()]);
         assert!(get_day(&c, "2026-13-40").is_err());
+        // The list: newest first, empty days left out.
+        save_day(&c, &Day { date: "2026-12-12".into(), notes: "x".into(), ..Default::default() }).unwrap();
+        save_day(&c, &Day { date: "2026-12-11".into(), ..Default::default() }).unwrap();
+        let dates: Vec<String> = list_days(&c).unwrap().into_iter().map(|d| d.date).collect();
+        assert_eq!(dates, ["2026-12-12", "2026-12-10"]);
     }
 
     #[test]

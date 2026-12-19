@@ -7,6 +7,7 @@ import { journalApi, type Account, type AccountInput, type AccountKind, type Mt5
 import { OFFSETS, formatDateTime, formatMoney, minorToInput, offsetLabel } from "./format";
 import { ImportPanel } from "./ImportDialog";
 import { CashPanel } from "./CashPanel";
+import { useFreeAccount } from "./FreeBanner";
 import { useJournal, useZone } from "./store";
 import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input } from "./ui";
 import { askConfirm } from "./confirm";
@@ -188,7 +189,7 @@ export function AccountForm({ initial, onDone }: { initial: AccountInput; onDone
   );
 }
 
-function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () => void; onImport: () => void; onCash: () => void }) {
+function AccountCard({ a, onEdit, onImport, onCash, locked, onActivate }: { a: Account; onEdit: () => void; onImport: () => void; onCash: () => void; locked: boolean; onActivate?: () => void }) {
   const reload = useJournal((s) => s.reloadAccounts);
   const bump = useJournal((s) => s.bump);
   const zone = useZone();
@@ -233,7 +234,10 @@ function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () =
             {[t(`journal.accounts.kinds.${a.kind}`), t(`journal.accounts.platforms.${a.platform}`), a.broker, a.login].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{a.currency}</span>
+        <span className="flex gap-1">
+          {locked && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("journal.free.readOnly")}</span>}
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">{a.currency}</span>
+        </span>
       </div>
       <p className="text-sm">
         <span className="text-muted-foreground">{t("journal.accounts.startingBalance")}: </span>
@@ -247,13 +251,18 @@ function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () =
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {linked && !a.archived && (
+        {locked && onActivate && (
+          <button type="button" className={btnPrimary} onClick={onActivate}>
+            {t("journal.free.activate")}
+          </button>
+        )}
+        {linked && !a.archived && !locked && (
           <button type="button" className={btnPrimary} onClick={sync} disabled={syncing}>
             <RefreshCw className={cn("size-3.5", syncing && "animate-spin")} aria-hidden />
             {syncing ? t("journal.mt5.syncing") : t("journal.mt5.sync")}
           </button>
         )}
-        {!a.archived && (
+        {!a.archived && !locked && (
           <button type="button" className={btn} onClick={onImport}>
             <FileUp className="size-3.5" aria-hidden />
             {t("journal.import.button")}
@@ -263,10 +272,12 @@ function AccountCard({ a, onEdit, onImport, onCash }: { a: Account; onEdit: () =
           <Banknote className="size-3.5" aria-hidden />
           {t("journal.cash.button")}
         </button>
-        <button type="button" className={btn} onClick={onEdit}>
-          <Pencil className="size-3.5" aria-hidden />
-          {t("journal.common.edit")}
-        </button>
+        {!locked && (
+          <button type="button" className={btn} onClick={onEdit}>
+            <Pencil className="size-3.5" aria-hidden />
+            {t("journal.common.edit")}
+          </button>
+        )}
         <button type="button" className={btn} onClick={() => run(() => journalApi.archiveAccount(a.id, !a.archived))}>
           {a.archived ? <ArchiveRestore className="size-3.5" aria-hidden /> : <Archive className="size-3.5" aria-hidden />}
           {a.archived ? t("journal.accounts.unarchive") : t("journal.accounts.archive")}
@@ -291,6 +302,17 @@ export default function AccountsPage() {
   const [editing, setEditing] = useState<AccountInput | null>(null);
   const [importing, setImporting] = useState<Account | null>(null);
   const [cashFor, setCashFor] = useState<Account | null>(null);
+  const [free, refreshFree] = useFreeAccount();
+  const [freeError, setFreeError] = useState<string | null>(null);
+  const activate = async (a: Account) => {
+    if (!(await askConfirm({ title: t("journal.free.activate"), message: t("journal.free.confirm").replace("{name}", a.name), confirmLabel: t("journal.free.activate"), danger: false }))) return;
+    try {
+      await journalApi.chooseFreeAccount(a.id);
+      refreshFree();
+    } catch (e) {
+      setFreeError(friendlyError(e));
+    }
+  };
   const toInput = (a: Account): AccountInput => ({ ...a, startingBalance: minorToInput(a.startingBalance, a.currency) });
 
   return (
@@ -302,6 +324,7 @@ export default function AccountsPage() {
           {t("journal.accounts.add")}
         </button>
       </div>
+      <ErrorNote text={freeError} />
       {accounts.length === 0 ? (
         <Empty
           title={t("journal.accounts.emptyTitle")}
@@ -315,7 +338,7 @@ export default function AccountsPage() {
       ) : (
         <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
           {accounts.map((a) => (
-            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} onImport={() => setImporting(a)} onCash={() => setCashFor(a)} />
+            <AccountCard key={a.id} a={a} onEdit={() => setEditing(toInput(a))} onImport={() => setImporting(a)} onCash={() => setCashFor(a)} locked={!!free?.locked.includes(a.id)} onActivate={free && !free.changeAfter ? () => void activate(a) : undefined} />
           ))}
         </ul>
       )}

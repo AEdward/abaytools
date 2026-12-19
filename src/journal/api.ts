@@ -312,7 +312,18 @@ export interface CloudStatus {
   lastBackup: string | null;
 }
 
+/** Which trading account the free version keeps up to date (nothing is locked with a plan). */
+export interface FreeAccount {
+  active: string | null;
+  /** Read-only accounts. */
+  locked: string[];
+  /** When another account can be picked; null = now. */
+  changeAfter: string | null;
+}
+
 export const journalApi = {
+  freeAccount: () => invoke<FreeAccount>("journal_free_account"),
+  chooseFreeAccount: (id: string) => invoke<FreeAccount>("journal_choose_free_account", { id }),
   dir: () => invoke<string>("journal_dir"),
   settings: () => invoke<JournalSettings>("journal_settings"),
   setSettings: (settings: JournalSettings) => invoke<void>("journal_set_settings", { settings }),
@@ -332,6 +343,7 @@ export const journalApi = {
   day: (date: string) => invoke<Day>("journal_day", { date }),
   saveDay: (day: Day) => invoke<Day>("journal_save_day", { day }),
   daysWithNotes: (from: string, to: string) => invoke<string[]>("journal_days_with_notes", { from, to }),
+  listDays: () => invoke<Day[]>("journal_list_days"),
   templates: () => invoke<Template[]>("journal_templates"),
   saveTemplate: (template: Template) => invoke<Template>("journal_save_template", { template }),
   deleteTemplate: (id: string) => invoke<void>("journal_delete_template", { id }),

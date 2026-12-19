@@ -138,6 +138,7 @@ function BackupSection() {
     const folder = await pick({ directory: true, multiple: false, title: t("journal.backup.pickFolder") });
     if (typeof folder !== "string") return;
     await run(async () => t("journal.backup.done").replace("{file}", await journalApi.backup(folder)));
+    void journalApi.setValue("ui.backup_done", "true").catch(() => {});
   };
 
   const chooseRestore = async () => {

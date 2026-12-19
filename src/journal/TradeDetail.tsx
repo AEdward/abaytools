@@ -1,6 +1,6 @@
 // The trade page (F-2.1, F-2.2–2.4): numbers, the trade journal (rating, setup, grade, notes)
 // and media. The chart with entry/exit and the running P&L line come with candles (phase 7).
-import { useState } from "react";
+import { useImperativeHandle, useState, type RefObject } from "react";
 import { Pencil } from "lucide-react";
 import { t } from "@/i18n";
 import { friendlyError } from "@/lib/errors";
@@ -22,7 +22,15 @@ function Stat({ label, value, className }: { label: string; value: string; class
   );
 }
 
-export function TradeDetail({ trade, account, onEditNumbers, onSaved }: { trade: Trade; account: Account; onEditNumbers: () => void; onSaved: (t: Trade) => void }) {
+/** Lets a page save this form with its own button (the daily journal has one Save for all). */
+export interface SaveHandle {
+  /** Something was changed since the last save. */
+  dirty: () => boolean;
+  /** Saves if needed; false when it failed (the form shows why). */
+  save: () => Promise<boolean>;
+}
+
+export function TradeDetail({ trade, account, onEditNumbers, onSaved, saveRef }: { trade: Trade; account: Account; onEditNumbers: () => void; onSaved: (t: Trade) => void; saveRef?: RefObject<SaveHandle | null> }) {
   const zone = useZone();
   const { templates } = useTemplates();
   const [notes, setNotes] = useState(trade.notes);
@@ -42,18 +50,33 @@ export function TradeDetail({ trade, account, onEditNumbers, onSaved }: { trade:
   const excursionText = (v: number, r: number | null) => `${+v.toFixed(5)}${r != null ? ` (${r}R)` : ""}`;
   const costs = Math.abs(trade.commission) + Math.abs(trade.fees) - trade.swap;
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const dirty =
+    notes !== trade.notes ||
+    rating !== trade.rating ||
+    setup !== trade.setup ||
+    grade !== trade.grade ||
+    playbookId !== trade.playbookId ||
+    rulesChecked.join() !== trade.rulesChecked.join() ||
+    [...tagIds].sort().join() !== [...trade.tagIds].sort().join();
+
+  const saveNow = async (): Promise<boolean> => {
     setState("saving");
     setError(null);
     try {
       onSaved(await journalApi.saveTradeJournal({ id: trade.id, notes, rating, setup, grade, playbookId, rulesChecked, tagIds }));
       setState("saved");
+      return true;
     } catch (err) {
       setError(friendlyError(err));
       setState("idle");
+      return false;
     }
   };
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    void saveNow();
+  };
+  useImperativeHandle(saveRef, () => ({ dirty: () => dirty, save: () => (dirty ? saveNow() : Promise.resolve(true)) }));
   const touch = () => state === "saved" && setState("idle");
 
   return (
@@ -203,12 +226,12 @@ export function TradeDetail({ trade, account, onEditNumbers, onSaved }: { trade:
           <textarea id="trade-notes" className={cn(input, "min-h-40")} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <ErrorNote text={error} />
-        <div className="flex items-center justify-end gap-3">
+        {!saveRef && <div className="flex items-center justify-end gap-3">
           {state === "saved" && <span className="text-sm text-emerald-700 dark:text-emerald-400">{t("journal.journalTab.saved")}</span>}
           <button type="submit" className={btnPrimary} disabled={state === "saving"}>
             {state === "saving" ? t("journal.journalTab.saving") : t("journal.journalTab.save")}
           </button>
-        </div>
+        </div>}
       </form>
 
       <MediaPanel ownerKind="trade" ownerId={trade.id} />

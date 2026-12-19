@@ -9,7 +9,7 @@ const MIN_GROUP = 3;
 
 export type Insight =
   /** Only trading the best one or two groups would have made `ifOnly` instead of `total`. */
-  | { kind: "focus"; dim: Dimension; labels: string[]; share: number; ifOnly: number; total: number; rest: number; impact: number }
+  | { kind: "focus"; dim: Dimension; labels: string[]; share: number; ifOnly: number; total: number; rest: number; trades: number; impact: number }
   /** A group that lost money overall. */
   | { kind: "leak"; dim: Dimension; label: string; net: number; trades: number; impact: number }
   /** Money lost on trades tagged with a mistake. */
@@ -37,6 +37,7 @@ export function insights(all: Trade[], c: Ctx, max = 8): Insight[] {
         ifOnly,
         total,
         rest: total - ifOnly,
+        trades: ids.size,
         impact: ifOnly - total,
       });
     }

@@ -426,3 +426,15 @@ Decisions not covered by DEVELOPER_SPEC.md.
 - Daily journal: calendar days show up to 3 trade chips; a chip opens the day with that trade's review (the trade's own notes, playbook, rules, tags).
 - "More apps by Abay Tools": GET https://abaytools.com/api/apps from Rust (links must be ours), cached in the window, built-in list offline; icons are the local brand files.
 - Cloud backup: OAuth with PKCE and a 127.0.0.1 loopback; only the refresh token is stored (settings table). Google Drive uses the drive.file scope and its own folder; Dropbox one upload up to 150 MB. Client ids are compile-time (ABAY_GDRIVE_CLIENT_ID, ABAY_GDRIVE_CLIENT_SECRET, ABAY_DROPBOX_APP_KEY); without them the buttons say "coming soon".
+
+## 2026-12-19: Trading Journal 1.0.5
+- Trades: date periods filter by the day a trade closed (same rule as the calendar); opens on This month.
+- Daily journal opens on the saved journals (days with anything written, or a reviewed trade). One Save button saves the day and the trade under review; opening another trade saves the current one first.
+- Insights: the headline shows what the group really made, not the difference to the total.
+- Challenge can follow an account (`challengeLink.ts`): positions of the same pair and direction opened within 5 minutes of the first are one row; a row is complete when all are closed; rows are ordered by last close. Broker suffixes are stripped to match pairs. Hand edits are stored per group and win over the account's result.
+- Challenge rules are optional and versioned: a change applies to trades opened after it. A trade that breaks a rule still counts. The daily loss limit marks trades opened after the day's net result reached it. Max risk uses the stop or the actual loss, whichever is larger, with 5% slack for slippage, because MT5 keeps only the last stop.
+- Completed rows (typed or automatic) are locked; Edit asks first.
+- Help is offline (texts in en.json, `help.ts` maps pages to guides); the checklist on the dashboard ticks itself and can be hidden.
+- Free version with several trading accounts (a plan ended): one stays active, the others are read-only, never deleted or hidden. Default is the oldest open account; the choice can change every 30 days. Enforced in Rust (`access.rs`); backtest accounts stay unlimited but can't sync from MT5.
+- Challenge positions: 1 to 5 per trade, one target each. Every position gets the same lot, rounded down to 0.01 so the risk is never passed. Linked rows: TP1 is the position with the nearest target, then positions without a target by close time; extra positions count in the total and show as "+N more".
+- Challenge columns can be dragged (pointer events; arrow keys too); the order is kept separately for the typed and linked tables. Old tp1/tp2 data is converted when loaded.

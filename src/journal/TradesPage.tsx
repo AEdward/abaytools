@@ -6,9 +6,11 @@ import { cn } from "@/lib/utils";
 import { journalApi, type Account, type Side, type Trade, type TradeInput } from "./api";
 import { formatDateTime, formatDuration, formatMoney, inputToUtc, minorToInput, utcToInput } from "./format";
 import { useFiltered, useJournal, useZone } from "./store";
-import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, input, pnlClass } from "./ui";
+import { Dialog, Empty, ErrorNote, Field, btn, btnDanger, btnPrimary, focus, input, pnlClass } from "./ui";
 import { TradeDetail } from "./TradeDetail";
 import { askConfirm } from "./confirm";
+import { PERIODS, inPeriod, periodRange, type Period } from "./period";
+import { todayIn } from "./DaysPage";
 
 /** Form state: times as datetime-local strings in the user's zone. */
 type Draft = Omit<TradeInput, "openTime" | "closeTime" | "exit" | "stop" | "target"> & {
@@ -173,7 +175,11 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
   const version = useJournal((s) => s.version);
   const zone = useZone();
   const [allTrades, setTrades] = useState<Trade[]>([]);
-  const trades = useFiltered(allTrades);
+  const filtered = useFiltered(allTrades);
+  const [period, setPeriod] = useState<Period>("month");
+  const [custom, setCustom] = useState({ from: "", to: "" });
+  const today = todayIn(zone);
+  const trades = useMemo(() => inPeriod(filtered, periodRange(period, today, custom), zone), [filtered, period, today, custom, zone]);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [detail, setDetail] = useState<Trade | null>(null);
@@ -187,6 +193,16 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
   useEffect(load, [load]);
 
   const counts = useMemo(() => ({ total: trades.length, won: trades.filter((x) => x.result === "win").length, lost: trades.filter((x) => x.result === "loss").length }), [trades]);
+
+  // Profit of the trades shown, per currency.
+  const totals = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const tr of trades) {
+      const cur = byId.get(tr.accountId)?.currency;
+      if (cur) m.set(cur, (m.get(cur) ?? 0) + tr.netPnl);
+    }
+    return [...m.entries()];
+  }, [trades, byId]);
 
   if (accounts.length === 0) {
     return (
@@ -214,6 +230,11 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
           <h1 className="text-xl font-semibold">{t("journal.nav.trades")}</h1>
           <p className="text-sm text-muted-foreground">
             {t("journal.trades.counts").replace("{total}", String(counts.total)).replace("{won}", String(counts.won)).replace("{lost}", String(counts.lost))}
+            {totals.map(([cur, v]) => (
+              <span key={cur} className={cn("ml-3 font-semibold tabular-nums", pnlClass(v))}>
+                {formatMoney(v, cur, true)}
+              </span>
+            ))}
           </p>
         </div>
         <button type="button" className={btnPrimary} onClick={newTrade}>
@@ -221,8 +242,34 @@ export default function TradesPage({ onAddAccount }: { onAddAccount: () => void 
           {t("journal.trades.add")}
         </button>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t("journal.trades.period")} className="flex flex-wrap rounded-md border border-border p-0.5">
+          {PERIODS.map((p) => (
+            <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)} className={cn("rounded px-3 py-1 text-sm", period === p ? "bg-primary-tint font-semibold text-primary" : "hover:bg-muted", focus)}>
+              {t(`journal.trades.periods.${p}`)}
+            </button>
+          ))}
+        </div>
+        {period === "custom" && (
+          <div className="flex items-center gap-2 text-sm">
+            <input type="date" aria-label={t("journal.trades.from")} className={cn(input, "w-auto")} value={custom.from} max={custom.to || undefined} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+            <span className="text-muted-foreground">{t("journal.trades.to")}</span>
+            <input type="date" aria-label={t("journal.trades.to")} className={cn(input, "w-auto")} value={custom.to} min={custom.from || undefined} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+          </div>
+        )}
+      </div>
       <ErrorNote text={error} />
-      {trades.length === 0 ? (
+      {trades.length === 0 && filtered.length > 0 ? (
+        <Empty
+          title={t("journal.trades.periodEmptyTitle")}
+          body={t("journal.trades.periodEmptyBody")}
+          action={
+            <button type="button" className={btn} onClick={() => setPeriod("all")}>
+              {t("journal.trades.showAll")}
+            </button>
+          }
+        />
+      ) : trades.length === 0 ? (
         <Empty title={t("journal.trades.emptyTitle")} body={t("journal.trades.emptyBody")} />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">

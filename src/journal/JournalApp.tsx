@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HashRouter, NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
-import { BarChart3, CalendarClock, Trophy, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, CircleHelp, Trophy, CandlestickChart, FlaskConical, BookOpen, BookMarked, CalendarDays, ShieldCheck, LayoutDashboard, ListOrdered, Settings, Wallet, type LucideIcon } from "lucide-react";
 import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { JOURNAL_NAME, licenseCovers } from "@/config/flavor";
@@ -25,10 +25,12 @@ import BacktestPage from "./BacktestPage";
 import ChartPage from "./ChartPage";
 import EconomicPage from "./EconomicPage";
 import ChallengePage from "./ChallengePage";
+import HelpPage, { HelpButton } from "./HelpPage";
 import { FilterBar } from "./FilterBar";
 import { BalanceBadge, OnlineBadge } from "./StatusBar";
 import { Mt5Banner } from "./Mt5Banner";
 import { ConfirmHost } from "./confirm";
+import { FreeBanner } from "./FreeBanner";
 
 const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/dashboard", icon: LayoutDashboard, key: "dashboard" },
@@ -44,6 +46,7 @@ const NAV: { to: string; icon: LucideIcon; key: string }[] = [
   { to: "/backtest", icon: FlaskConical, key: "backtest" },
   { to: "/accounts", icon: Wallet, key: "accounts" },
   { to: "/settings", icon: Settings, key: "settings" },
+  { to: "/help", icon: CircleHelp, key: "help" },
 ];
 
 function AccountPicker() {
@@ -103,6 +106,7 @@ function Shell() {
           <OnlineBadge />
           <FilterBar />
           <AccountPicker />
+          <HelpButton />
           <button
             type="button"
             onClick={() => setLicenseOpen(true)}
@@ -114,6 +118,7 @@ function Shell() {
       </header>
       <UpdateBanner />
       <Mt5Banner />
+      <FreeBanner onUpgrade={() => setLicenseOpen(true)} />
       <ConfirmHost />
       <CrashReporter />
       <div className="flex min-h-0 flex-1">
@@ -151,6 +156,7 @@ function Shell() {
             <Route path="/days" element={<DaysPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/settings" element={<JournalSettingsPage onOpenLicense={() => setLicenseOpen(true)} />} />
+            <Route path="/help" element={<HelpPage />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </main>

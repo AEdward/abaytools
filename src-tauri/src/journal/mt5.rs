@@ -364,8 +364,13 @@ pub async fn journal_mt5_account(path: String) -> AppResult<Mt5Account> {
 /// Reads new deals from the account's MT5 and imports them. Refuses when MT5 is logged in
 /// to a different account than this one.
 #[tauri::command]
-pub async fn journal_mt5_sync(j: State<'_, Journal>, account_id: String) -> AppResult<SyncResult> {
-    let account = j.with(|c| get_account(c, &account_id))?;
+pub async fn journal_mt5_sync(j: State<'_, Journal>, lic: State<'_, crate::license::LicenseManager>, account_id: String) -> AppResult<SyncResult> {
+    let unlocked = lic.journal_unlocked(chrono::Utc::now());
+    let account = j.with(|c| {
+        let a = get_account(c, &account_id)?;
+        super::access::check_sync(c, &a.id, &a.kind, unlocked)?;
+        Ok(a)
+    })?;
     check_terminal(&account.terminal_path)?;
     // Re-read the last two days too, so deals that arrived late are not missed (duplicates skip).
     let from: i64 = j.with(|c| {

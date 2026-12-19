@@ -17,8 +17,8 @@ function sentence(x: Insight, money: (v: number) => string): { head: string; bod
     const dim = t(`journal.reports.dims.${x.dim}`).toLowerCase();
     return {
       head: fill(t("journal.insights.focusHead"), { labels: list(x.labels), dim }),
-      body: fill(t(x.total > 0 ? "journal.insights.focusBody" : "journal.insights.focusBodyLoss"), { labels: list(x.labels), share: String(x.share), rest: money(x.rest), ifOnly: money(x.ifOnly), total: money(x.total) }),
-      value: x.impact,
+      body: fill(t(x.total > 0 ? "journal.insights.focusBody" : "journal.insights.focusBodyLoss"), { labels: list(x.labels), share: String(x.share), rest: money(x.rest), ifOnly: money(x.ifOnly), total: money(x.total), n: String(x.trades) }),
+      value: x.ifOnly, // the money these trades really made, not the difference
     };
   }
   if (x.kind === "leak") {

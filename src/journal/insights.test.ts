@@ -29,7 +29,7 @@ describe("insights", () => {
     ];
     const list = insights(trades, ctx);
     const focus = list.find((x) => x.kind === "focus" && x.dim === "setup");
-    expect(focus).toMatchObject({ labels: ["Breakout", "Gap"], ifOnly: 5600, total: 3600, rest: -2000 });
+    expect(focus).toMatchObject({ labels: ["Breakout", "Gap"], ifOnly: 5600, total: 3600, rest: -2000, trades: 8 });
     expect(list.find((x) => x.kind === "leak" && x.dim === "setup")).toMatchObject({ label: "Reversal", net: -2000, trades: 4 });
     expect(list.find((x) => x.kind === "mistakes")).toMatchObject({ net: -2000, trades: 4 });
   });
