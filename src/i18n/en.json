@@ -586,7 +586,7 @@
     "buy": "Buy a license",
     "activeFor": "Your {plan} subscription is active on this computer.",
     "unlocksAll": "It unlocks every tool.",
-    "unlocksSome": "It unlocks {tools}. Get all 7 tools on the website to unlock the rest; your unused days count as credit.",
+    "unlocksSome": "It unlocks {tools}. Get every tool on the website to unlock the rest; your unused days count as credit.",
     "key": "Key",
     "expires": "Valid until",
     "deactivate": "Deactivate this computer",
@@ -722,6 +722,10 @@
     "screenshot": {
       "name": "Screenshot",
       "summary": "Capture the screen or read text from it, from anywhere with a shortcut"
+    },
+    "audio": {
+      "name": "Audio Converter & Editor",
+      "summary": "Convert music and recordings between formats, or pull the sound out of a video"
     }
   },
   "capture": {
@@ -2011,5 +2015,86 @@
     "by": "Made by Paraiba Technology. Free to download from abaytools.com; one Abay plan unlocks them all.",
     "download": "Download",
     "learn": "Learn more"
+  },
+  "audio": {
+    "options": "Audio options",
+    "format": "Format",
+    "quality": "Quality",
+    "recommended": "recommended",
+    "bits": "Bit depth",
+    "bitNames": {
+      "16": "16-bit (CD)",
+      "24": "24-bit (studio)"
+    },
+    "perMinute": "About {size} per minute",
+    "sampleRate": "Sample rate",
+    "keep": "Keep the original",
+    "channels": "Channels",
+    "channelNames": {
+      "0": "Keep the original",
+      "1": "Mono",
+      "2": "Stereo"
+    },
+    "keepTags": "Keep title, artist and album",
+    "keepTagsCover": "Keep title, artist, album and cover",
+    "keepTagsHint": "Copies the song details into the new file. Turn it off to remove them.",
+    "formatNames": {
+      "mp3": "MP3",
+      "m4a": "M4A (AAC)",
+      "wav": "WAV",
+      "flac": "FLAC (lossless)",
+      "ogg": "OGG (Vorbis)",
+      "opus": "Opus",
+      "aiff": "AIFF"
+    },
+    "modes": "Audio tools",
+    "mode": {
+      "convert": "Convert",
+      "edit": "Edit"
+    },
+    "edit": {
+      "title": "Audio editor",
+      "empty": "Open a song, recording or video to cut, fade, change the volume or speed, and save it in any format.",
+      "open": "Open a file",
+      "openOther": "Open another file",
+      "opening": "Opening…",
+      "waveform": "Waveform, {len} long. Drag to select.",
+      "undo": "Undo (Ctrl+Z)",
+      "redo": "Redo (Ctrl+Y)",
+      "play": "Play",
+      "playSel": "Play selection",
+      "stop": "Stop",
+      "selection": "Selected {from} to {to} ({len})",
+      "at": "{at} of {len}",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomFit": "Show all",
+      "zoomHint": "Zoom in. Ctrl + mouse wheel zooms, the wheel scrolls.",
+      "tools": "Edit tools",
+      "cut": "Cut",
+      "copy": "Copy",
+      "paste": "Paste",
+      "delete": "Delete",
+      "trim": "Keep selection",
+      "trimHint": "Removes everything except the selection",
+      "fadeIn": "Fade in",
+      "fadeOut": "Fade out",
+      "silence": "Silence",
+      "normalize": "Normalize",
+      "normalizeHint": "Makes the loudest point just below the maximum",
+      "volume": "Volume",
+      "louder": "+{db} dB",
+      "quieter": "−{db} dB",
+      "step": "Volume step",
+      "speed": "Speed",
+      "speedPick": "Change…",
+      "speedHint": "Changes the speed of the whole sound and keeps the pitch",
+      "changingSpeed": "Changing the speed…",
+      "onSelection": "Edits apply to the selection.",
+      "onAll": "Nothing selected: edits apply to the whole sound.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved as {name}."
+    }
   }
 }

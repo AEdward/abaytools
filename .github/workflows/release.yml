@@ -55,7 +55,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == journal-v* ]]; then
             echo 'flavors=["journal"]' >> "$GITHUB_OUTPUT"
           else
-            echo 'flavors=["suite","video","image","docs","pdf","compress","recorder","screenshot"]' >> "$GITHUB_OUTPUT"
+            echo 'flavors=["suite","video","image","docs","pdf","compress","recorder","screenshot","audio"]' >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-node@v4

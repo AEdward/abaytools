@@ -22,7 +22,7 @@ const SITE = "https://abaytools.com";
 const DL = "https://downloads.abaytools.com";
 const builtIn = (slug: string, name: string, description: string, page: string): CatalogApp => ({ slug, name, description, icon: "", page: `${SITE}${page}`, download: `${DL}/${slug}/abay-${slug}_x64-setup.exe` });
 const BUILT_IN: CatalogApp[] = [
-  builtIn("all-in-one", "Abay All-in-One Tools", "All seven tools in one app.", "/download"),
+  builtIn("all-in-one", "Abay All-in-One Tools", "Every Abay tool in one app.", "/download"),
   builtIn("trading-journal", "Abay Trading Journal", "Imports your MT5 trades: statistics, charts, replay and backtesting.", "/trading-journal"),
   builtIn("video-converter", "Abay Video Converter", "Convert any video or pull the audio out of it.", "/tools/video-converter"),
   builtIn("image-converter", "Abay Image Converter", "Convert and resize photos in one go.", "/tools/image-converter"),
@@ -45,6 +45,7 @@ const SELF: Record<Flavor, string> = {
   compress: "video-compressor",
   recorder: "screen-recorder",
   screenshot: "screenshot",
+  audio: "audio-converter",
 };
 
 // Local brand icons (the window can't load pictures from the web).

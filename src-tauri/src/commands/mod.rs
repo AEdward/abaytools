@@ -1,6 +1,7 @@
 //! `#[tauri::command]` functions. Grouped by area.
 
 pub mod apps;
+pub mod audio;
 pub mod crash;
 pub mod background;
 pub mod capture;
@@ -91,6 +92,10 @@ pub fn enqueue_jobs(
             o.combines_inputs()
         }
         ToolId::Screenshot => return Err(crate::error::AppError::InvalidOptions("screenshots are taken with the capture commands".into())),
+        ToolId::Audio => {
+            crate::engines::audio::AudioOptions::from_json(&options)?;
+            false
+        }
         ToolId::Recorder => {
             crate::engines::recorder::ExportOptions::from_json(&options)?;
             false

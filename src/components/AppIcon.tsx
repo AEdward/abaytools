@@ -12,6 +12,7 @@ const FILE: Record<Flavor, string> = {
   compress: "video-compressor",
   recorder: "screen-recorder",
   screenshot: "screenshot",
+  audio: "audio-converter",
   journal: "trading-journal",
 };
 

@@ -109,6 +109,17 @@ pub fn recorder_runner(limits: Limits) -> Runner {
     })
 }
 
+/// Audio Converter: ffmpeg in its own process, one file per job.
+pub fn audio_runner() -> Runner {
+    Arc::new(|ctx: JobCtx| {
+        Box::pin(async move {
+            let opts = crate::engines::audio::AudioOptions::from_json(&ctx.job.options)?;
+            let input = ctx.job.inputs.first().ok_or_else(|| AppError::Other("no input".into()))?;
+            crate::engines::audio::convert(input, &ctx.job.output_dir, &opts, &|p| ctx.progress(p)).await
+        })
+    })
+}
+
 pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
     match tool {
         ToolId::Image => image_runner(),
@@ -117,6 +128,7 @@ pub fn runner_for(tool: ToolId, limits: Limits) -> Runner {
         ToolId::Docs => docs_runner(),
         ToolId::Pdf => pdf_runner(limits),
         ToolId::Recorder => recorder_runner(limits),
+        ToolId::Audio => audio_runner(),
         // Screenshots are not batch jobs (see commands::capture).
         ToolId::Screenshot => Arc::new(|_| Box::pin(async { Err(AppError::Other("screenshots are not batch jobs".into())) })),
     }

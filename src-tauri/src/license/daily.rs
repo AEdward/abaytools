@@ -19,6 +19,7 @@ pub fn free_daily(tool: ToolId) -> u32 {
         ToolId::Compress => 10,
         ToolId::Recorder => 5,
         ToolId::Screenshot => 50,
+        ToolId::Audio => 20,
     }
 }
 
