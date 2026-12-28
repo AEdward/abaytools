@@ -2050,7 +2050,60 @@
     "modes": "Audio tools",
     "mode": {
       "convert": "Convert",
-      "edit": "Edit"
+      "edit": "Edit",
+      "join": "Join",
+      "tags": "Tags"
+    },
+    "tags": {
+      "intro": "Change the title, artist, album, year and cover of many songs at once. The sound is copied as it is.",
+      "add": "Add songs",
+      "audioFiles": "Audio files",
+      "pictures": "Pictures",
+      "reading": "Reading the songs…",
+      "selectAll": "Select all",
+      "file": "File",
+      "cover": "Cover",
+      "coverYes": "Yes",
+      "coverNo": "None",
+      "coverNew": "New",
+      "coverRemoved": "Removed",
+      "changed": "Changed, not saved yet",
+      "editing": "Editing {n} selected",
+      "different": "Different values (kept)",
+      "number": "Number tracks 1, 2, 3…",
+      "setCover": "Set cover…",
+      "removeCover": "Remove cover",
+      "coverHint": "Covers fit MP3, M4A and FLAC files.",
+      "save": "Save {n} changed",
+      "saving": "Saving…",
+      "saved": "Saved {n} files.",
+      "copyNote": "Changed songs are saved as copies in the output folder; your originals are not touched.",
+      "keys": {
+        "title": "Title",
+        "artist": "Artist",
+        "album": "Album",
+        "album_artist": "Album artist",
+        "date": "Year",
+        "track": "Track",
+        "genre": "Genre",
+        "comment": "Comment"
+      }
+    },
+    "join": {
+      "intro": "Join songs or recordings into one file, in list order. Files can be in different formats.",
+      "list": "Files to join",
+      "add": "Add files",
+      "clear": "Clear list",
+      "up": "Move {name} up",
+      "down": "Move {name} down",
+      "remove": "Remove {name}",
+      "fade": "Between files",
+      "fadeHint": "Fades each file into the next one",
+      "noFade": "No fade",
+      "seconds": "{n} s fade",
+      "run": "Join {n} files",
+      "joining": "Joining…",
+      "needTwo": "Add at least one more file."
     },
     "edit": {
       "title": "Audio editor",
@@ -2094,7 +2147,11 @@
       "onAll": "Nothing selected: edits apply to the whole sound.",
       "save": "Save",
       "saving": "Saving…",
-      "saved": "Saved as {name}."
+      "saved": "Saved as {name}.",
+      "ringtone": "Ringtone",
+      "ringIphone": "iPhone (M4R)",
+      "ringAndroid": "Android (MP3)",
+      "ringHint": "Up to 30 seconds from the selection (or the start), with a short fade at the end."
     }
   }
 }

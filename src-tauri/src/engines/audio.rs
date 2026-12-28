@@ -33,7 +33,21 @@ impl AudioFormat {
             Self::Aiff => "aiff",
         }
     }
-    fn muxer(self) -> &'static str {
+    /// The format of an existing file, by its extension (M4R ringtones are M4A files).
+    pub fn from_ext(p: &Path) -> Option<Self> {
+        let e = p.extension()?.to_str()?.to_ascii_lowercase();
+        Some(match e.as_str() {
+            "mp3" => Self::Mp3,
+            "m4a" | "m4r" | "m4b" => Self::M4a,
+            "wav" => Self::Wav,
+            "flac" => Self::Flac,
+            "ogg" | "oga" => Self::Ogg,
+            "opus" => Self::Opus,
+            "aif" | "aiff" => Self::Aiff,
+            _ => return None,
+        })
+    }
+    pub(crate) fn muxer(self) -> &'static str {
         match self {
             Self::M4a => "ipod",
             other => other.ext(),
@@ -44,7 +58,7 @@ impl AudioFormat {
         matches!(self, Self::Wav | Self::Flac | Self::Aiff)
     }
     /// Formats that can hold a cover picture.
-    fn has_cover(self) -> bool {
+    pub(crate) fn has_cover(self) -> bool {
         matches!(self, Self::Mp3 | Self::M4a | Self::Flac)
     }
 }

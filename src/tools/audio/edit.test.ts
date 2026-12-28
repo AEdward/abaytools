@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { History, clampRange, fromWav, copy, fadeIn, fadeOut, gain, insert, keep, normalize, peak, peaks, remove, silence, toWav, type Clip } from "./edit";
+import { History, clampRange, fromWav, copy, fadeIn, fadeOut, gain, insert, keep, normalize, peak, peaks, remove, ringtone, silence, toWav, type Clip } from "./edit";
 
 const clip = (...chs: number[][]): Clip => ({ rate: 10, channels: chs.map((c) => Float32Array.from(c)) });
 const vals = (c: Clip, i = 0) => Array.from(c.channels[i], (v) => Math.round(v * 1000) / 1000);
@@ -89,5 +89,14 @@ describe("audio edits", () => {
     h.undo();
     expect(vals(h.current)).toEqual([1]);
     expect(h.canUndo).toBe(false);
+  });
+
+  it("makes a ringtone of at most 30 seconds that fades out", () => {
+    const long = { rate: 10, channels: [new Float32Array(600).fill(0.5)] };
+    const r = ringtone(long, { start: 100, end: 600 });
+    expect(r.channels[0].length).toBe(300);
+    expect(r.channels[0][0]).toBeCloseTo(0.5);
+    expect(Math.abs(r.channels[0][299])).toBeLessThan(0.06);
+    expect(ringtone(long, { start: 0, end: 50 }).channels[0].length).toBe(50);
   });
 });

@@ -4,10 +4,12 @@ import { t } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { MediaInfoLine } from "@/tools/video/MediaInfo";
 import { Editor } from "./Editor";
+import { Join } from "./Join";
+import { TagEditor } from "./TagEditor";
 import { DEFAULT_AUDIO_OPTIONS, toBackend, type AudioOptions } from "./options";
 import { AudioOptionsPanel } from "./panel";
 
-const MODES = ["convert", "edit"] as const;
+const MODES = ["convert", "edit", "join", "tags"] as const;
 type Mode = (typeof MODES)[number];
 
 export default function AudioTool() {
@@ -42,6 +44,12 @@ export default function AudioTool() {
       </div>
       <div role="tabpanel" hidden={mode !== "edit"}>
         <Editor />
+      </div>
+      <div role="tabpanel" hidden={mode !== "join"}>
+        <Join />
+      </div>
+      <div role="tabpanel" hidden={mode !== "tags"}>
+        <TagEditor />
       </div>
     </div>
   );

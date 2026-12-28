@@ -3,7 +3,7 @@
 //! with the song details and cover of the file that was opened. Speed changes (pitch kept) are
 //! done here by ffmpeg, because the window can't stretch sound without changing its pitch.
 
-use super::audio::{self, AudioOptions};
+use super::audio::{self, AudioFormat, AudioOptions};
 use super::video;
 use crate::error::{AppError, AppResult};
 use crate::fs_utils::{stem_of, TempOutput};
@@ -107,9 +107,27 @@ pub fn store(bytes: &[u8]) -> AppResult<PathBuf> {
     Ok(p)
 }
 
-/// Saves the edited WAV as "<original name> (edited).<ext>" in `output_dir`, never overwriting.
-pub async fn save(wav: &Path, original: Option<&Path>, output_dir: &Path, o: &AudioOptions) -> AppResult<PathBuf> {
+/// Longest ringtone: iPhones refuse ringtones over 40 seconds.
+pub const RINGTONE_SECONDS: f64 = 40.0;
+
+/// A ringtone is M4R (an M4A file the iPhone accepts as a ringtone) or MP3 (Android).
+pub fn ringtone_ext(o: &AudioOptions, duration: Option<f64>) -> AppResult<&'static str> {
+    if duration.is_some_and(|d| d > RINGTONE_SECONDS + 0.05) {
+        return Err(AppError::InvalidOptions("a ringtone can be 40 seconds at most".into()));
+    }
+    match o.format {
+        AudioFormat::M4a => Ok("m4r"),
+        AudioFormat::Mp3 => Ok("mp3"),
+        _ => Err(AppError::InvalidOptions("ringtones are saved as M4R (iPhone) or MP3 (Android)".into())),
+    }
+}
+
+/// Saves the edited WAV as "<original name> (edited).<ext>" (or "(ringtone)") in `output_dir`,
+/// never overwriting.
+pub async fn save(wav: &Path, original: Option<&Path>, output_dir: &Path, o: &AudioOptions, ringtone: bool) -> AppResult<PathBuf> {
     inside_edit_dir(wav)?;
+    let duration = video::probe(wav).await?.duration;
+    let ext = if ringtone { ringtone_ext(o, duration)? } else { o.format.ext() };
     crate::fs_utils::ensure_output_dir(output_dir)?;
     // Song details and cover come from the opened file (if it still exists and is readable).
     let meta = match original {
@@ -117,12 +135,12 @@ pub async fn save(wav: &Path, original: Option<&Path>, output_dir: &Path, o: &Au
         _ => None,
     };
     let src = meta.as_ref().map(|(_, s)| s.clone()).unwrap_or_default();
-    let stem = format!("{} (edited)", original.map_or_else(|| "Audio".into(), stem_of));
+    let label = if ringtone { "ringtone" } else { "edited" };
+    let stem = format!("{} ({label})", original.map_or_else(|| "Audio".into(), stem_of));
     let tmp = TempOutput::new(output_dir, &stem);
-    let duration = video::probe(wav).await?.duration;
     video::run_ffmpeg(&audio::build_args(wav, tmp.path(), o, &src, meta.as_ref().map(|(p, _)| *p)), duration, &|_| {}).await?;
     let _ = std::fs::remove_file(wav);
-    tmp.persist(output_dir, &stem, o.format.ext())
+    tmp.persist(output_dir, &stem, ext)
 }
 
 #[cfg(test)]
@@ -154,6 +172,15 @@ mod tests {
         assert!(inside_edit_dir(outside.path()).is_err());
         std::fs::remove_file(p).unwrap();
     }
+
+    #[test]
+    fn ringtones_are_short_m4r_or_mp3() {
+        let o = |f: &str| AudioOptions::from_json(&serde_json::json!({ "format": f })).unwrap();
+        assert_eq!(ringtone_ext(&o("m4a"), Some(30.0)).unwrap(), "m4r");
+        assert_eq!(ringtone_ext(&o("mp3"), Some(40.0)).unwrap(), "mp3");
+        assert!(ringtone_ext(&o("mp3"), Some(41.0)).is_err());
+        assert!(ringtone_ext(&o("flac"), Some(10.0)).is_err());
+    }
 }
 
 #[cfg(all(test, feature = "integration"))]
@@ -179,10 +206,15 @@ mod real {
         assert!((secs - 2.0).abs() < 0.2, "twice as fast is half as long: {secs}");
 
         let kept = store(&std::fs::read(&fast.wav).unwrap()).unwrap();
-        let out = save(&kept, Some(&song), d.path(), &AudioOptions::from_json(&json!({ "format": "m4a" })).unwrap()).await.unwrap();
+        let out = save(&kept, Some(&song), d.path(), &AudioOptions::from_json(&json!({ "format": "m4a" })).unwrap(), false).await.unwrap();
         assert_eq!(out, d.path().join("song (edited).m4a"));
         let tags = sidecar::run_capture("ffprobe", &ffmpeg::probe_args(&out)).await.unwrap();
         assert!(String::from_utf8_lossy(&tags).contains("Edit me"), "title kept");
         assert!(!kept.exists(), "the stored WAV is removed after saving");
+
+        let tone = store(&std::fs::read(&e.wav).unwrap()).unwrap();
+        let ring = save(&tone, Some(&song), d.path(), &AudioOptions::from_json(&json!({ "format": "m4a" })).unwrap(), true).await.unwrap();
+        assert_eq!(ring, d.path().join("song (ringtone).m4r"));
+        assert!(video::probe(&ring).await.unwrap().audio.is_some());
     }
 }

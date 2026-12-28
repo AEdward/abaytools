@@ -221,3 +221,13 @@ export class History {
     return this.ahead.length > 0;
   }
 }
+
+/** Ringtones: up to 30 seconds from the selection (or the start), ending with a 1-second fade. */
+export const RINGTONE_SECONDS = 30;
+
+export function ringtone(clip: Clip, from: Range): Clip {
+  const len = Math.min(from.end - from.start, RINGTONE_SECONDS * clip.rate);
+  const c = keep(clip, { start: from.start, end: from.start + len });
+  const n = length(c);
+  return fadeOut(c, { start: Math.max(0, n - clip.rate), end: n });
+}

@@ -25,6 +25,7 @@ interface EditFile {
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-border-strong px-2.5 py-1 text-sm hover:bg-muted disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary";
 const SPEEDS = [0.5, 0.75, 0.9, 1.1, 1.25, 1.5, 2];
 
+
 async function load(f: EditFile): Promise<E.Clip> {
   const res = await fetch(convertFileSrc(f.wav));
   return E.fromWav(await res.arrayBuffer());
@@ -138,6 +139,14 @@ export function Editor() {
     outputDir &&
     run(t("audio.edit.saving"), async () => {
       setSaved(await invoke<string>("audio_save", { wav: await store(clip), original: file, outputDir, options: toBackend(options) }));
+    });
+
+  const ringtone = (format: "m4a" | "mp3") =>
+    clip &&
+    outputDir &&
+    run(t("audio.edit.saving"), async () => {
+      const wav = await store(E.ringtone(clip, target));
+      setSaved(await invoke<string>("audio_save", { wav, original: file, outputDir, options: toBackend({ ...options, format }), ringtone: true }));
     });
 
   const keys = (e: KeyboardEvent) => {
@@ -273,6 +282,13 @@ export function Editor() {
           {error}
         </p>
       )}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">{t("audio.edit.ringtone")}</span>
+        {tool(t("audio.edit.ringIphone"), () => ringtone("m4a"), false, t("audio.edit.ringHint"))}
+        {tool(t("audio.edit.ringAndroid"), () => ringtone("mp3"), false, t("audio.edit.ringHint"))}
+        <span className="text-xs text-muted-foreground">{t("audio.edit.ringHint")}</span>
+      </div>
 
       <AudioOptionsPanel value={options} onChange={setOptions} />
       <UpgradeBanner tool="audio" />

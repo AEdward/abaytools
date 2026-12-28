@@ -1,6 +1,8 @@
 pub mod ai_text;
 pub mod audio;
 pub mod audio_edit;
+pub mod audio_join;
+pub mod audio_tags;
 pub mod capture;
 pub mod compress;
 pub mod docs;
